@@ -47,9 +47,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         }}
         signOutButton={signOutButton}
       />
-      <div className="min-w-0 flex-1 md:py-2 md:pr-2">
-        <div className="min-h-screen border-line bg-white md:min-h-[calc(100vh-1rem)] md:rounded-2xl md:border md:shadow-xs">
-          <Topbar today={todayWib()} />
+      <div className="min-w-0 flex-1 md:py-2 md:pr-2 print:p-0">
+        <div className="min-h-screen border-line bg-white md:min-h-[calc(100vh-1rem)] md:rounded-2xl md:border md:shadow-xs print:min-h-0 print:rounded-none print:border-0 print:shadow-none">
+          <div className="print:hidden">
+            <Topbar today={todayWib()} />
+          </div>
           <main className="px-4 pb-12 pt-6 md:px-8 md:pt-7">{children}</main>
         </div>
       </div>
