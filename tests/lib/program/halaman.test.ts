@@ -27,11 +27,10 @@ function utama(cerita = "<p>Kapan terakhir kali kita bersedekah?</p><p>Alhamduli
 }
 
 const cerita = `<html><head><title>Tentang Sedekah Rutin Setiap Subuh - Amalsholeh.com</title></head><body>
-<h2>Tentang Program</h2><h1>Sedekah Rutin Setiap Subuh</h1>
-<p>Paragraf pertama &amp; penting.</p>
+<div><span class="flex-1 font-semibold text-sm truncate">Tentang Program</span></div><!----> <div class="p-4 bg-white min-h-screen pb-8"><h1 class="font-semibold text-base mb-4">Sedekah Rutin Setiap Subuh</h1> <div class="content text-gray-600 leading-relaxed text-sm"><!----><h2>JUDUL CERITA</h2><p>Paragraf pertama &amp; penting.</p>
 <p>Paragraf kedua.</p>
-<p>Salam, Amalsholeh.com</p><p>=====</p>
-<p>Disclaimer : Informasi dan opini yang tertulis adalah tanggung jawab penggalang. Laporkan</p>
+<p>Salam, <strong>Amalsholeh.com</strong></p><p>=====</p><!----></div> <div class="border border-blue-300 bg-blue-100 p-3 mt-8 text-gray-600 text-xs"><strong class="text-gray-600">Disclaimer :</strong> Informasi dan opini yang tertulis adalah tanggung jawab penggalang. Laporkan</div></div>
+<h3>Donatur</h3><p>Hamba Allah</p>
 </body></html>`;
 
 describe("uraiHalaman batas blok", () => {
@@ -75,7 +74,7 @@ describe("uraiHalaman", () => {
   it("cerita memuat paragraf, dipisah \\n, tanpa Disclaimer", () => {
     const h = uraiHalaman(utama(), cerita, "u");
     expect(h.cerita).toContain("Paragraf pertama & penting.");
-    expect(h.cerita).toContain("Paragraf pertama & penting.\nParagraf kedua.");
+    expect(h.cerita).toBe("JUDUL CERITA\nParagraf pertama & penting.\nParagraf kedua.\nSalam, Amalsholeh.com");
     expect(h.cerita).not.toContain("Disclaimer");
     expect(h.cerita).not.toContain("=====");
   });
@@ -193,7 +192,7 @@ describe("bacaHalamanProgram", () => {
   });
 
   it("/story 200 tanpa Disclaimer memakai halaman utama dan tanpa donatur", async () => {
-    const tanpa = `<html><body><h2>Tentang Program</h2><p>Cerita</p><h3>Donatur</h3><p>Hamba Allah</p><p>${DOA}</p></body></html>`;
+    const tanpa = `<html><body><span>Tentang Program</span><div class="content"><p>Cerita</p></div><h3>Donatur</h3><p>Hamba Allah</p><p>${DOA}</p></body></html>`;
     const f = vi.fn(async (u: string | URL | Request) =>
       String(u).endsWith("/story") ? resp(tanpa) : resp(utama()),
     );

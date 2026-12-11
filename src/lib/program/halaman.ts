@@ -60,16 +60,22 @@ function paragraf(fragmen: string): string[] {
 }
 
 function ceritaDariCerita(html: string): string {
-  const h = /<h[1-6]\b[^>]*>\s*Tentang Program\s*<\/h[1-6]>/i.exec(html);
+  const h = />\s*Tentang Program\s*</i.exec(html);
   if (!h) return "";
-  const ps = paragraf(html.slice(h.index + h[0].length));
-  const akhir = ps.findIndex((p) => /^Disclaimer\b/i.test(p));
+  const sisa = html.slice(h.index + h[0].length);
+  const c = /<div\b[^>]*class\s*=\s*["'][^"']*\bcontent\b/i.exec(sisa);
+  if (!c) return "";
+  const dariKonten = sisa.slice(c.index + c[0].length);
   // Tanpa penanda Disclaimer batas cerita tidak pasti (bisa memuat daftar donatur): pakai halaman utama.
+  const akhir = dariKonten.search(/Disclaimer/i);
   if (akhir < 0) return "";
-  return ps
-    .slice(0, akhir)
-    .filter((p) => !/^[=\-_\s]+$/.test(p))
-    .join("\n");
+  const blok = dariKonten.slice(0, akhir);
+  const baris: string[] = [];
+  for (const m of blok.matchAll(/<(h[2-3]|p)\b[^>]*>([\s\S]*?)<\/\1>/gi)) {
+    const t = teks(m[2]);
+    if (t && !/^[=\-_\s]+$/.test(t)) baris.push(t);
+  }
+  return baris.join("\n");
 }
 
 function ceritaDariUtama(html: string): string {
