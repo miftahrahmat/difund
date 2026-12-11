@@ -1,0 +1,50 @@
+name: difund
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    env_file: ../.env
+    environment:
+      TZ: Asia/Jakarta
+      AUTH_TRUST_HOST: "true"
+      AUTH_URL: https://${DIFUND_DOMAIN:?DIFUND_DOMAIN belum diisi di .env}
+    volumes:
+      - difund-data:/data
+    expose:
+      - "3000"
+
+  cron:
+    image: alpine:3.20
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment:
+      TZ: Asia/Jakarta
+      CRON_SECRET: ${CRON_SECRET:?CRON_SECRET belum diisi di .env}
+    volumes:
+      - ./crontab:/etc/difund/crontab:ro
+      - ./cron-entrypoint.sh:/usr/local/bin/cron-entrypoint.sh:ro
+    entrypoint: ["/bin/sh", "-c", "apk add --no-cache curl tzdata >/dev/null && exec /bin/sh /usr/local/bin/cron-entrypoint.sh"]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment:
+      DIFUND_DOMAIN: ${DIFUND_DOMAIN:?DIFUND_DOMAIN belum diisi di .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  difund-data:
+  caddy-data:
+  caddy-config:

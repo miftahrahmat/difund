@@ -1,0 +1,131 @@
+# Panduan Penyiapan Difund di VPS
+
+Panduan ini untuk pemilik yang bukan pengembang. Ikuti urutannya. Siapkan dulu: sebuah VPS (Linux) dengan Docker dan Docker Compose, sebuah nama domain yang bisa diarahkan ke VPS, serta akses ke Google, Meta Business Manager, dan Metabase.
+
+## 0. Domain dan VPS
+
+1. Buat DNS record tipe **A** untuk domain Anda (misalnya `difund.contoh.org`) ke alamat IP VPS.
+2. Pastikan port **80** dan **443** terbuka di firewall VPS (dipakai Caddy untuk HTTPS otomatis).
+3. Ambil kode: `git clone <alamat-repo-ini> difund && cd difund`.
+
+## 1. Membuat OAuth Client Google
+
+1. Buka <https://console.cloud.google.com>, buat proyek baru (atau pakai yang ada).
+2. **APIs & Services → Library**: aktifkan **Google Sheets API** dan **Google Drive API**.
+3. **APIs & Services → OAuth consent screen**: pilih *External*, isi nama aplikasi dan email. Tambahkan akun Google Anda sebagai *Test user*.
+4. **APIs & Services → Credentials → Create credentials → OAuth client ID**, tipe **Web application**.
+5. Pada **Authorized redirect URIs** isi: `https://{domain}/api/auth/callback/google` (ganti `{domain}` dengan domain Anda).
+6. Simpan. Salin **Client ID** ke `AUTH_GOOGLE_ID` dan **Client secret** ke `AUTH_GOOGLE_SECRET` (langkah 5).
+
+Akun Google yang dipakai login harus punya akses edit ke spreadsheet konfigurasi dan semua spreadsheet program. Hanya email di `OWNER_EMAIL` yang boleh masuk.
+
+## 2. Spreadsheet konfigurasi
+
+1. Buat spreadsheet Google **kosong** (nama bebas, misalnya "Difund Konfigurasi").
+2. Salin ID-nya dari alamat: `https://docs.google.com/spreadsheets/d/`**`INI_ID_NYA`**`/edit`. Isikan ke `CONFIG_SPREADSHEET_ID`.
+3. Aplikasi membuat sendiri tab **Program**, **Kampanye**, dan **Log** saat pertama dibuka. Jangan mengganti nama tab atau judul kolomnya.
+
+## 3. Spreadsheet program
+
+Setiap program punya spreadsheet laporan sendiri. Syaratnya:
+
+- Sudah berisi **minimal satu tab bulan** dalam format yang ada, misalnya `November 2026`. Aplikasi menyalin tab bulan terbaru untuk membuat bulan berikutnya.
+- Tata letak tab: baris 1 judul kolom, baris 2 keterangan, baris tanggal mulai baris 3 (tanggal 1 di baris 3, tanggal `d` di baris `d + 2`), dan tulisan **TOTAL** di kolom A pada baris `jumlah hari + 3` (November 30 hari, jadi TOTAL di baris 33).
+- Aplikasi hanya menulis kolom B sampai H dan O sampai Q di baris tanggal, serta sel B di baris TOTAL. Kolom I sampai N tidak disentuh.
+- Kalau tab tidak sesuai format, aplikasi **menolak menulis** dan menampilkan pesan seperti: `Tab "November 2026" tidak sesuai format: baris TOTAL tidak ditemukan di baris 33`. Perbaiki tab itu, lalu tarik ulang.
+- Tab sementara bernama `<Bulan> <Tahun> (menyiapkan)` (misalnya `Desember 2026 (menyiapkan)`) berarti pembuatan tab bulan baru gagal di tengah jalan. Aman dihapus; aplikasi akan membuatnya lagi.
+- **Pemeriksaan pertama:** setelah tab bulan baru dibuat otomatis untuk pertama kali, buka tab itu dan periksa bahwa rumus di baris TOTAL mencakup **semua baris tanggal** (misalnya `=SUM(B3:B33)` untuk bulan 31 hari). Ini hanya bisa dipastikan di Google Sheets sungguhan. Kalau ada yang salah, kabari pengembang.
+
+## 4. Meta (Facebook/Instagram Ads)
+
+1. Buka <https://developers.facebook.com>, **My Apps → Create App**, pilih tipe **Business**.
+2. Di **Business Manager** (business.facebook.com) → **Business Settings → Users → System Users**, buat **System User** dengan peran **Admin**.
+3. **Add Assets**: assign akun iklan yang dipakai program, dengan akses ke akun iklan tersebut.
+4. Pilih System User itu → **Generate New Token**. Pilih aplikasi tadi, set kedaluwarsa **Never** (tanpa kedaluwarsa), centang izin `ads_read` dan `ads_management`. **Tahap 1 hanya memakai `ads_read`** (aplikasi hanya membaca, tidak mengubah iklan).
+5. Salin token ke `META_ACCESS_TOKEN`. Jangan membagikannya.
+
+### Tipe aksi hasil (`meta_result_action_type`)
+
+Kolom "Result" laporan dihitung dari jumlah aksi bertipe tertentu. Nilai yang umum:
+
+- `offsite_conversion.fb_pixel_purchase` (pembelian/donasi via Pixel)
+- `offsite_conversion.fb_pixel_lead` (lead/isi formulir via Pixel)
+- `offsite_conversion.custom.<id>` (konversi kustom, `<id>` angka milik konversi itu)
+
+Cara mencari yang benar: di Ads Manager, buka kolom **Results** dan lihat definisinya (klik kepala kolom → *Results* menyebut peristiwa yang dihitung), atau buka **Events Manager** → pilih Pixel/dataset → peristiwa yang dioptimasi oleh kampanye. Peristiwa kustom diberi ID di Events Manager → *Custom Conversions*.
+
+## 5. Metabase
+
+1. Di Metabase: **Admin → Authentication → API Keys → Create API Key**. Pilih grup yang boleh membaca data donasi. Salin key ke `METABASE_API_KEY`, dan alamat Metabase ke `METABASE_URL`.
+2. Buat **question** SQL (native) per program, sesuai kontrak ini:
+   - Variabel: `tanggal_mulai` dan `tanggal_selesai` bertipe **Date**, `program` bertipe **Text** (opsional, hanya dipakai bila "Parameter program Metabase" diisi).
+   - Hasil memuat **tepat** kolom: `tanggal`, `isi_form`, `transaksi`, `donatur_baru`, `raihan_donasi`, satu baris per tanggal.
+   - **Hanya angka agregat. Jangan ada data pribadi donatur** (nama, email, telepon).
+3. Contoh kerangka (sesuaikan nama tabel dan kolom dengan basis data Anda):
+
+```sql
+SELECT
+  DATE(d.created_at)                               AS tanggal,
+  COUNT(*)                                         AS isi_form,
+  COUNT(*) FILTER (WHERE d.status = 'paid')        AS transaksi,
+  COUNT(DISTINCT d.donor_id) FILTER (
+    WHERE d.status = 'paid' AND d.is_first_donation
+  )                                                AS donatur_baru,
+  COALESCE(SUM(d.amount) FILTER (WHERE d.status = 'paid'), 0) AS raihan_donasi
+FROM donasi d
+WHERE DATE(d.created_at) BETWEEN {{tanggal_mulai}} AND {{tanggal_selesai}}
+  [[AND program = {{program}}]]
+GROUP BY DATE(d.created_at)
+ORDER BY tanggal;
+```
+
+4. Simpan question, lalu catat angka ID-nya dari alamat (`/question/56-...` berarti ID 56). Satu program boleh punya beberapa question; hasilnya dijumlahkan per tanggal.
+
+## 6. Mengisi `.env`
+
+1. `cp .env.example .env`
+2. Buat dua rahasia: `openssl rand -hex 32` untuk `TOKEN_ENC_KEY`, dan sekali lagi untuk `CRON_SECRET`. Buat satu lagi (`openssl rand -base64 32`) untuk `AUTH_SECRET`.
+3. Isi semua baris: `OWNER_EMAIL` (email Google Anda), `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `CONFIG_SPREADSHEET_ID`, `META_ACCESS_TOKEN`, `METABASE_URL`, `METABASE_API_KEY`, dan `DIFUND_DOMAIN` (domain saja, tanpa `https://`; Compose mengubahnya menjadi `AUTH_URL=https://<domain>` untuk Auth.js).
+4. Biarkan `TOKEN_STORE_PATH=/data/google-token.enc` dan `META_API_VERSION` apa adanya.
+5. `CRON_SECRET` hanya boleh berisi huruf, angka, dan `. _ ~ + = -` (hasil `openssl rand -hex 32` sudah aman).
+6. Berkas `.env` rahasia. Jangan di-commit atau dibagikan.
+
+## 7. Menjalankan
+
+```bash
+docker compose --env-file .env -f deploy/docker-compose.yml up -d --build
+```
+
+Ini menjalankan tiga layanan: `app` (dashboard), `cron` (tarikan otomatis setiap hari pukul 06:00 WIB), dan `caddy` (HTTPS otomatis). Pertama kali butuh beberapa menit. Periksa dengan `docker compose --env-file .env -f deploy/docker-compose.yml ps`.
+
+1. Buka `https://{domain}`, login dengan akun Google pemilik, dan setujui akses Sheets dan Drive.
+2. Buka **Pengaturan**, tambahkan program: ID program, nama, tautan spreadsheet program, ID akun iklan Meta, tipe aksi hasil, ID question Metabase, dan (opsional) parameter program. Isi juga daftar kampanye Meta untuk program itu.
+3. Buka **Tarik data**, pilih program dan tanggal **kemarin**, jalankan. Periksa hasilnya di tab bulan spreadsheet program.
+
+## 8. Pencocokan wajib
+
+Sebelum mengandalkan laporan otomatis, bandingkan hasil tarikan dengan Ads Manager untuk **satu kampanye nyata** pada tanggal yang sama:
+
+- **Jangkauan** (Reach)
+- **Klik** (klik tautan / Link clicks)
+- **Result** (sesuai tipe aksi hasil yang dipilih)
+- **Biaya** (Amount spent)
+
+Angkanya harus sama. Kalau berbeda, periksa tipe aksi hasil, zona waktu akun iklan, dan daftar kampanye di Pengaturan.
+
+## 9. Pemecahan masalah
+
+- **"Akun Google belum tersambung"**: sesi Google belum tersimpan atau sudah dicabut. Keluar dari dashboard lalu login lagi dengan akun pemilik.
+- **"API key Metabase ditolak"**: key salah, dihapus, atau grupnya tidak boleh membaca question. Buat key baru di Metabase, isi `METABASE_API_KEY`, lalu `docker compose --env-file .env -f deploy/docker-compose.yml up -d`.
+- **Kesalahan Meta, kode 190** (token tidak valid/kedaluwarsa): buat token System User baru (langkah 4), isi `META_ACCESS_TOKEN`, jalankan ulang compose seperti di atas.
+- **Tab "... tidak sesuai format"**: lihat bagian 3.
+- **Di mana melihat kegagalan**: halaman **Beranda**, bagian **Perlu perhatian**, dan tab **Log** di spreadsheet konfigurasi (waktu, jenis, program, rentang tanggal, status, pesan).
+- Log layanan: `docker compose --env-file .env -f deploy/docker-compose.yml logs -f app` (ganti `app` dengan `cron` atau `caddy`).
+
+## 10. Memperbarui aplikasi
+
+```bash
+git pull && docker compose --env-file .env -f deploy/docker-compose.yml up -d --build
+```
+
+Data token Google tersimpan di volume `difund-data` dan tidak hilang saat pembaruan.

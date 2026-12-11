@@ -1,0 +1,3 @@
+# Tarikan harian pukul 06:00 WIB (TZ container = Asia/Jakarta).
+# Placeholder rahasia diganti saat container mulai oleh cron-entrypoint.sh.
+0 6 * * * curl -fsS -X POST -H "Authorization: Bearer __CRON_SECRET__" --max-time 600 http://app:3000/api/jobs/harian
