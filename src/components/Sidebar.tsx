@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Building2,
   ChartLine,
   Inbox,
   LayoutDashboard,
@@ -23,6 +24,7 @@ const MAIN: Item[] = [
   { label: "Tarik data", href: "/tarik", icon: RefreshCw },
   { label: "Laporan analisis", href: "/laporan", icon: NotebookText },
   { label: "Tugas & rapat", href: "/tugas", icon: ListChecks },
+  { label: "Ruang kerja", href: "/ruang-kerja", icon: Building2 },
 ];
 const SOON: Item[] = [
   { label: "Buat iklan", icon: Megaphone },
