@@ -1,0 +1,193 @@
+import {
+  daysInMonth,
+  groupByMonth,
+  monthTabName,
+  rowForDate,
+  totalRow,
+  type ISODate,
+} from "../dates";
+import type { CellValue, SheetsGateway } from "../sheets/gateway";
+import type { DailyRow } from "./rows";
+
+function quoteTab(tab: string): string {
+  return `'${tab.replace(/'/g, "''")}'`;
+}
+
+/** Nama tab -> tanggal pertama bulan itu, atau null kalau bukan tab bulan. */
+function parseMonthTab(title: string): { date: ISODate; key: number } | null {
+  const m = /^(\S+) (\d{4})$/.exec(title);
+  if (!m) return null;
+  const year = Number(m[2]);
+  for (let month = 1; month <= 12; month++) {
+    const date = `${m[2]}-${String(month).padStart(2, "0")}-01`;
+    if (monthTabName(date) === title) return { date, key: year * 12 + month };
+  }
+  return null;
+}
+
+async function assertTotalRow(
+  gw: SheetsGateway,
+  spreadsheetId: string,
+  tab: string,
+  anyDateInMonth: ISODate,
+): Promise<void> {
+  const total = totalRow(anyDateInMonth);
+  const res = await gw.read(spreadsheetId, `${quoteTab(tab)}!A${total}`);
+  const cell = res[0]?.[0];
+  if (typeof cell !== "string" || cell.trim().toLowerCase() !== "total") {
+    throw new Error(
+      `Tab "${tab}" tidak sesuai format: baris TOTAL tidak ditemukan di baris ${total}`,
+    );
+  }
+}
+
+export async function ensureMonthTab(
+  gw: SheetsGateway,
+  spreadsheetId: string,
+  anyDateInMonth: ISODate,
+): Promise<void> {
+  const name = monthTabName(anyDateInMonth);
+  const tabs = await gw.listTabs(spreadsheetId);
+  if (tabs.some((t) => t.title === name)) return;
+
+  let source: { title: string; sheetId: number; date: ISODate; key: number } | null = null;
+  for (const t of tabs) {
+    const parsed = parseMonthTab(t.title);
+    if (parsed && (!source || parsed.key > source.key)) source = { ...t, ...parsed };
+  }
+  if (!source) throw new Error("Spreadsheet program belum punya tab bulan sebagai contoh");
+
+  await assertTotalRow(gw, spreadsheetId, source.title, source.date);
+
+  const newId = await gw.duplicateTab(spreadsheetId, source.sheetId, name);
+
+  const have = daysInMonth(source.date);
+  const want = daysInMonth(anyDateInMonth);
+  const lastDateRow = have + 2;
+  // Rumus TOTAL (mis. =SUM(B3:B32)) di Google Sheets hanya ikut melebar/menyempit
+  // kalau baris disisipkan/dihapus DI DALAM rentangnya. Karena itu baris tambahan
+  // disisipkan sebelum baris tanggal terakhir (menyalin baris di atasnya), dan
+  // baris yang berlebih dihapus dari baris tanggal terakhir, bukan dari baris TOTAL.
+  if (want > have) {
+    await gw.insertRowsCopyingAbove(spreadsheetId, newId, lastDateRow, want - have);
+  } else if (want < have) {
+    const k = have - want;
+    await gw.deleteRows(spreadsheetId, newId, lastDateRow - k + 1, k);
+  }
+
+  const q = quoteTab(name);
+  const zeros = (cols: number): CellValue[][] =>
+    Array.from({ length: want }, () => Array<CellValue>(cols).fill(0));
+  await gw.writeRanges(spreadsheetId, [
+    {
+      range: `${q}!A3:A${want + 2}`,
+      values: Array.from({ length: want }, (_, i) => [i + 1]),
+    },
+    { range: `${q}!B3:H${want + 2}`, values: zeros(7) },
+    { range: `${q}!O3:Q${want + 2}`, values: zeros(3) },
+    { range: `${q}!B${want + 3}`, values: [[0]] },
+  ]);
+}
+
+const EPS = 1e-9;
+
+function num(v: CellValue | undefined): number {
+  if (typeof v === "number") return Number.isFinite(v) ? v : 0;
+  if (typeof v === "string" && v.trim() !== "") {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : 0;
+  }
+  return 0;
+}
+
+function values(row: DailyRow): { col: number; v: number }[] {
+  // indeks kolom 0-based: B=1..H=7, O=14..Q=16
+  return [
+    { col: 1, v: row.B },
+    { col: 2, v: row.C },
+    { col: 3, v: row.D },
+    { col: 4, v: row.E },
+    { col: 5, v: row.F },
+    { col: 6, v: row.G },
+    { col: 7, v: row.H },
+    { col: 14, v: row.O },
+    { col: 15, v: row.P },
+    { col: 16, v: row.Q },
+  ];
+}
+
+function groupRows(rows: DailyRow[]): Map<string, DailyRow[]> {
+  const byTab = groupByMonth(rows.map((r) => r.date));
+  const out = new Map<string, DailyRow[]>();
+  for (const r of rows) {
+    const tab = monthTabName(r.date);
+    if (!byTab.has(tab)) continue;
+    const list = out.get(tab);
+    if (list) list.push(r);
+    else out.set(tab, [r]);
+  }
+  return out;
+}
+
+/** Jumlah sel (B–H, O–Q) yang nilainya akan berubah. Hanya membaca; tidak membuat tab. */
+export async function diffCount(
+  gw: SheetsGateway,
+  spreadsheetId: string,
+  rows: DailyRow[],
+): Promise<number> {
+  const existing = new Set((await gw.listTabs(spreadsheetId)).map((t) => t.title));
+  let changed = 0;
+  for (const [tab, tabRows] of groupRows(rows)) {
+    let grid: CellValue[][] = [];
+    if (existing.has(tab)) {
+      grid = await gw.read(
+        spreadsheetId,
+        `${quoteTab(tab)}!A1:Q${totalRow(tabRows[0].date)}`,
+      );
+    }
+    for (const row of tabRows) {
+      const line = grid[rowForDate(row.date) - 1] ?? [];
+      for (const { col, v } of values(row)) {
+        if (Math.abs(num(line[col]) - v) > EPS) changed++;
+      }
+    }
+  }
+  return changed;
+}
+
+export async function writeRows(
+  gw: SheetsGateway,
+  spreadsheetId: string,
+  rows: DailyRow[],
+  monthlyReach?: Map<string, number>,
+): Promise<void> {
+  const groups = groupRows(rows);
+  if (groups.size === 0) return;
+
+  // Lindungi tab yang sudah ada sebelum ada yang dibuat atau ditulis.
+  const existing = new Set((await gw.listTabs(spreadsheetId)).map((t) => t.title));
+  for (const [tab, tabRows] of groups) {
+    if (existing.has(tab)) await assertTotalRow(gw, spreadsheetId, tab, tabRows[0].date);
+  }
+  for (const tabRows of groups.values()) {
+    await ensureMonthTab(gw, spreadsheetId, tabRows[0].date);
+  }
+
+  const data: { range: string; values: CellValue[][] }[] = [];
+  for (const [tab, tabRows] of groups) {
+    const q = quoteTab(tab);
+    for (const row of tabRows) {
+      const r = rowForDate(row.date);
+      data.push({
+        range: `${q}!B${r}:H${r}`,
+        values: [[row.B, row.C, row.D, row.E, row.F, row.G, row.H]],
+      });
+      data.push({ range: `${q}!O${r}:Q${r}`, values: [[row.O, row.P, row.Q]] });
+    }
+    const reach = monthlyReach?.get(tab);
+    if (reach !== undefined) {
+      data.push({ range: `${q}!B${totalRow(tabRows[0].date)}`, values: [[reach]] });
+    }
+  }
+  await gw.writeRanges(spreadsheetId, data);
+}

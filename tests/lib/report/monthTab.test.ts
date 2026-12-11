@@ -1,0 +1,175 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { FakeSheetsGateway } from "../../../src/lib/sheets/fakeGateway";
+import { diffCount, ensureMonthTab, writeRows } from "../../../src/lib/report/monthTab";
+import { buildRows, type DailyRow } from "../../../src/lib/report/rows";
+import { eachDate } from "../../../src/lib/dates";
+
+const SID = "sheet1";
+const FORMULA = '=IFERROR(D3/C3,"")';
+
+function monthRows(days: number, total = "TOTAL"): (string | number)[][] {
+  const rows: (string | number)[][] = [["Laporan"], ["Keterangan"]];
+  for (let d = 1; d <= days; d++) {
+    rows.push([d, 1, 1, 1, 1, 1, 1, 1, FORMULA, "j", "k", "l", "m", "n", 9, 9, 9]);
+  }
+  rows.push([total, 777]);
+  return rows;
+}
+
+let gw: FakeSheetsGateway;
+beforeEach(() => {
+  gw = new FakeSheetsGateway();
+  gw.seedTab(SID, "November 2026", monthRows(30));
+});
+
+const cell = (title: string, row: number, col: number) => gw.snapshot(SID, title)[row - 1]?.[col];
+
+describe("ensureMonthTab", () => {
+  it("tidak melakukan apa-apa kalau tab sudah ada", async () => {
+    const before = gw.snapshot(SID, "November 2026");
+    await ensureMonthTab(gw, SID, "2026-11-15");
+    expect(gw.snapshot(SID, "November 2026")).toEqual(before);
+    expect((await gw.listTabs(SID)).length).toBe(1);
+  });
+
+  it("membuat Desember 2026 (31 hari) dari November", async () => {
+    await ensureMonthTab(gw, SID, "2026-12-10");
+    const snap = gw.snapshot(SID, "Desember 2026");
+    for (let d = 1; d <= 31; d++) expect(snap[d + 1][0]).toBe(d);
+    expect(snap[33][0]).toBe("TOTAL");
+    expect(snap.length).toBe(34);
+    expect(snap[32][8]).toBe(FORMULA); // rumus disalin dari baris di atasnya
+    expect(snap[2].slice(1, 8)).toEqual([0, 0, 0, 0, 0, 0, 0]);
+    expect(snap[2].slice(14, 17)).toEqual([0, 0, 0]);
+    expect(snap[33][1]).toBe(0);
+    expect(snap[2][9]).toBe("j"); // kolom I–N tidak disentuh
+  });
+
+  it("memakai tab terbaru sebagai sumber dan menghapus baris di dalam rentang (Februari 28 hari)", async () => {
+    await ensureMonthTab(gw, SID, "2026-12-10");
+    await ensureMonthTab(gw, SID, "2027-02-10");
+    const snap = gw.snapshot(SID, "Februari 2027");
+    for (let d = 1; d <= 28; d++) expect(snap[d + 1][0]).toBe(d);
+    expect(snap[30][0]).toBe("TOTAL");
+    expect(snap.length).toBe(31);
+  });
+
+  it("memilih sumber terbaru berdasarkan tahun*12+bulan, mengabaikan tab lain", async () => {
+    gw.seedTab(SID, "Desember 2025", monthRows(31));
+    gw.seedTab(SID, "Config", [["x"]]);
+    gw.seedTab(SID, "Foo 2030", [["x"]]);
+    await ensureMonthTab(gw, SID, "2026-12-10");
+    expect(gw.snapshot(SID, "Desember 2026").length).toBe(34); // dari November, bukan Desember 2025
+    expect(gw.snapshot(SID, "Desember 2026")[2][0]).toBe(1);
+  });
+
+  it("error kalau tidak ada tab bulan", async () => {
+    const empty = new FakeSheetsGateway();
+    empty.seedTab(SID, "Config", [["x"]]);
+    await expect(ensureMonthTab(empty, SID, "2026-12-01")).rejects.toThrow(
+      "Spreadsheet program belum punya tab bulan sebagai contoh",
+    );
+  });
+
+  it("error berbahasa Indonesia kalau baris TOTAL sumber tidak ditemukan, tanpa membuat tab", async () => {
+    gw.seedTab(SID, "Agustus 2026", monthRows(31, "Jumlah"));
+    gw.seedTab(SID, "November 2026", monthRows(30, "Jumlah"));
+    await expect(ensureMonthTab(gw, SID, "2026-12-10")).rejects.toThrow(
+      'Tab "November 2026" tidak sesuai format: baris TOTAL tidak ditemukan di baris 33',
+    );
+    expect((await gw.listTabs(SID)).map((t) => t.title)).not.toContain("Desember 2026");
+  });
+
+  it("TOTAL dikenali tanpa memandang huruf besar dan spasi", async () => {
+    gw.seedTab(SID, "November 2026", monthRows(30, " total "));
+    await expect(ensureMonthTab(gw, SID, "2026-12-10")).resolves.toBeUndefined();
+  });
+});
+
+const rowsNov29toDec2: DailyRow[] = buildRows(
+  eachDate("2026-11-29", "2026-12-02"),
+  [
+    { date: "2026-11-29", reach: 10, impressions: 20, linkClicks: 3, result: 1, resultValue: 500, spend: 99.5 },
+    { date: "2026-12-01", reach: 11, impressions: 21, linkClicks: 4, result: 2, resultValue: 600, spend: 100 },
+  ],
+  [{ date: "2026-12-01", isiForm: 7, transaksi: 2, donaturBaru: 1, raihanDonasi: 250000 }],
+);
+
+describe("writeRows", () => {
+  it("menulis ke dua tab, menulis TOTAL B, tidak menyentuh kolom A dan I–N", async () => {
+    const novBefore = gw.snapshot(SID, "November 2026");
+    await writeRows(gw, SID, rowsNov29toDec2, new Map([["Desember 2026", 9999]]));
+    const nov = gw.snapshot(SID, "November 2026");
+    expect(nov[30].slice(1, 8)).toEqual([10, 20, 3, 0, 1, 0, 0]); // tgl 29 → baris 31
+    expect(nov[30].slice(14, 17)).toEqual([500, 0, 99.5]);
+    expect(cell("Desember 2026", 3, 1)).toBe(11);
+    expect(cell("Desember 2026", 3, 4)).toBe(7);
+    expect(cell("Desember 2026", 3, 15)).toBe(250000);
+    expect(cell("Desember 2026", 34, 1)).toBe(9999);
+    for (const [title, orig] of [["November 2026", novBefore]] as const) {
+      const now = gw.snapshot(SID, title);
+      orig.forEach((r, i) => {
+        expect(now[i].slice(8, 14)).toEqual(r.slice(8, 14));
+        expect(now[i][0]).toBe(r[0]);
+      });
+    }
+    expect(cell("November 2026", 33, 1)).toBe(777); // TOTAL November tidak ditulis
+  });
+
+  it("idempoten", async () => {
+    const m = new Map([["Desember 2026", 9999]]);
+    await writeRows(gw, SID, rowsNov29toDec2, m);
+    const a = [gw.snapshot(SID, "November 2026"), gw.snapshot(SID, "Desember 2026")];
+    await writeRows(gw, SID, rowsNov29toDec2, m);
+    expect([gw.snapshot(SID, "November 2026"), gw.snapshot(SID, "Desember 2026")]).toEqual(a);
+  });
+
+  it("menulis semua range dalam satu writeRanges setelah tab dibuat", async () => {
+    let calls = 0;
+    const orig = gw.writeRanges.bind(gw);
+    const writes: number[] = [];
+    gw.writeRanges = async (id, data) => {
+      calls++;
+      writes.push(data.length);
+      return orig(id, data);
+    };
+    await writeRows(gw, SID, rowsNov29toDec2);
+    // satu panggilan dari ensureMonthTab (tab baru) + tepat satu dari writeRows
+    expect(calls).toBe(2);
+    expect(writes[1]).toBe(8); // 4 baris x 2 range, tanpa monthlyReach
+  });
+
+  it("menolak menulis ke tab yang tata letaknya salah, tanpa menulis apa pun", async () => {
+    gw.seedTab(SID, "Desember 2026", monthRows(31, "Jumlah"));
+    const before = gw.snapshot(SID, "November 2026");
+    await expect(writeRows(gw, SID, rowsNov29toDec2)).rejects.toThrow(
+      'Tab "Desember 2026" tidak sesuai format: baris TOTAL tidak ditemukan di baris 34',
+    );
+    expect(gw.snapshot(SID, "November 2026")).toEqual(before);
+  });
+});
+
+describe("diffCount", () => {
+  it("0 setelah tulis, 1 kalau satu sel beda", async () => {
+    await writeRows(gw, SID, rowsNov29toDec2);
+    expect(await diffCount(gw, SID, rowsNov29toDec2)).toBe(0);
+    expect(await diffCount(gw, SID, [{ ...rowsNov29toDec2[0], B: rowsNov29toDec2[0].B + 1 }])).toBe(1);
+  });
+
+  it("sel kosong dan non-numerik dianggap 0", async () => {
+    const rows = monthRows(30);
+    rows[4] = [3, "abc", "", "x"]; // tgl 3 → baris 5; sisanya kosong
+    gw.seedTab(SID, "November 2026", rows);
+    const zero = buildRows(["2026-11-03"], [], []);
+    expect(await diffCount(gw, SID, zero)).toBe(0);
+    expect(await diffCount(gw, SID, [{ ...zero[0], B: 1, H: 2 }])).toBe(2);
+  });
+
+  it("tab belum ada: hanya nilai non-nol dihitung, dan tidak membuat tab", async () => {
+    const rows = buildRows(["2026-12-01", "2026-12-02"], [
+      { date: "2026-12-01", reach: 1, impressions: 0, linkClicks: 0, result: 0, resultValue: 0, spend: 2 },
+    ], []);
+    expect(await diffCount(gw, SID, rows)).toBe(2);
+    expect((await gw.listTabs(SID)).map((t) => t.title)).toEqual(["November 2026"]);
+  });
+});
