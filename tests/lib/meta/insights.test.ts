@@ -139,6 +139,22 @@ describe("fetchDailyMeta", () => {
     expect(err.message).toContain("502");
   });
 
+  it("membuang baris tanpa date_start", async () => {
+    const spy = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(json({ data: [{ reach: "5" }, { date_start: "2026-12-01", reach: "7" }] }));
+    const rows = await fetchDailyMeta(args, spy);
+    expect(rows.map((r) => r.date)).toEqual(["2026-12-01"]);
+  });
+
+  it("menolak paging.next di luar graph.facebook.com", async () => {
+    const spy = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(json({ data: [], paging: { next: "https://evil.example.com/x" } }));
+    await expect(fetchDailyMeta(args, spy)).rejects.toBeInstanceOf(MetaApiError);
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
   it("campaignIds kosong → [] tanpa memanggil API", async () => {
     const spy = vi.fn<typeof fetch>();
     expect(await fetchDailyMeta({ ...args, campaignIds: [] }, spy)).toEqual([]);
@@ -189,6 +205,9 @@ describe("fetchActiveCampaignIds", () => {
       );
     expect(await fetchActiveCampaignIds(a, spy)).toEqual(["1", "2"]);
     const u1 = new URL(String(spy.mock.calls[0][0]));
+    expect(JSON.parse(u1.searchParams.get("filtering")!)).toEqual([
+      { field: "id", operator: "IN", value: ["1", "2", "3"] },
+    ]);
     expect(u1.pathname).toBe("/v23.0/act_123/campaigns");
     expect(u1.searchParams.get("fields")).toBe("id,effective_status");
     const u2 = new URL(String(spy.mock.calls[1][0]));
