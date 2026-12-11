@@ -49,6 +49,11 @@ Halaman utama juga memuat bagian Fundraiser, Berita, dan Donatur. Bagian ini ber
   - 1–4 gambar per pengiriman;
   - tautan unduhan hanya `https:` dengan hostname tepat `export-download.canva.com`, tanpa mengikuti redirect.
 - **Logo:** PNG, JPEG, atau WebP, maksimal 2 MB.
+- **Logo mitra opsional** (keputusan pemilik, 11 Des 2026):
+  - Bila program punya logo mitra, desain memakai keduanya berdampingan: "amalsholeh × mitra".
+  - Bila tidak ada, desain hanya memakai logo Amal Sholeh.
+  - Logo Amal Sholeh disimpan di repo sebagai `public/aset/logo-amalsholeh.png` (829×211, PNG transparan, sudah ada di branch).
+  - Logo ini disajikan publik di `<DIFUND_URL>/aset/logo-amalsholeh.png`, tanpa login, supaya Canva bisa mengambilnya.
 - **Folder Drive milik Difund**, dibuat bila belum ada:
   - `Difund/Logo`
   - `Difund/Konten/<programId>/<tugasId>`
@@ -191,7 +196,7 @@ git commit -m "feat(pengaturan): kolom mitra, budget, tanggal mulai, link konten
 ### Task 2: Gateway Google Drive, scope, dan tautan bertanda
 
 **Files:**
-- Modify: `src/auth.config.ts`, `tests/auth.config.test.ts`, `src/lib/env.ts` (tambah `DIFUND_URL`), `src/middleware.ts` (kecualikan `api/berkas`)
+- Modify: `src/auth.config.ts`, `tests/auth.config.test.ts`, `src/lib/env.ts` (tambah `DIFUND_URL`), `src/middleware.ts` (kecualikan `api/berkas` dan `aset`)
 - Create:
   - `src/lib/drive/gateway.ts`
   - `src/lib/drive/fakeGateway.ts`
@@ -278,7 +283,7 @@ Perintah: `npx vitest run tests/lib/drive tests/auth.config.test.ts tests/api/be
   - `runtime = "nodejs"`, `dynamic = "force-dynamic"`.
   - Tanpa sesi: tanda tangan adalah satu-satunya otorisasi.
   - Hanya sajikan `mimeType` `image/png`, `image/jpeg`, atau `image/webp`.
-- Middleware: tambahkan `api/berkas` ke daftar pengecualian.
+- Middleware: tambahkan `api/berkas` dan `aset` ke daftar pengecualian. Tambahkan tes matcher bila pola tesnya sudah ada; bila belum, cukup periksa dengan `npm run build` lalu `curl` ke `/aset/logo-amalsholeh.png` tanpa sesi, yang harus 200.
 
 - [ ] **Step 4: Tes, tsc, dan lint**
 
@@ -440,7 +445,7 @@ git commit -m "feat(program): baca fakta program dari halaman amalsholeh.com"
   - `GET /api/agen/program/<id>` membalas:
     ```
     { program: {…item daftar, kampanye}, budget: Budget|null,
-      logo: { url } | null,
+      logo: { amalsholeh: string; mitra: string | null },
       halaman: HalamanProgram|null, halamanGalat: string,
       foto: [{ id, nama, url, diubah }], fotoGalat: string }
     ```
@@ -460,7 +465,8 @@ Rute detail, dengan repo, Drive, dan `bacaHalamanProgram` tiruan:
 - Tanpa token: 401, mengikuti `agentGuard`.
 - Program tak dikenal: 404 `"Program tidak ditemukan"`.
 - Lengkap: 200. `foto[0].url` diawali `https://indit.amalsholeh.com/api/berkas/`.
-- Drive melempar `IzinDriveKurang`: tetap 200, `foto: []`, `fotoGalat` berisi pesannya, dan `logo` `null`.
+- Drive melempar `IzinDriveKurang`: tetap 200, `foto: []`, `fotoGalat` berisi pesannya, dan `logo.mitra` `null`.
+- `logo.amalsholeh` selalu `"https://indit.amalsholeh.com/aset/logo-amalsholeh.png"`. `logo.mitra` berisi tautan bertanda bila `logoFileId` terisi, dan `null` bila kosong.
 - Program tanpa Link konten: `foto: []`, `fotoGalat: "Link konten belum diisi di Pengaturan"`.
 - Halaman gagal: `halaman: null`, `halamanGalat` terisi.
 
@@ -689,7 +695,8 @@ git commit -m "feat(tugas): paket konten dengan versi di kartu persetujuan"
 - `export-design`;
 - `1080x1080` dan `1080x1920`;
 - kalimat aturan foto: "Gambar orang, kegiatan, atau penerima manfaat harus foto asli dari Link konten";
-- larangan mengarang: "Fakta program hanya dari `halaman` di detail program".
+- larangan mengarang: "Fakta program hanya dari `halaman` di detail program";
+- aturan logo: "amalsholeh × mitra" dan `logo.amalsholeh`.
 
 - [ ] **Step 2: Jalankan dan pastikan gagal**
 
@@ -707,7 +714,9 @@ Bagian baru di panduan:
 1. PATCH status `dikerjakan`.
 2. Baca brief induk dan detail program.
 3. Pilih foto dari `foto` sesuai brief.
-4. Unggah foto dan logo ke Canva dengan `upload-asset-from-url` memakai `url` dari Difund. URL berlaku 1 jam, jadi ambil ulang detail program bila kedaluwarsa.
+4. Unggah foto dan logo ke Canva dengan `upload-asset-from-url` memakai `url` dari Difund.
+   - **Logo:** bila `logo.mitra` ada, pasang logo Amal Sholeh dan logo mitra berdampingan ("amalsholeh × mitra"). Bila `logo.mitra` `null`, pasang logo Amal Sholeh saja (`logo.amalsholeh`).
+   - Jangan membuat atau menggambar ulang logo. URL berlaku 1 jam, jadi ambil ulang detail program bila kedaluwarsa.
 5. Buat desain 1080×1080 dan 1080×1920 (brand kit atau template organisasi bila ada).
 6. `export-design` ke PNG.
 7. POST konten dengan `urlEkspor` dari hasil ekspor, `tautanDesain` (edit URL Canva), teks iklan, dan `fotoDipakai` (nama berkas).
@@ -733,7 +742,7 @@ Untuk revisi: baca `catatanPemilik`, perbaiki desain, ekspor dan POST lagi (vers
 1. Di Google Cloud Console proyek OAuth Difund, aktifkan **Google Drive API**.
 2. Redeploy di Coolify.
 3. Keluar dari Difund lalu masuk lagi dengan Google, dan centang izin Drive.
-4. Isi Nama mitra, Budget, Tanggal mulai, dan Link konten tiap program, lalu unggah logo.
+4. Isi Nama mitra, Budget, Tanggal mulai, dan Link konten tiap program. Unggah logo mitra bila ada; ini opsional.
 5. Konektor Canva harus tersedia bagi tugas terjadwal "Pekerja Difund". Controller menyiapkan perubahan ini, dan pemilik menyetujuinya.
 6. Uji: buat keputusan dengan tugas `konten gambar`, lalu jalankan pekerja.
 
