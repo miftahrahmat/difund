@@ -23,6 +23,8 @@ RUN addgroup -S difund && adduser -S difund -G difund \
  && mkdir -p /data && chown difund:difund /data && chmod 700 /data
 COPY --from=build --chown=difund:difund /app/.next/standalone ./
 COPY --from=build --chown=difund:difund /app/.next/static ./.next/static
+# Berkas statis publik (mis. /aset/logo-amalsholeh.png); mode standalone tidak menyalinnya sendiri
+COPY --from=build --chown=difund:difund /app/public ./public
 # Pemicu tarikan harian untuk Scheduled Task Coolify (lihat docs/coolify.md)
 COPY --chown=difund:difund deploy/jobs/harian.mjs ./jobs/harian.mjs
 USER difund
