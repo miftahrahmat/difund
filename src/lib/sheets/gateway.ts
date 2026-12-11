@@ -1,5 +1,6 @@
 import { google, type sheets_v4 } from "googleapis";
 import { getGoogleAuth, withGoogleErrors } from "../google/client";
+import { quoteTab } from "./a1";
 
 export type CellValue = string | number;
 
@@ -31,8 +32,10 @@ export interface SheetsGateway {
   ): Promise<void>;
 }
 
-function quoteTab(tab: string): string {
-  return `'${tab.replace(/'/g, "''")}'`;
+function requireSheetId(id: number | null | undefined): number {
+  // sheetId 0 sah (tab pertama), jadi jangan pakai `?? 0` sebagai cadangan.
+  if (typeof id !== "number") throw new Error("Google Sheets tidak mengembalikan ID tab baru");
+  return id;
 }
 
 export async function createGoogleSheetsGateway(): Promise<SheetsGateway> {
@@ -98,14 +101,14 @@ export async function createGoogleSheetsGateway(): Promise<SheetsGateway> {
 
     async addTab(spreadsheetId, title) {
       const data = await batch(spreadsheetId, [{ addSheet: { properties: { title } } }]);
-      return data.replies?.[0]?.addSheet?.properties?.sheetId ?? 0;
+      return requireSheetId(data.replies?.[0]?.addSheet?.properties?.sheetId);
     },
 
     async duplicateTab(spreadsheetId, sourceSheetId, newTitle) {
       const data = await batch(spreadsheetId, [
         { duplicateSheet: { sourceSheetId, newSheetName: newTitle } },
       ]);
-      return data.replies?.[0]?.duplicateSheet?.properties?.sheetId ?? 0;
+      return requireSheetId(data.replies?.[0]?.duplicateSheet?.properties?.sheetId);
     },
 
     async renameTab(spreadsheetId, sheetId, newTitle) {

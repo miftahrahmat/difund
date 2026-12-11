@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 import { ErrorBox } from "./ErrorBox";
-import { canPull, selectionKey } from "../app/(admin)/tarik/selection";
+import { canPull, readList, selectionKey } from "../app/(admin)/tarik/selection";
 
 type ProgramOpt = { id: string; nama: string };
 type Preview = { programId: string; changedCells: number; error?: string };
 type Result = { programId: string; status: string; pesan: string; rowsWritten: number };
+
+const BAD_RESPONSE = "Respons server tidak terbaca. Sesi mungkin sudah berakhir: muat ulang halaman lalu login lagi.";
 
 async function post<T>(url: string, body: unknown): Promise<{ ok: true; data: T } | { ok: false; error: string }> {
   try {
@@ -47,10 +49,12 @@ export function TarikForm({ programs, defaultDate }: { programs: ProgramOpt[]; d
     reset();
     const key = currentKey;
     setBusy("preview");
-    const r = await post<{ preview: Preview[] }>("/api/tarik/pratinjau", body());
+    const r = await post<unknown>("/api/tarik/pratinjau", body());
     setBusy(null);
-    if (r.ok) setPreview({ key, items: r.data.preview });
-    else setError(r.error);
+    if (!r.ok) return setError(r.error);
+    const items = readList<Preview>(r.data, "preview");
+    if (items) setPreview({ key, items });
+    else setError(BAD_RESPONSE);
   }
 
   async function doPull() {
@@ -58,12 +62,13 @@ export function TarikForm({ programs, defaultDate }: { programs: ProgramOpt[]; d
     if (total > 0 && !window.confirm(`${total} sel akan berubah. Lanjutkan tarik data?`)) return;
     setError(null);
     setBusy("pull");
-    const r = await post<{ results: Result[] }>("/api/tarik", body());
+    const r = await post<unknown>("/api/tarik", body());
     setBusy(null);
-    if (r.ok) {
-      setResults(r.data.results);
-      setPreview(null);
-    } else setError(r.error);
+    if (!r.ok) return setError(r.error);
+    const items = readList<Result>(r.data, "results");
+    setPreview(null);
+    if (items) setResults(items);
+    else setError(BAD_RESPONSE);
   }
 
   const field = "rounded border border-gray-300 px-3 py-2 text-sm";

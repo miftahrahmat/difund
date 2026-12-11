@@ -1,7 +1,8 @@
 import type { ConfigRepo } from "../config/repo";
 import type { LogEntry, Program } from "../config/types";
 import { GoogleNotConnectedError } from "../google/client";
-import { eachDate, monthTabName, yesterdayJakarta, type ISODate } from "../dates";
+import { safeMessage } from "../safeMessage";
+import { daysInMonth, eachDate, monthTabName, yesterdayJakarta, type ISODate } from "../dates";
 import type {
   fetchAccountTimezone,
   fetchActiveCampaignIds,
@@ -39,16 +40,12 @@ export type ProgramResult = {
 
 const NO_CAMPAIGN = "Belum ada kampanye yang dipetakan";
 
-function errMsg(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
-}
-
 function skip(programId: string, pesan: string): ProgramResult {
   return { programId, status: "dilewati", pesan, rowsWritten: 0 };
 }
 
 function fail(programId: string, err: unknown): ProgramResult {
-  return { programId, status: "gagal", pesan: errMsg(err), rowsWritten: 0 };
+  return { programId, status: "gagal", pesan: safeMessage(err), rowsWritten: 0 };
 }
 
 async function fetchRows(
@@ -96,8 +93,7 @@ async function monthlyReach(
   const out = new Map<string, number>();
   for (const [tab, sample] of months) {
     const first = `${sample.slice(0, 7)}-01`;
-    const [y, m] = sample.split("-").map(Number);
-    const last = `${sample.slice(0, 7)}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, "0")}`;
+    const last = `${sample.slice(0, 7)}-${String(daysInMonth(sample)).padStart(2, "0")}`;
     const until = last < yesterday ? last : yesterday;
     out.set(
       tab,
@@ -214,7 +210,7 @@ export async function runPull(req: PullRequest, deps: PullDeps): Promise<Program
   try {
     await deps.repo.appendLog(entries);
   } catch (err) {
-    console.error(`Gagal menulis Log: ${errMsg(err)}`);
+    console.error(`Gagal menulis Log: ${safeMessage(err)}`);
   }
   return results;
 }
@@ -229,7 +225,7 @@ export async function previewPull(
     programs = await deps.repo.listPrograms();
   } catch (err) {
     if (err instanceof GoogleNotConnectedError) throw err;
-    return req.programIds.map((programId) => ({ programId, changedCells: 0, error: errMsg(err) }));
+    return req.programIds.map((programId) => ({ programId, changedCells: 0, error: safeMessage(err) }));
   }
   for (const id of req.programIds) {
     const program = programs.find((p) => p.id === id);
@@ -249,7 +245,7 @@ export async function previewPull(
         changedCells: await diffCount(deps.gw, program.spreadsheetId, rows),
       });
     } catch (err) {
-      out.push({ programId: id, changedCells: 0, error: errMsg(err) });
+      out.push({ programId: id, changedCells: 0, error: safeMessage(err) });
     }
   }
   return out;

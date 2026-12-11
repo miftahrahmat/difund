@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeSheetsGateway } from "../../../src/lib/sheets/fakeGateway";
-import { diffCount, ensureMonthTab, quoteTab, writeRows } from "../../../src/lib/report/monthTab";
+import { diffCount, ensureMonthTab, writeRows } from "../../../src/lib/report/monthTab";
+import { quoteTab } from "../../../src/lib/sheets/a1";
 import { buildRows, type DailyRow } from "../../../src/lib/report/rows";
 import { eachDate } from "../../../src/lib/dates";
 

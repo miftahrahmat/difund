@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetEnvCacheForTests } from "../../../src/lib/env";
 import { MetabaseError, fetchDailyWeb } from "../../../src/lib/metabase/card";
 
@@ -35,6 +35,8 @@ const row = {
 };
 const ok = (body: unknown, status = 200) =>
   vi.fn(async () => new Response(JSON.stringify(body), { status }));
+
+afterEach(() => vi.useRealTimers());
 
 describe("fetchDailyWeb", () => {
   it("memetakan baris dan memanggil endpoint yang benar", async () => {
@@ -112,9 +114,31 @@ describe("fetchDailyWeb", () => {
     }
   });
 
-  it("status lain menyebut kode status", async () => {
-    await expect(
-      fetchDailyWeb(args, ok({}, 500) as unknown as typeof fetch),
-    ).rejects.toThrow("500");
+  it("status lain menyebut kode status (5xx diulang sekali dulu)", async () => {
+    vi.useFakeTimers();
+    const f = ok({}, 500);
+    const p = fetchDailyWeb(args, f as unknown as typeof fetch);
+    const assertion = expect(p).rejects.toThrow("500");
+    await vi.advanceTimersByTimeAsync(2000);
+    await assertion;
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it("429 lalu berhasil: diulang sekali", async () => {
+    vi.useFakeTimers();
+    const f = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("{}", { status: 429 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify([row]), { status: 200 }));
+    const p = fetchDailyWeb(args, f as unknown as typeof fetch);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(await p).toHaveLength(1);
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it("4xx tidak diulang", async () => {
+    const f = ok({}, 404);
+    await expect(fetchDailyWeb(args, f as unknown as typeof fetch)).rejects.toThrow("404");
+    expect(f).toHaveBeenCalledTimes(1);
   });
 });

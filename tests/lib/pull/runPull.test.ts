@@ -132,6 +132,26 @@ describe("runPull terjadwal", () => {
     expect(res).toEqual([]);
   });
 
+  it("pesan gagal disamarkan (tanpa token/query string) di hasil dan Log", async () => {
+    const t = makeDeps({ active: { A: ["a1"], B: [] } });
+    t.fetchDailyMeta.mockRejectedValueOnce(
+      new Error("gagal Bearer EAAB123 ke https://graph.facebook.com/v23.0/x?access_token=abc"),
+    );
+    const res = await runPull({ mode: "terjadwal" }, t.deps);
+    expect(res[0].pesan).toBe("gagal [disembunyikan] ke https://graph.facebook.com/v23.0/x");
+    const entries = (t.appendLog.mock.calls as unknown as unknown[][])[0][0] as { pesan: string }[];
+    expect(entries[0].pesan).toBe(res[0].pesan);
+  });
+
+  it("kegagalan konfigurasi ('-') juga disamarkan", async () => {
+    const t = makeDeps({});
+    (t.deps.repo as unknown as { listPrograms: () => Promise<unknown> }).listPrograms = async () => {
+      throw new Error("rusak Bearer xyz");
+    };
+    const res = await runPull({ mode: "terjadwal" }, t.deps);
+    expect(res).toEqual([{ programId: "-", status: "gagal", pesan: "rusak [disembunyikan]", rowsWritten: 0 }]);
+  });
+
   it("appendLog gagal tidak menghilangkan hasil", async () => {
     const t = makeDeps({});
     t.appendLog.mockRejectedValueOnce(new Error("boom"));

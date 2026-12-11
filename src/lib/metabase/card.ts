@@ -1,4 +1,5 @@
 import { getEnv } from "../env";
+import { fetchWithRetry } from "../fetchRetry";
 import type { ISODate } from "../dates";
 
 export type DailyWeb = {
@@ -56,7 +57,7 @@ export async function fetchDailyWeb(
     parameters.push(param("category", "program", args.programParam));
   }
 
-  const res = await fetchImpl(`${base}/api/card/${args.cardId}/query/json`, {
+  const res = await fetchWithRetry(fetchImpl, `${base}/api/card/${args.cardId}/query/json`, {
     method: "POST",
     headers: {
       "x-api-key": env.METABASE_API_KEY,

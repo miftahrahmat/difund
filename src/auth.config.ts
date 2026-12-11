@@ -16,8 +16,14 @@ export const authConfig = {
   session: { strategy: "jwt" },
   pages: { signIn: "/login", error: "/login" },
   callbacks: {
-    authorized({ auth }) {
-      return !!auth?.user;
+    authorized({ auth, request }) {
+      if (auth?.user) return true;
+      // API tanpa sesi: balas 401 JSON, bukan redirect ke /login (halaman HTML)
+      // yang membuat fetch di klien gagal membaca respons.
+      if (request.nextUrl.pathname.startsWith("/api/")) {
+        return Response.json({ error: "Belum login" }, { status: 401 });
+      }
+      return false;
     },
   },
 } satisfies NextAuthConfig;

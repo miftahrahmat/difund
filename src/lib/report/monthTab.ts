@@ -6,12 +6,10 @@ import {
   totalRow,
   type ISODate,
 } from "../dates";
+import { quoteTab } from "../sheets/a1";
 import type { CellValue, SheetsGateway } from "../sheets/gateway";
 import type { DailyRow } from "./rows";
 
-export function quoteTab(tab: string): string {
-  return `'${tab.replace(/'/g, "''")}'`;
-}
 
 /** Nama tab -> tanggal pertama bulan itu, atau null kalau bukan tab bulan. */
 function parseMonthTab(title: string): { date: ISODate; key: number } | null {

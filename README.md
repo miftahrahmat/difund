@@ -7,7 +7,7 @@ Dashboard untuk lembaga nirlaba yang mengisi laporan harian Meta Ads di Google S
 - Login Google khusus pemilik (`OWNER_EMAIL`).
 - Pengaturan program, akun iklan Meta, kampanye, dan question Metabase (disimpan di spreadsheet konfigurasi).
 - Penarikan data harian dari Meta Ads (hanya baca) dan Metabase (agregat tanpa data pribadi) ke kolom sumber di tab bulan.
-- Tab bulan baru dibuat otomatis dari tab bulan sebelumnya.
+- Tab bulan baru dibuat otomatis dari tab bulan sebelumnya. Kolom I–N dan baris TOTAL di tab bulan wajib berupa rumus (lihat panduan bagian 3).
 - Tarikan otomatis tiap hari pukul 06:00 WIB, dan tarikan manual lewat halaman "Tarik data".
 - Beranda berisi tarikan terakhir dan daftar "Perlu perhatian"; log tersimpan di tab Log.
 

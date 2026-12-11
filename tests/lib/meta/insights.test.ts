@@ -249,3 +249,25 @@ describe("fetchAccountTimezone", () => {
     expect(await fetchAccountTimezone("123", spy)).toBe("");
   });
 });
+
+describe("Meta: ulang sekali untuk 429/5xx", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("503 lalu berhasil", async () => {
+    vi.useFakeTimers();
+    const spy = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(json({}, 503))
+      .mockResolvedValueOnce(json({ timezone_name: "Asia/Jakarta" }));
+    const p = fetchAccountTimezone("123", spy);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(await p).toBe("Asia/Jakarta");
+    expect(spy).toHaveBeenCalledTimes(2);
+  });
+
+  it("400 tidak diulang", async () => {
+    const spy = vi.fn<typeof fetch>().mockResolvedValue(json({ error: { message: "bad", code: 100 } }, 400));
+    await expect(fetchAccountTimezone("123", spy)).rejects.toThrow("bad");
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+});

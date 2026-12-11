@@ -1,4 +1,5 @@
 import { getEnv } from "../env";
+import { fetchWithRetry } from "../fetchRetry";
 import type { ISODate } from "../dates";
 
 export type DailyMeta = {
@@ -48,7 +49,7 @@ function sumAction(list: Action[] | undefined, type: string): number {
 }
 
 async function getJson(url: string, fetchImpl: typeof fetch): Promise<unknown> {
-  const res = await fetchImpl(url, {
+  const res = await fetchWithRetry(fetchImpl, url, {
     headers: { Authorization: `Bearer ${getEnv().META_ACCESS_TOKEN}` },
   });
   let body: unknown;

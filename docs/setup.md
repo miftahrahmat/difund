@@ -130,7 +130,7 @@ ORDER BY tanggal;
 docker compose --env-file .env -f deploy/docker-compose.yml up -d --build
 ```
 
-Ini menjalankan tiga layanan: `app` (dashboard), `cron` (tarikan otomatis setiap hari pukul 06:00 WIB), dan `caddy` (HTTPS otomatis). Pertama kali butuh beberapa menit. Periksa dengan `docker compose --env-file .env -f deploy/docker-compose.yml ps`.
+Ini menjalankan tiga layanan: `app` (dashboard), `cron` (tarikan otomatis setiap hari pukul 06:00 WIB), dan `caddy` (HTTPS otomatis). Alamat job harian (`/api/jobs/...`) sengaja tidak dibuka ke internet; hanya `cron` yang memanggilnya lewat jaringan internal Docker. Pertama kali butuh beberapa menit. Periksa dengan `docker compose --env-file .env -f deploy/docker-compose.yml ps`.
 
 1. Buka `https://{domain}`, login dengan akun Google pemilik, dan setujui akses Sheets dan Drive.
 2. Buka **Pengaturan**, tambahkan program: ID program, nama, tautan spreadsheet program, ID akun iklan Meta, tipe aksi hasil, ID question Metabase, dan (opsional) parameter program. Isi juga daftar kampanye Meta untuk program itu.
@@ -138,14 +138,21 @@ Ini menjalankan tiga layanan: `app` (dashboard), `cron` (tarikan otomatis setiap
 
 ## 8. Pencocokan wajib
 
-Sebelum mengandalkan laporan otomatis, bandingkan hasil tarikan dengan Ads Manager untuk **satu kampanye nyata** pada tanggal yang sama:
+Sebelum mengandalkan laporan otomatis, bandingkan hasil tarikan dengan Ads Manager pada tanggal yang sama. Satu baris laporan adalah **gabungan semua kampanye yang dipetakan ke program itu**, jadi di Ads Manager pilih (centang) **semua** kampanye tersebut dan lihat baris totalnya, atau uji dengan program yang dipetakan ke **tepat satu** kampanye. Set rentang tanggal Ads Manager ke satu hari itu saja.
 
 - **Jangkauan** (Reach)
 - **Klik** (klik tautan / Link clicks)
 - **Result** (sesuai tipe aksi hasil yang dipilih)
 - **Biaya** (Amount spent)
 
-Angkanya harus sama. Kalau berbeda, periksa tipe aksi hasil, zona waktu akun iklan, dan daftar kampanye di Pengaturan.
+Angkanya harus sama. Kalau berbeda, periksa:
+
+- tipe aksi hasil (`meta_result_action_type`) di Pengaturan;
+- daftar kampanye program di Pengaturan (apakah sama dengan yang dicentang di Ads Manager);
+- zona waktu akun iklan (lihat di bawah);
+- **setelan atribusi**: aplikasi memakai setelan atribusi default akun iklan. Kalau kolom Ads Manager memakai jendela atribusi lain (misalnya *Compare attribution settings* atau jendela 1 hari klik), angka Result dan Raihan Donasi Meta bisa berbeda.
+
+**Meta merevisi angka beberapa hari ke belakang** (konversi yang terlambat tercatat, penyesuaian penagihan). Tarikan otomatis hanya menulis baris kemarin, jadi revisi itu tidak ikut masuk. Disarankan seminggu sekali menjalankan **Tarik data** manual untuk **7 hari terakhir** (pratinjau dulu untuk melihat berapa sel yang berubah). Ingat bahwa tarikan manual menimpa kolom sumber (B–H, O–Q) pada rentang itu, termasuk koreksi yang diketik tangan.
 
 Ulangi pencocokan **keesokan paginya** untuk baris yang diisi **tarikan otomatis 06:00** (bukan tarikan manual), supaya jalur otomatis juga terbukti benar. Kolom Isi form, Transaksi, Donatur Baru, dan Raihan Donasi (website) dicocokkan dengan Metabase untuk tanggal yang sama dalam WIB.
 
