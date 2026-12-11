@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetEnvCacheForTests } from "../../src/lib/env";
+import { BerkasTidakDitemukan, IzinDriveKurang } from "../../src/lib/drive/gateway";
 import { buatTautanBerkas } from "../../src/lib/drive/tautan";
 
 const unduh = vi.fn();
@@ -43,5 +44,26 @@ describe("GET /api/berkas/[fileId]", () => {
     unduh.mockResolvedValue({ data: Buffer.from("%PDF"), mimeType: "application/pdf", nama: "a.pdf" });
     const res = await GET(new Request(buatTautanBerkas("abc")), ctx("abc"));
     expect(res.status).toBe(404);
+  });
+  it("Drive 404: 404", async () => {
+    unduh.mockRejectedValue(new BerkasTidakDitemukan());
+    const res = await GET(new Request(buatTautanBerkas("abc")), ctx("abc"));
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "Berkas tidak ditemukan" });
+  });
+  it("izin Drive kurang: 503 tanpa petunjuk login", async () => {
+    unduh.mockRejectedValue(new IzinDriveKurang());
+    const res = await GET(new Request(buatTautanBerkas("abc")), ctx("abc"));
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: "Berkas sedang tidak bisa diambil" });
+  });
+  it("nosniff dan jenis dari byte; mimeType palsu: 404", async () => {
+    unduh.mockResolvedValue({ data: PNG, mimeType: "image/jpeg", nama: "a" });
+    const ok = await GET(new Request(buatTautanBerkas("abc")), ctx("abc"));
+    expect(ok.headers.get("content-type")).toBe("image/png");
+    expect(ok.headers.get("x-content-type-options")).toBe("nosniff");
+    unduh.mockResolvedValue({ data: Buffer.from("<!DOCTYPE html>"), mimeType: "image/png", nama: "a" });
+    const bad = await GET(new Request(buatTautanBerkas("abc")), ctx("abc"));
+    expect(bad.status).toBe(404);
   });
 });

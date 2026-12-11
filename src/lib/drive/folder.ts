@@ -1,5 +1,6 @@
 import type { DriveGateway } from "./gateway";
 
+// Folder di tempat sampah yang masih ada di cache baru hilang setelah proses dimulai ulang.
 const cache = new Map<string, string>();
 
 export function resetFolderCacheForTests(): void {
@@ -11,7 +12,7 @@ export async function folderDifund(gw: DriveGateway, jalur: string[]): Promise<s
   let induk = "root";
   let kunci = "";
   for (const nama of ["Difund", ...jalur]) {
-    kunci += `/${nama}`;
+    kunci += `\u0000${nama}`;
     let id = cache.get(kunci);
     if (!id) {
       id = await gw.cariAtauBuatFolder(nama, induk);

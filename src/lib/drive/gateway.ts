@@ -27,6 +27,13 @@ export class IzinDriveKurang extends GoogleNotConnectedError {
   }
 }
 
+export class BerkasTidakDitemukan extends Error {
+  constructor() {
+    super("Berkas Google Drive tidak ditemukan atau tidak bisa diakses");
+    this.name = "BerkasTidakDitemukan";
+  }
+}
+
 const IZIN_KURANG = new Set(["insufficientPermissions", "ACCESS_TOKEN_SCOPE_INSUFFICIENT"]);
 
 /** Ubah galat googleapis menjadi galat Difund; galat lain dikembalikan apa adanya. */
@@ -46,8 +53,9 @@ export function petakanGalatDrive(err: unknown): unknown {
   const reasons = [...(e.errors ?? []), ...(dataErr?.errors ?? []), ...(dataErr?.details ?? [])]
     .map((x) => x.reason)
     .filter((r): r is string => typeof r === "string");
-  if (status === 403 && reasons.some((r) => IZIN_KURANG.has(r))) return new IzinDriveKurang();
-  if (status === 404) return new Error("Berkas Google Drive tidak ditemukan atau tidak bisa diakses");
+  if (typeof e.code === "string") reasons.push(e.code);
+  if ((status === 403 || Number.isNaN(status)) && reasons.some((r) => IZIN_KURANG.has(r))) return new IzinDriveKurang();
+  if (status === 404) return new BerkasTidakDitemukan();
   return err;
 }
 

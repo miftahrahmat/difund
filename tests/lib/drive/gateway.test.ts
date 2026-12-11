@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { GoogleNotConnectedError } from "../../../src/lib/google/client";
-import { IzinDriveKurang, petakanGalatDrive } from "../../../src/lib/drive/gateway";
+import { BerkasTidakDitemukan, IzinDriveKurang, petakanGalatDrive } from "../../../src/lib/drive/gateway";
 
 const galat = (code: number, reason: string) => ({
   code,
@@ -23,6 +23,13 @@ describe("petakanGalatDrive", () => {
     const e = petakanGalatDrive(galat(404, "notFound")) as Error;
     expect(e.message).toBe("Berkas Google Drive tidak ditemukan atau tidak bisa diakses");
     expect(e).not.toBeInstanceOf(GoogleNotConnectedError);
+  });
+  it("404 menjadi BerkasTidakDitemukan", () => {
+    expect(petakanGalatDrive(galat(404, "notFound"))).toBeInstanceOf(BerkasTidakDitemukan);
+  });
+  it("code berupa string non-angka tetap dikenali", () => {
+    const e = petakanGalatDrive({ code: "ACCESS_TOKEN_SCOPE_INSUFFICIENT" });
+    expect(e).toBeInstanceOf(IzinDriveKurang);
   });
   it("galat lain diteruskan", () => {
     const x = new Error("x");
