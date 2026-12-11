@@ -34,3 +34,8 @@ export function getEnv(): Env {
   cached ??= parseEnv(process.env);
   return cached;
 }
+
+/** Hanya untuk tes: paksa getEnv() membaca ulang process.env. */
+export function resetEnvCacheForTests(): void {
+  cached = undefined;
+}
