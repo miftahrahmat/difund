@@ -1,4 +1,4 @@
-import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { getEnv } from "../env";
 import { decrypt, encrypt } from "./crypto";
@@ -6,10 +6,9 @@ import { decrypt, encrypt } from "./crypto";
 export async function saveRefreshToken(token: string): Promise<void> {
   const env = getEnv();
   await mkdir(dirname(env.TOKEN_STORE_PATH), { recursive: true });
-  await writeFile(env.TOKEN_STORE_PATH, encrypt(token, env.TOKEN_ENC_KEY), {
-    mode: 0o600,
-  });
-  await chmod(env.TOKEN_STORE_PATH, 0o600);
+  const tmp = `${env.TOKEN_STORE_PATH}.${process.pid}.${Date.now()}.tmp`;
+  await writeFile(tmp, encrypt(token, env.TOKEN_ENC_KEY), { mode: 0o600 });
+  await rename(tmp, env.TOKEN_STORE_PATH);
 }
 
 export async function loadRefreshToken(): Promise<string | null> {

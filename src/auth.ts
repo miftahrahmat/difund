@@ -1,23 +1,13 @@
 import NextAuth from "next-auth";
-import Google from "next-auth/providers/google";
+import { authConfig } from "./auth.config";
 import { getEnv } from "./lib/env";
 import { isOwner } from "./lib/auth/isOwner";
 import { saveRefreshToken } from "./lib/google/tokenStore";
 
-const SCOPE =
-  "openid email profile https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive";
-
 export const { handlers, auth, signIn, signOut } = NextAuth({
-  providers: [
-    Google({
-      authorization: {
-        params: { access_type: "offline", prompt: "consent", scope: SCOPE },
-      },
-    }),
-  ],
-  session: { strategy: "jwt" },
-  pages: { signIn: "/login", error: "/login" },
+  ...authConfig,
   callbacks: {
+    ...authConfig.callbacks,
     async signIn({ user }) {
       return isOwner(user.email, getEnv().OWNER_EMAIL);
     },

@@ -1,0 +1,23 @@
+import type { NextAuthConfig } from "next-auth";
+import Google from "next-auth/providers/google";
+
+const SCOPE =
+  "openid email profile https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive";
+
+// Konfigurasi aman-Edge: tanpa fs/crypto/env. Dipakai middleware.
+export const authConfig = {
+  providers: [
+    Google({
+      authorization: {
+        params: { access_type: "offline", prompt: "consent", scope: SCOPE },
+      },
+    }),
+  ],
+  session: { strategy: "jwt" },
+  pages: { signIn: "/login", error: "/login" },
+  callbacks: {
+    authorized({ auth }) {
+      return !!auth?.user;
+    },
+  },
+} satisfies NextAuthConfig;
