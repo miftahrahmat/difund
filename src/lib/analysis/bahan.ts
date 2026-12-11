@@ -58,6 +58,8 @@ export type Bahan = {
   riwayat: Section<Activity[]>;
   donasi: Section<DonasiRingkas>;
   catatan: string[];
+  /** true hanya bila semua bagian ok dan tidak ada data pendukung (creative/kelelahan) yang gagal dimuat. */
+  lengkap: boolean;
 };
 
 export type BahanDeps = { gw: SheetsGateway; fetchImpl?: typeof fetch };
@@ -137,6 +139,7 @@ export async function loadBahan(
   const donasiP = section(() => loadDonasi(gw, program, since, until));
 
   if (!adaKampanye) {
+    const donasi = await donasiP;
     return {
       ...base,
       konten: ok([]),
@@ -144,7 +147,8 @@ export async function loadBahan(
       audiens: ok({ usiaGender: [], penempatan: [], provinsi: [] }),
       waktu: ok({ jam: [], hari: weekdaySegments([]) }),
       riwayat: ok([]),
-      donasi: await donasiP,
+      donasi,
+      lengkap: donasi.ok,
     };
   }
 
@@ -161,20 +165,29 @@ export async function loadBahan(
   const perfP = fetchAdPerf(args, fetchImpl);
   const recentP = fetchAdPerf({ ...args, ...win.recent }, fetchImpl);
   const prevP = fetchAdPerf({ ...args, ...win.previous }, fetchImpl);
-  const creativesP = perfP.then(
+  type CreativeResult = { map: Map<string, AdCreative>; error?: string };
+  const creativesP: Promise<CreativeResult> = perfP.then(
     (rows) =>
-      fetchAdCreatives(rows.map((r) => r.adId), fetchImpl).catch(
-        () => new Map<string, AdCreative>(),
+      fetchAdCreatives(rows.map((r) => r.adId), fetchImpl).then(
+        (map): CreativeResult => ({ map }),
+        (e): CreativeResult => ({ map: new Map<string, AdCreative>(), error: safeMessage(e) }),
       ),
-    () => new Map<string, AdCreative>(),
+    (): CreativeResult => ({ map: new Map<string, AdCreative>() }),
   );
+  // Jendela kelelahan: bila salah satu gagal, semua iklan memakai pemeriksaan tanpa data.
+  type WindowResult = { r: Map<string, AdPerf>; p: Map<string, AdPerf>; error?: string };
+  const windowsP: Promise<WindowResult> = Promise.allSettled([recentP, prevP]).then(([rr, pr]) => {
+    if (rr.status === "fulfilled" && pr.status === "fulfilled") {
+      return { r: byId(rr.value), p: byId(pr.value) };
+    }
+    const reason = rr.status === "rejected" ? rr.reason : (pr as PromiseRejectedResult).reason;
+    return { r: new Map(), p: new Map(), error: safeMessage(reason) };
+  });
   // Hindari unhandled rejection bila hanya sebagian yang dipakai.
-  for (const p of [perfP, recentP, prevP]) p.catch(() => undefined);
+  perfP.catch(() => undefined);
 
   const konten = section(async () => {
-    const [perf, recent, prev, creatives] = await Promise.all([perfP, recentP, prevP, creativesP]);
-    const r = byId(recent);
-    const p = byId(prev);
+    const [perf, { r, p }, { map: creatives }] = await Promise.all([perfP, windowsP, creativesP]);
     return [...perf]
       .sort((a, b) => b.spend - a.spend)
       .map((row): KontenIklan => {
@@ -189,10 +202,8 @@ export async function loadBahan(
   });
 
   const kelelahan = section(async () => {
-    const [perf, recent, prev, creatives] = await Promise.all([perfP, recentP, prevP, creativesP]);
+    const [perf, { r, p }, { map: creatives }] = await Promise.all([perfP, windowsP, creativesP]);
     const top = [...perf].sort((a, b) => b.spend - a.spend).slice(0, TOP_KELELAHAN);
-    const r = byId(recent);
-    const p = byId(prev);
     const daily = await fetchAdDaily({ ...args, adIds: top.map((t) => t.adId) }, fetchImpl);
     return top.map((t): KelelahanItem => {
       const c = creatives.get(t.adId);
@@ -236,5 +247,19 @@ export async function loadBahan(
   );
 
   const [k, kl, au, wa, ri, don] = await Promise.all([konten, kelelahan, audiens, waktu, riwayat, donasiP]);
-  return { ...base, konten: k, kelelahan: kl, audiens: au, waktu: wa, riwayat: ri, donasi: don };
+  const catatan = [...base.catatan];
+  let fallback = false;
+  if (k.ok || kl.ok) {
+    const [cr, win] = await Promise.all([creativesP, windowsP]);
+    if (cr.error !== undefined) {
+      fallback = true;
+      catatan.push(`Creative iklan gagal dimuat: ${cr.error}`);
+    }
+    if (win.error !== undefined) {
+      fallback = true;
+      catatan.push(`Data kelelahan 7 hari gagal dimuat: ${win.error}`);
+    }
+  }
+  const lengkap = !fallback && [k, kl, au, wa, ri, don].every((x) => x.ok);
+  return { ...base, catatan, konten: k, kelelahan: kl, audiens: au, waktu: wa, riwayat: ri, donasi: don, lengkap };
 }

@@ -19,6 +19,7 @@ type Col = {
 
 const COLS: Col[] = [
   { head: "Spend", sort: "spend", cell: (k) => rupiah(k.spend) },
+  { head: "Tayangan", cell: (k) => angka(k.impressions) },
   { head: "Jangkauan", cell: (k) => angka(k.reach) },
   { head: "Frekuensi", sort: "frequency", cell: (k) => frekuensi(k.frequency) },
   { head: "Klik", title: "Klik tautan", cell: (k) => angka(k.linkClicks) },

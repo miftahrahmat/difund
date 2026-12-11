@@ -31,6 +31,7 @@ export function Kelelahan({ items }: { items: KelelahanItem[] }) {
             <th scope="col" className={`${headCls} text-right`}>Perubahan CTR</th>
             <th scope="col" className={`${headCls} text-left`}>CTR harian</th>
             <th scope="col" className={`${headCls} text-left`}>Frekuensi harian</th>
+            <th scope="col" className={`${headCls} text-left`}>Biaya/result harian</th>
           </tr>
         </thead>
         <tbody>
@@ -72,6 +73,13 @@ export function Kelelahan({ items }: { items: KelelahanItem[] }) {
                   kind="frekuensi"
                   label={`Frekuensi harian ${it.adName}`}
                   data={it.harian.map((h) => ({ date: h.date, value: h.frequency }))}
+                />
+              </td>
+              <td className={cellCls}>
+                <Sparkline
+                  kind="rupiah"
+                  label={`Biaya per result harian ${it.adName}`}
+                  data={it.harian.map((h) => ({ date: h.date, value: h.costPerResult }))}
                 />
               </td>
             </tr>

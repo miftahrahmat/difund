@@ -78,16 +78,42 @@ describe("loadBahan", () => {
     expect(b.konten.data[0].kelelahan.lelah).toBe(true);
   });
 
-  it("creative gagal: konten tetap ok dengan creative null", async () => {
+  it("creative gagal: konten tetap ok dengan creative null, catatan tersaring, lengkap false", async () => {
     vi.mocked(fetchAdPerf).mockResolvedValue([perf("A1", 10)]);
-    vi.mocked(fetchAdCreatives).mockRejectedValue(new Error("gagal"));
+    vi.mocked(fetchAdCreatives).mockRejectedValue(new Error("gagal access_token=EAAB" + "x".repeat(30)));
     const b = await loadBahan(input, { gw });
     expect(b.konten.ok && b.konten.data[0].creative).toBeNull();
+    const line = b.catatan.find((c) => c.startsWith("Creative iklan gagal dimuat: "));
+    expect(line).toBeDefined();
+    expect(line).not.toContain("EAAB");
+    expect(b.lengkap).toBe(false);
+  });
+
+  it("semua ok tanpa fallback: lengkap true, tanpa catatan kegagalan", async () => {
+    vi.mocked(fetchAdPerf).mockResolvedValue([perf("A1", 10)]);
+    const b = await loadBahan(input, { gw });
+    expect(b.lengkap).toBe(true);
+    expect(b.catatan).toEqual([CATATAN_DONASI]);
+  });
+
+  it("jendela kelelahan gagal: konten dan kelelahan tetap ok, catatan ditambahkan", async () => {
+    vi.mocked(fetchAdPerf).mockImplementation(async (a) => {
+      if (a.since === "2026-12-08") throw new Error("rate limit");
+      return [perf("A1", 10)];
+    });
+    const b = await loadBahan(input, { gw });
+    expect(b.konten.ok).toBe(true);
+    expect(b.kelelahan.ok).toBe(true);
+    if (!b.konten.ok) throw new Error("konten");
+    expect(b.konten.data[0].kelelahan).toMatchObject({ lelah: false, ctrBaru: null });
+    expect(b.catatan).toContain("Data kelelahan 7 hari gagal dimuat: rate limit");
+    expect(b.lengkap).toBe(false);
   });
 
   it("perf gagal: konten dan kelelahan gagal, audiens tetap ok", async () => {
     vi.mocked(fetchAdPerf).mockRejectedValue(new Error("token kedaluwarsa"));
     const b = await loadBahan(input, { gw });
+    expect(b.lengkap).toBe(false);
     expect(b.konten.ok).toBe(false);
     expect(b.kelelahan.ok).toBe(false);
     expect(b.audiens.ok).toBe(true);

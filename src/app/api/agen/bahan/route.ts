@@ -65,7 +65,9 @@ export async function GET(request: Request): Promise<Response> {
     if (!program) {
       return NextResponse.json({ error: "Program tidak ditemukan" }, { status: 404 });
     }
-    const campaignIds = (await repo.listKampanye(program.id)).map((k) => k.metaCampaignId);
+    const campaignIds = (await repo.listKampanye(program.id))
+      .map((k) => k.metaCampaignId)
+      .filter(Boolean);
     const bahan = await loadBahanCached({ program, campaignIds, since, until }, { gw });
     return NextResponse.json(bahan);
   } catch (err) {

@@ -128,6 +128,14 @@ describe("GET /api/agen/bahan", () => {
       program: { id: "A" },
     });
   });
+  it("sel kampanye kosong tidak ikut campaignIds", async () => {
+    listKampanye.mockResolvedValueOnce([
+      { programId: "A", metaCampaignId: "111", nama: "K1" },
+      { programId: "A", metaCampaignId: "", nama: "K2" },
+    ]);
+    await GETbahan(req("/api/agen/bahan?program=A", TOKEN));
+    expect(vi.mocked(loadBahanCached).mock.calls[0][0].campaignIds).toEqual(["111"]);
+  });
   it("memakai dari dan sampai bila diberikan", async () => {
     await GETbahan(req("/api/agen/bahan?program=A&dari=2026-12-01&sampai=2026-12-10", TOKEN));
     expect(vi.mocked(loadBahanCached).mock.calls[0][0]).toMatchObject({

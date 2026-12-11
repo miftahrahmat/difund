@@ -1,11 +1,11 @@
 "use client";
 
 import { Line, LineChart, Tooltip, YAxis, type TooltipContentProps } from "recharts";
-import { persen } from "../../lib/format";
+import { persen, rupiah } from "../../lib/format";
 import { frekuensi } from "./parts";
 
 export type SparkPoint = { date: string; value: number | null };
-type Kind = "persen" | "frekuensi";
+type Kind = "persen" | "frekuensi" | "rupiah";
 
 const ACCENT = "#6E56CF";
 const BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
@@ -17,6 +17,7 @@ function tgl(iso: string): string {
 
 function fmt(kind: Kind, v: number | null): string {
   if (v === null) return "–";
+  if (kind === "rupiah") return rupiah(v);
   return kind === "persen" ? persen(v) : frekuensi(v);
 }
 

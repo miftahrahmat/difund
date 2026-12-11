@@ -28,7 +28,7 @@ function Judul({ since, until }: { since: ISODate; until: ISODate }) {
     <div className="flex flex-col gap-1 pt-2">
       <h2 className="text-lg font-semibold tracking-tight">Bahan analisis</h2>
       <p className="text-sm text-muted">
-        {tgl(since)} – {tgl(until)} · Per iklan dan per segmen langsung dari Meta, disimpan sementara 10 menit.
+        {tgl(since)} – {tgl(until)} · Per iklan dan per segmen langsung dari Meta, disimpan sementara hingga 10 menit.
       </p>
     </div>
   );
