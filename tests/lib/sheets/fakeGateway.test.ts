@@ -36,6 +36,11 @@ describe("FakeSheetsGateway", () => {
     ]);
   });
 
+  it("readFormulas mengembalikan isi sel tersimpan apa adanya (rumus tetap teks)", async () => {
+    const gw = make();
+    expect(await gw.readFormulas(SS, "Program!A2:C2")).toEqual([["1", 2, "=SUM(B2:B2)"]]);
+  });
+
   it("read mendukung nama tab berkutip", async () => {
     const gw = new FakeSheetsGateway();
     gw.seedTab(SS, "Desember 2026", [["j"], ["k", 5]]);

@@ -37,7 +37,34 @@ Setiap program punya spreadsheet laporan sendiri. Syaratnya:
 - Aplikasi hanya menulis kolom B sampai H dan O sampai Q di baris tanggal, serta sel B di baris TOTAL. Kolom I sampai N tidak disentuh.
 - Kalau tab tidak sesuai format, aplikasi **menolak menulis** dan menampilkan pesan seperti: `Tab "November 2026" tidak sesuai format: baris TOTAL tidak ditemukan di baris 33`. Perbaiki tab itu, lalu tarik ulang.
 - Tab sementara bernama `<Bulan> <Tahun> (menyiapkan)` (misalnya `Desember 2026 (menyiapkan)`) berarti pembuatan tab bulan baru gagal di tengah jalan. Aman dihapus; aplikasi akan membuatnya lagi.
+- Kolom I sampai N di baris tanggal, serta kolom C sampai Q di baris TOTAL, **harus berupa rumus** (lihat langkah wajib di bawah). Kalau masih berisi angka tetap, aplikasi menolak memakai tab itu dan menampilkan pesan seperti: `Tab "November 2026" masih berisi angka tetap di sel N12. Ubah kolom I–N dan baris TOTAL menjadi rumus (...)`.
 - **Pemeriksaan pertama:** setelah tab bulan baru dibuat otomatis untuk pertama kali, buka tab itu dan periksa bahwa rumus di baris TOTAL mencakup **semua baris tanggal** (misalnya `=SUM(B3:B33)` untuk bulan 31 hari). Ini hanya bisa dipastikan di Google Sheets sungguhan. Kalau ada yang salah, kabari pengembang.
+
+### Ubah tab bulan terakhir menjadi rumus (wajib, sekali saja)
+
+Aplikasi membuat tab bulan baru dengan **menyalin tab bulan terakhir**, lalu mengosongkan kolom sumber (B–H dan O–Q). Kolom I–N dan baris TOTAL tidak disentuh. Kalau kolom itu masih berisi **angka yang diketik**, tab baru akan membawa angka bulan lalu. Karena itu aplikasi menolak tab seperti itu, dan Anda perlu mengubahnya menjadi rumus **sekali** pada tab bulan terbaru di setiap spreadsheet program. Bulan-bulan berikutnya ikut tersalin otomatis.
+
+Misalkan bulan itu punya `n` hari (November: `n = 30`). Baris tanggal adalah baris 3 sampai `n + 2`, dan baris TOTAL adalah baris `t = n + 3` (November: baris 33).
+
+1. **Kolom I–N di baris tanggal.** Ketik rumus berikut di baris 3, lalu salin ke bawah sampai baris tanggal terakhir (pilih I3:N3, salin, pilih I4:N{n+2}, tempel). Google Sheets menyesuaikan nomor barisnya sendiri.
+
+   | Kolom | Arti | Rumus di baris 3 |
+   |---|---|---|
+   | I | Konversi Tayang→Klik | `=IFERROR(D3/C3,"")` |
+   | J | Konversi Klik→Form | `=IFERROR(E3/D3,"")` |
+   | K | Konversi Form→Donasi (Transaksi / Isi form) | `=IFERROR(G3/E3,"")` |
+   | L | Cost per Klik | `=IFERROR(Q3/D3,"")` |
+   | M | Cost per Lead | `=IFERROR(Q3/E3,"")` |
+   | N | Cost per Donor (Biaya / Donatur Baru) | `=IFERROR(Q3/H3,"")` |
+
+   **Kolom N: pastikan pembaginya sesuai kebiasaan laporanmu** (Donatur Baru di kolom H, atau Transaksi di kolom G; kalau Transaksi, pakai `=IFERROR(Q3/G3,"")`). Rumus lain boleh disesuaikan, asalkan tetap berupa rumus.
+
+2. **Baris TOTAL (baris `t`).**
+   - Kolom **C–H** dan **O–Q**: jumlah baris tanggal, misalnya untuk November (`n = 30`): `=SUM(C3:C32)` di C33, `=SUM(D3:D32)` di D33, dan seterusnya sampai H33, lalu `=SUM(O3:O32)`, `=SUM(P3:P32)`, `=SUM(Q3:Q32)`. Umumnya: `=SUM(X3:X{n+2})` untuk kolom X.
+   - Kolom **I–N**: rumus rasio yang sama, tetapi merujuk baris TOTAL, misalnya `=IFERROR(D33/C33,"")` di I33, `=IFERROR(Q33/H33,"")` di N33.
+   - Kolom **B** (jangkauan bulanan) dibiarkan: **diisi aplikasi**. Jangkauan tidak boleh dijumlahkan per hari.
+3. Sel yang kosong di kolom-kolom itu diperbolehkan; yang ditolak hanya angka atau teks yang diketik langsung.
+4. Jalankan **Tarik data** lagi. Kalau masih ada sel yang terlewat, pesan error menyebut nama sel berikutnya.
 
 ## 4. Meta (Facebook/Instagram Ads)
 
@@ -121,7 +148,7 @@ Angkanya harus sama. Kalau berbeda, periksa tipe aksi hasil, zona waktu akun ikl
 - **"Akun Google belum tersambung"** atau **"Izin Google kedaluwarsa atau dicabut (invalid_grant)"**: sesi Google belum tersimpan, sudah dicabut, atau kedaluwarsa. Keluar dari dashboard lalu login lagi dengan akun pemilik. Kalau terulang kira-kira tiap 7 hari, aplikasi OAuth masih berstatus *Testing*: ikuti langkah 1.3.
 - **"API key Metabase ditolak"**: key salah, dihapus, atau grupnya tidak boleh membaca question. Buat key baru di Metabase, isi `METABASE_API_KEY`, lalu `docker compose --env-file .env -f deploy/docker-compose.yml up -d`.
 - **Kesalahan Meta, kode 190** (token tidak valid/kedaluwarsa): buat token System User baru (langkah 4), isi `META_ACCESS_TOKEN`, jalankan ulang compose seperti di atas.
-- **Tab "... tidak sesuai format"**: lihat bagian 3.
+- **Tab "... tidak sesuai format"** atau **"... masih berisi angka tetap di sel ..."**: lihat bagian 3.
 - **Di mana melihat kegagalan**: halaman **Beranda**, bagian **Perlu perhatian**, dan tab **Log** di spreadsheet konfigurasi (waktu, jenis, program, rentang tanggal, status, pesan).
 - Log layanan: `docker compose --env-file .env -f deploy/docker-compose.yml logs -f app` (ganti `app` dengan `cron` atau `caddy`).
 

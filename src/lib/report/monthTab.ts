@@ -25,20 +25,60 @@ function parseMonthTab(title: string): { date: ISODate; key: number } | null {
   return null;
 }
 
-async function assertTotalRow(
+function colLetter(idx: number): string {
+  let n = idx + 1;
+  let out = "";
+  while (n > 0) {
+    const r = (n - 1) % 26;
+    out = String.fromCharCode(65 + r) + out;
+    n = Math.floor((n - 1) / 26);
+  }
+  return out;
+}
+
+const isFormula = (v: CellValue | undefined): boolean =>
+  typeof v === "string" && v.startsWith("=");
+const isBlank = (v: CellValue | undefined): boolean =>
+  v === undefined || (typeof v === "string" && v.trim() === "");
+
+/**
+ * Pastikan tab bisa dipakai: baris TOTAL di tempatnya, dan semua sel terisi di
+ * kolom I–N baris tanggal serta C–Q baris TOTAL berupa rumus. Tab berisi angka tetap
+ * akan membawa angka bulan lalu ke tab baru, jadi aplikasi menolaknya.
+ * (B di baris TOTAL dikecualikan: aplikasi menulis jangkauan bulanan di sana.)
+ */
+async function assertTabLayout(
   gw: SheetsGateway,
   spreadsheetId: string,
   tab: string,
   anyDateInMonth: ISODate,
 ): Promise<void> {
+  const days = daysInMonth(anyDateInMonth);
   const total = totalRow(anyDateInMonth);
-  const res = await gw.read(spreadsheetId, `${quoteTab(tab)}!A${total}`);
-  const cell = res[0]?.[0];
+  const grid = await gw.readFormulas(spreadsheetId, `${quoteTab(tab)}!A1:Q${total}`);
+
+  const cell = grid[total - 1]?.[0];
   if (typeof cell !== "string" || cell.trim().toLowerCase() !== "total") {
     throw new Error(
       `Tab "${tab}" tidak sesuai format: baris TOTAL tidak ditemukan di baris ${total}`,
     );
   }
+
+  const check = (row1: number, fromCol: number, toCol: number) => {
+    const line = grid[row1 - 1] ?? [];
+    for (let c = fromCol; c <= toCol; c++) {
+      const v = line[c];
+      if (!isBlank(v) && !isFormula(v)) {
+        throw new Error(
+          `Tab "${tab}" masih berisi angka tetap di sel ${colLetter(c)}${row1}. ` +
+            `Ubah kolom I–N dan baris TOTAL menjadi rumus ` +
+            `(lihat docs/setup.md bagian 3, "Ubah tab bulan terakhir menjadi rumus").`,
+        );
+      }
+    }
+  };
+  for (let r = 3; r <= days + 2; r++) check(r, 8, 13); // I–N
+  check(total, 2, 16); // C–Q
 }
 
 export async function ensureMonthTab(
@@ -57,7 +97,7 @@ export async function ensureMonthTab(
   }
   if (!source) throw new Error("Spreadsheet program belum punya tab bulan sebagai contoh");
 
-  await assertTotalRow(gw, spreadsheetId, source.title, source.date);
+  await assertTabLayout(gw, spreadsheetId, source.title, source.date);
 
   // Bangun tab di bawah judul sementara dan ganti nama ke judul final HANYA di akhir.
   // Kalau ada langkah yang gagal, tidak ada tab berjudul final yang setengah jadi
@@ -174,7 +214,7 @@ export async function writeRows(
   // Lindungi tab yang sudah ada sebelum ada yang dibuat atau ditulis.
   const existing = new Set((await gw.listTabs(spreadsheetId)).map((t) => t.title));
   for (const [tab, tabRows] of groups) {
-    if (existing.has(tab)) await assertTotalRow(gw, spreadsheetId, tab, tabRows[0].date);
+    if (existing.has(tab)) await assertTabLayout(gw, spreadsheetId, tab, tabRows[0].date);
   }
   for (const tabRows of groups.values()) {
     await ensureMonthTab(gw, spreadsheetId, tabRows[0].date);

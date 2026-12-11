@@ -28,6 +28,17 @@ describe("createGoogleSheetsGateway", () => {
     await expect(gw.read("ss", "Program!A2:H")).rejects.toBeInstanceOf(GoogleNotConnectedError);
   });
 
+  it("readFormulas meminta valueRenderOption FORMULA", async () => {
+    api.spreadsheets.values.get.mockResolvedValueOnce({ data: { values: [["=SUM(C3:C4)", 5]] } });
+    const gw = await createGoogleSheetsGateway();
+    expect(await gw.readFormulas("ss", "'Desember 2026'!A1:Q34")).toEqual([["=SUM(C3:C4)", 5]]);
+    expect(api.spreadsheets.values.get).toHaveBeenCalledWith({
+      spreadsheetId: "ss",
+      range: "'Desember 2026'!A1:Q34",
+      valueRenderOption: "FORMULA",
+    });
+  });
+
   it("error Google lain diteruskan apa adanya", async () => {
     const err = new Error("The caller does not have permission");
     api.spreadsheets.values.get.mockRejectedValueOnce(err);

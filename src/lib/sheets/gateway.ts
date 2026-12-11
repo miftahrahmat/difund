@@ -6,6 +6,8 @@ export type CellValue = string | number;
 export interface SheetsGateway {
   listTabs(spreadsheetId: string): Promise<{ title: string; sheetId: number }[]>;
   read(spreadsheetId: string, rangeA1: string): Promise<CellValue[][]>;
+  /** Seperti read, tetapi sel berumus dikembalikan sebagai teks rumusnya (mis. "=SUM(B3:B32)"). */
+  readFormulas(spreadsheetId: string, rangeA1: string): Promise<CellValue[][]>;
   writeRanges(
     spreadsheetId: string,
     data: { range: string; values: CellValue[][] }[],
@@ -62,6 +64,15 @@ export async function createGoogleSheetsGateway(): Promise<SheetsGateway> {
         spreadsheetId,
         range: rangeA1,
         valueRenderOption: "UNFORMATTED_VALUE",
+      });
+      return (res.data.values ?? []) as CellValue[][];
+    },
+
+    async readFormulas(spreadsheetId, rangeA1) {
+      const res = await api.spreadsheets.values.get({
+        spreadsheetId,
+        range: rangeA1,
+        valueRenderOption: "FORMULA",
       });
       return (res.data.values ?? []) as CellValue[][];
     },

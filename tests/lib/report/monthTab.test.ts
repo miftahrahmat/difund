@@ -6,13 +6,17 @@ import { eachDate } from "../../../src/lib/dates";
 
 const SID = "sheet1";
 const FORMULA = '=IFERROR(D3/C3,"")';
+// Kolom I–N di baris tanggal dan C–Q di baris TOTAL harus rumus (lihat assertFormulas).
+const RATIOS = [FORMULA, "=j", "=k", "=l", "=m", "=n"];
+const totalFormulas = (days: number): string[] =>
+  "CDEFGHIJKLMNOPQ".split("").map((c) => `=SUM(${c}3:${c}${days + 2})`);
 
 function monthRows(days: number, total = "TOTAL"): (string | number)[][] {
   const rows: (string | number)[][] = [["Laporan"], ["Keterangan"]];
   for (let d = 1; d <= days; d++) {
-    rows.push([d, 1, 1, 1, 1, 1, 1, 1, FORMULA, "j", "k", "l", "m", "n", 9, 9, 9]);
+    rows.push([d, 1, 1, 1, 1, 1, 1, 1, ...RATIOS, 9, 9, 9]);
   }
-  rows.push([total, 777]);
+  rows.push([total, 777, ...totalFormulas(days)]);
   return rows;
 }
 
@@ -43,12 +47,12 @@ describe("ensureMonthTab", () => {
     for (let r = 3; r <= 33; r++) {
       expect(snap[r - 1].slice(1, 8)).toEqual([0, 0, 0, 0, 0, 0, 0]);
       expect(snap[r - 1].slice(14, 17)).toEqual([0, 0, 0]);
-      expect(snap[r - 1].slice(8, 14)).toEqual([FORMULA, "j", "k", "l", "m", "n"]);
+      expect(snap[r - 1].slice(8, 14)).toEqual(RATIOS);
     }
     expect(insertSpy).toHaveBeenCalledTimes(1);
     expect(insertSpy.mock.calls[0].slice(2)).toEqual([32, 1]);
     expect(snap[33][1]).toBe(0);
-    expect(snap[2][9]).toBe("j"); // kolom I–N tidak disentuh
+    expect(snap[2][9]).toBe("=j"); // kolom I–N tidak disentuh
   });
 
   it("memakai tab terbaru sebagai sumber dan menghapus baris di dalam rentang (Februari 28 hari)", async () => {
@@ -97,6 +101,51 @@ describe("ensureMonthTab", () => {
   it("TOTAL dikenali tanpa memandang huruf besar dan spasi", async () => {
     gw.seedTab(SID, "November 2026", monthRows(30, " total "));
     await expect(ensureMonthTab(gw, SID, "2026-12-10")).resolves.toBeUndefined();
+  });
+});
+
+describe("tab dengan angka tetap di kolom rumus", () => {
+  const MSG_TAIL = "Ubah kolom I–N dan baris TOTAL menjadi rumus";
+
+  it("menolak sumber yang I–N-nya angka tetap, menyebut sel pertama, tanpa membuat tab", async () => {
+    const rows = monthRows(30);
+    rows[11][13] = 12345; // N12
+    rows[20][9] = 0.5; // J21 (bukan yang pertama)
+    gw.seedTab(SID, "November 2026", rows);
+    const p = ensureMonthTab(gw, SID, "2026-12-10");
+    await expect(p).rejects.toThrow('Tab "November 2026" masih berisi angka tetap di sel N12.');
+    await expect(ensureMonthTab(gw, SID, "2026-12-10")).rejects.toThrow(MSG_TAIL);
+    expect((await gw.listTabs(SID)).map((t) => t.title)).toEqual(["November 2026"]);
+  });
+
+  it("menolak sumber yang baris TOTAL-nya (C–Q) angka tetap; B boleh angka", async () => {
+    const rows = monthRows(30);
+    rows[32][16] = 999; // Q33
+    gw.seedTab(SID, "November 2026", rows);
+    await expect(ensureMonthTab(gw, SID, "2026-12-10")).rejects.toThrow(
+      'Tab "November 2026" masih berisi angka tetap di sel Q33.',
+    );
+  });
+
+  it("sel kosong di I–N dan TOTAL diperbolehkan", async () => {
+    const rows = monthRows(30);
+    rows[4] = rows[4].slice(0, 8).concat(["", "", "", "", "", ""], [9, 9, 9]);
+    rows[32] = ["TOTAL", 777];
+    gw.seedTab(SID, "November 2026", rows);
+    await expect(ensureMonthTab(gw, SID, "2026-12-10")).resolves.toBeUndefined();
+  });
+
+  it("menolak menulis ke tab tujuan yang sudah ada dan berisi angka tetap, tanpa menulis apa pun", async () => {
+    const dec = monthRows(31);
+    dec[5][8] = 0.25; // I6
+    gw.seedTab(SID, "Desember 2026", dec);
+    const novBefore = gw.snapshot(SID, "November 2026");
+    const decBefore = gw.snapshot(SID, "Desember 2026");
+    await expect(writeRows(gw, SID, rowsNov29toDec2)).rejects.toThrow(
+      'Tab "Desember 2026" masih berisi angka tetap di sel I6.',
+    );
+    expect(gw.snapshot(SID, "November 2026")).toEqual(novBefore);
+    expect(gw.snapshot(SID, "Desember 2026")).toEqual(decBefore);
   });
 });
 
@@ -155,7 +204,7 @@ describe("writeRows", () => {
     expect(cell("Desember 2026", 3, 15)).toBe(250000);
     expect(cell("Desember 2026", 34, 1)).toBe(9999);
     const dec = gw.snapshot(SID, "Desember 2026");
-    for (let r = 2; r < 33; r++) expect(dec[r].slice(8, 14)).toEqual([FORMULA, "j", "k", "l", "m", "n"]);
+    for (let r = 2; r < 33; r++) expect(dec[r].slice(8, 14)).toEqual(RATIOS);
     for (const [title, orig] of [["November 2026", novBefore]] as const) {
       const now = gw.snapshot(SID, title);
       orig.forEach((r, i) => {

@@ -94,6 +94,11 @@ export class FakeSheetsGateway implements SheetsGateway {
     return out;
   }
 
+  /** Fake menyimpan isi sel apa adanya, jadi rumus memang tersimpan sebagai teks "=...". */
+  async readFormulas(spreadsheetId: string, rangeA1: string): Promise<CellValue[][]> {
+    return this.read(spreadsheetId, rangeA1);
+  }
+
   async writeRanges(
     spreadsheetId: string,
     data: { range: string; values: CellValue[][] }[],
