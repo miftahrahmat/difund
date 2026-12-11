@@ -34,6 +34,10 @@ function toUtcMs(date: ISODate): number {
   return Date.UTC(y, m - 1, d);
 }
 
+export function addDays(date: ISODate, n: number): ISODate {
+  return toISO(toUtcMs(date) + n * DAY_MS);
+}
+
 export function yesterdayJakarta(now: Date = new Date()): ISODate {
   const todayWib = toISO(now.getTime() + WIB_OFFSET_MS);
   return toISO(toUtcMs(todayWib) - DAY_MS);

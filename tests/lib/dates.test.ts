@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  addDays,
   daysInMonth,
   eachDate,
   groupByMonth,
@@ -52,5 +53,10 @@ describe("dates", () => {
     const g = groupByMonth(["2026-11-30", "2026-12-01", "2026-12-02"]);
     expect([...g.keys()]).toEqual(["November 2026", "Desember 2026"]);
     expect(g.get("Desember 2026")).toEqual(["2026-12-01", "2026-12-02"]);
+  });
+
+  it("addDays menggeser tanggal kalender", () => {
+    expect(addDays("2026-12-01", -1)).toBe("2026-11-30");
+    expect(addDays("2026-02-28", 1)).toBe("2026-03-01");
   });
 });
