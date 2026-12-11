@@ -1,0 +1,178 @@
+import type { LaporanRepo } from "../laporan/repo";
+import { LaporanTidakBoleh } from "../laporan/repo";
+import type { KeputusanAgenInput, KeputusanPemilikInput, SubTugasAgenInput } from "./schema";
+import { MAKS_SUB_TUGAS } from "./schema";
+import { bolehAgenUbahHasil, bolehAgenUbahStatus, bolehPemilikUbahStatus, statusAktif } from "./status";
+import type { KeputusanRepo, RiwayatRepo, TugasRepo } from "./repo";
+import type { Keputusan, Peran, RencanaTugas, Riwayat, Tugas, TugasStatus } from "./types";
+
+export class AlurTidakBoleh extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AlurTidakBoleh";
+  }
+}
+
+export type Repos = {
+  keputusan: KeputusanRepo;
+  tugas: TugasRepo;
+  riwayat: RiwayatRepo;
+  laporan: LaporanRepo;
+};
+
+const waktu = () => new Date().toISOString();
+
+const riwayatKeputusan = (id: string, dari: string, ke: string, pelaku: Riwayat["pelaku"]): Riwayat => ({
+  waktu: waktu(), objek: "keputusan", objekId: id, dari, ke, pelaku, catatan: "",
+});
+const riwayatTugasBaru = (t: Tugas, pelaku: Riwayat["pelaku"]): Riwayat => ({
+  waktu: waktu(), objek: "tugas", objekId: t.id, dari: "", ke: "antre", pelaku, catatan: "",
+});
+
+export async function usulkanKeputusan(r: Repos, input: KeputusanAgenInput): Promise<Keputusan> {
+  const ada = await r.keputusan.list({ rapatId: input.rapatId });
+  if (ada.some((k) => k.teks === input.teks)) throw new AlurTidakBoleh("Keputusan ini sudah ada");
+  const k = await r.keputusan.create({ ...input, status: "usulan", oleh: "agen" });
+  await r.riwayat.append([riwayatKeputusan(k.id, "", "usulan", "strategi")]);
+  return k;
+}
+
+function tugasDariRencana(k: Pick<Keputusan, "id" | "programId">, rencana: RencanaTugas[]) {
+  return rencana.map((x) => ({
+    keputusanId: k.id,
+    indukId: "",
+    programId: k.programId,
+    jenis: x.jenis,
+    peran: x.peran,
+    judul: x.judul,
+    isi: "",
+  }));
+}
+
+export async function buatKeputusanPemilik(
+  r: Repos,
+  input: KeputusanPemilikInput,
+): Promise<{ keputusan: Keputusan; tugas: Tugas[] }> {
+  const keputusan = await r.keputusan.create({ ...input, status: "dikonfirmasi", oleh: "pemilik" });
+  const tugas = await r.tugas.createMany(tugasDariRencana(keputusan, keputusan.rencana));
+  await r.riwayat.append([
+    riwayatKeputusan(keputusan.id, "", "dikonfirmasi", "pemilik"),
+    ...tugas.map((t) => riwayatTugasBaru(t, "pemilik")),
+  ]);
+  return { keputusan, tugas };
+}
+
+export async function konfirmasiKeputusan(
+  r: Repos,
+  id: string,
+  edit?: { teks?: string; kutipan?: string; rencana?: RencanaTugas[] },
+): Promise<{ keputusan: Keputusan; tugas: Tugas[] } | null> {
+  const k = await r.keputusan.get(id);
+  if (!k) return null;
+  if (k.status !== "usulan") throw new AlurTidakBoleh("Keputusan sudah diproses");
+
+  const rencana = edit?.rencana ?? k.rencana;
+  // 1. tugas hanya dibuat bila belum ada (aman diulang setelah kegagalan di tengah jalan)
+  let tugas = await r.tugas.list({ keputusanId: id });
+  if (tugas.length === 0) {
+    tugas = await r.tugas.createMany(tugasDariRencana(k, rencana));
+  }
+  // 2. status keputusan
+  const keputusan = await r.keputusan.update(id, { ...edit, rencana, status: "dikonfirmasi" });
+  if (!keputusan) return null;
+  // 3. riwayat
+  await r.riwayat.append([
+    riwayatKeputusan(id, "usulan", "dikonfirmasi", "pemilik"),
+    ...tugas.map((t) => riwayatTugasBaru(t, "pemilik")),
+  ]);
+  // 4. laporan terkait
+  if (keputusan.laporanId) {
+    try {
+      await r.laporan.update(keputusan.laporanId, { status: "sudah dibahas" }, "pemilik");
+    } catch (err) {
+      if (!(err instanceof LaporanTidakBoleh)) throw err;
+    }
+  }
+  return { keputusan, tugas };
+}
+
+export async function tolakKeputusan(r: Repos, id: string): Promise<Keputusan | null> {
+  const k = await r.keputusan.get(id);
+  if (!k) return null;
+  if (k.status !== "usulan") throw new AlurTidakBoleh("Keputusan sudah diproses");
+  const hasil = await r.keputusan.update(id, { status: "ditolak" });
+  if (!hasil) return null;
+  await r.riwayat.append([riwayatKeputusan(id, "usulan", "ditolak", "pemilik")]);
+  return hasil;
+}
+
+export async function buatSubTugas(r: Repos, input: SubTugasAgenInput): Promise<Tugas | null> {
+  const induk = await r.tugas.get(input.indukId);
+  if (!induk) return null;
+  if (induk.indukId !== "") throw new AlurTidakBoleh("Sub-tugas tidak boleh punya sub-tugas");
+  if (!statusAktif(induk.status)) throw new AlurTidakBoleh("Induk tidak bisa diberi sub-tugas");
+  const anak = await r.tugas.list({ indukId: induk.id });
+  if (anak.length >= MAKS_SUB_TUGAS) throw new AlurTidakBoleh("Sub-tugas maksimal 10");
+  const [t] = await r.tugas.createMany([
+    {
+      keputusanId: induk.keputusanId,
+      indukId: induk.id,
+      programId: induk.programId,
+      jenis: input.jenis,
+      peran: input.peran,
+      judul: input.judul,
+      isi: input.isi,
+    },
+  ]);
+  await r.riwayat.append([riwayatTugasBaru(t, induk.peran as Peran)]);
+  return t;
+}
+
+export async function ubahTugasAgen(
+  r: Repos,
+  id: string,
+  patch: { status?: TugasStatus; hasil?: string },
+): Promise<Tugas | null> {
+  const cur = await r.tugas.get(id);
+  if (!cur) return null;
+  if (patch.status !== undefined && !bolehAgenUbahStatus(cur.status, patch.status)) {
+    throw new AlurTidakBoleh("Perubahan status tidak diizinkan");
+  }
+  if (patch.hasil !== undefined && !bolehAgenUbahHasil(cur.status)) {
+    throw new AlurTidakBoleh("Tugas sedang menunggu atau sudah selesai, tidak bisa diubah agen");
+  }
+  const baru = await r.tugas.update(id, { status: patch.status, hasil: patch.hasil });
+  if (!baru) return null;
+  if (patch.status !== undefined && patch.status !== cur.status) {
+    await r.riwayat.append([
+      { waktu: waktu(), objek: "tugas", objekId: id, dari: cur.status, ke: patch.status, pelaku: cur.peran, catatan: "" },
+    ]);
+  }
+  return baru;
+}
+
+export async function ubahStatusTugasPemilik(
+  r: Repos,
+  id: string,
+  ke: TugasStatus,
+  catatan?: string,
+): Promise<Tugas | null> {
+  const cur = await r.tugas.get(id);
+  if (!cur) return null;
+  if (!bolehPemilikUbahStatus(cur.status, ke)) throw new AlurTidakBoleh("Perubahan status tidak diizinkan");
+  let catatanRevisi = "";
+  if (ke === "revisi") {
+    catatanRevisi = (catatan ?? "").trim();
+    if (catatanRevisi.length === 0) throw new AlurTidakBoleh("Catatan revisi wajib diisi");
+    if (catatanRevisi.length > 1000) throw new AlurTidakBoleh("Catatan revisi maksimal 1000 karakter");
+  }
+  const baru = await r.tugas.update(id, {
+    status: ke,
+    catatanPemilik: ke === "revisi" ? catatanRevisi : undefined,
+  });
+  if (!baru) return null;
+  await r.riwayat.append([
+    { waktu: waktu(), objek: "tugas", objekId: id, dari: cur.status, ke, pelaku: "pemilik", catatan: catatanRevisi },
+  ]);
+  return baru;
+}
