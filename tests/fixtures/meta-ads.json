@@ -1,0 +1,91 @@
+{
+  "perf": [
+    {
+      "data": [
+        {
+          "ad_id": "A1",
+          "ad_name": "Video Ramadan",
+          "adset_name": "Set Umum",
+          "campaign_name": "Kampanye Satu",
+          "spend": "250000",
+          "reach": "9000",
+          "impressions": "12000",
+          "frequency": "1.33",
+          "inline_link_clicks": "180",
+          "actions": [
+            { "action_type": "video_view", "value": "500" },
+            { "action_type": "purchase", "value": "4" }
+          ],
+          "action_values": [{ "action_type": "purchase", "value": "800000" }],
+          "video_thruplay_watched_actions": [
+            { "action_type": "video_view", "value": "120" }
+          ],
+          "quality_ranking": "ABOVE_AVERAGE",
+          "engagement_rate_ranking": "AVERAGE",
+          "conversion_rate_ranking": "AVERAGE"
+        }
+      ],
+      "paging": {
+        "next": "https://graph.facebook.com/v23.0/act_123/insights?after=CURSOR2&limit=200"
+      }
+    },
+    {
+      "data": [
+        {
+          "ad_id": "A2",
+          "ad_name": "Gambar Ramadan",
+          "adset_name": "Set Umum",
+          "campaign_name": "Kampanye Satu",
+          "spend": "100000",
+          "reach": "4000",
+          "impressions": "5000",
+          "frequency": "1.25",
+          "inline_link_clicks": "40",
+          "actions": [{ "action_type": "purchase", "value": "1" }],
+          "action_values": [{ "action_type": "purchase", "value": "100000" }],
+          "quality_ranking": "BELOW_AVERAGE_20",
+          "engagement_rate_ranking": "BELOW_AVERAGE_35",
+          "conversion_rate_ranking": "UNKNOWN"
+        }
+      ]
+    }
+  ],
+  "creatives": {
+    "A1": {
+      "effective_status": "ACTIVE",
+      "creative": {
+        "thumbnail_url": "https://cdn.example.org/a1-thumb.jpg",
+        "image_url": "https://cdn.example.org/a1.jpg",
+        "body": "Bantu mereka berbuka",
+        "title": "Donasi Ramadan",
+        "call_to_action_type": "DONATE_NOW",
+        "video_id": "V1"
+      }
+    },
+    "A2": {
+      "effective_status": "PAUSED",
+      "creative": {
+        "thumbnail_url": "https://cdn.example.org/a2-thumb.jpg",
+        "image_url": "https://cdn.example.org/a2.jpg",
+        "body": "Satu paket, satu senyum",
+        "title": "Paket Berbuka",
+        "call_to_action_type": "LEARN_MORE"
+      }
+    }
+  },
+  "daily": [
+    {
+      "data": [
+        {
+          "ad_id": "A1",
+          "date_start": "2026-12-01",
+          "spend": "50000",
+          "impressions": "2000",
+          "inline_link_clicks": "30",
+          "frequency": "1.1",
+          "actions": [{ "action_type": "purchase", "value": "1" }]
+        }
+      ]
+    }
+  ]
+}
