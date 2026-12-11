@@ -1,4 +1,6 @@
 import { createKerjaRepo } from "../../../../lib/tugas/createRepo";
+import { buatTautanBerkas } from "../../../../lib/drive/tautan";
+import { susunPaket, type VersiPaket } from "../../../../lib/konten/paket";
 import { putaranBerikutnya } from "../../../../lib/tugas/putaran";
 import { LoadError } from "../../../../components/loadError";
 import { TugasDetailView, TugasTidakAdaView } from "../../../../components/tugas/TugasView";
@@ -8,7 +10,7 @@ export const dynamic = "force-dynamic";
 export default async function DetailTugas({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   try {
-    const { keputusan, tugas, riwayat, config } = await createKerjaRepo();
+    const { keputusan, tugas, riwayat, config, konten } = await createKerjaRepo();
     const t = await tugas.get(id);
     if (!t) return <TugasTidakAdaView />;
     const [k, induk, sub, log, programs] = await Promise.all([
@@ -18,6 +20,15 @@ export default async function DetailTugas({ params }: { params: Promise<{ id: st
       riwayat.list({ objekId: [t.id] }),
       config.listPrograms(),
     ]);
+    let paket: VersiPaket[] | undefined;
+    let galatPaket: string | undefined;
+    if (t.jenis === "konten gambar") {
+      try {
+        paket = susunPaket(await konten.list({ tugasId: t.id }), buatTautanBerkas);
+      } catch {
+        galatPaket = "Konten tidak bisa dimuat. Muat ulang halaman untuk mencoba lagi.";
+      }
+    }
     const nama = programs.find((p) => p.id === t.programId)?.nama ?? t.programId;
     return (
       <TugasDetailView
@@ -28,6 +39,8 @@ export default async function DetailTugas({ params }: { params: Promise<{ id: st
         sub={sub}
         riwayat={log.filter((r) => r.objek === "tugas")}
         putaran={putaranBerikutnya(new Date())}
+        paket={paket}
+        galatPaket={galatPaket}
       />
     );
   } catch (e) {
