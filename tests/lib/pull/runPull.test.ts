@@ -244,6 +244,15 @@ describe("runPull manual", () => {
     ]);
   });
 
+  it("slug program Metabase: pakai isian khusus, atau ID program bila kosong", async () => {
+    const t = makeDeps({
+      programs: [prog("A", { metabaseProgramParam: "" }), prog("B", { metabaseProgramParam: "slug-b" })],
+    });
+    await runPull({ mode: "manual", programIds: ["A", "B"], since: "2026-12-05", until: "2026-12-05" }, t.deps);
+    const params = t.fetchDailyWeb.mock.calls.map((c) => (c[0] as unknown as { programParam: string }).programParam);
+    expect(params).toEqual(["A", "slug-b"]);
+  });
+
   it("menjumlahkan web dari beberapa kartu", async () => {
     const t = makeDeps({ programs: [prog("A", { metabaseCardIds: [701, 702] })] });
     await runPull({ mode: "manual", programIds: ["A"], since: "2026-12-05", until: "2026-12-05" }, t.deps);

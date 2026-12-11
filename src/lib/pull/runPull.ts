@@ -68,7 +68,8 @@ async function fetchRows(
     web.push(
       ...(await deps.web.fetchDailyWeb({
         cardId,
-        programParam: program.metabaseProgramParam,
+        // Slug program = isian khusus di Pengaturan, atau ID program bila kosong.
+        programParam: program.metabaseProgramParam || program.id,
         since,
         until,
       })),

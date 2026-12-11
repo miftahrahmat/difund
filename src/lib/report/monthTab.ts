@@ -103,6 +103,78 @@ async function assertTabLayout(
   check(total, 2, 16); // C–Q
 }
 
+const TEMPLATE_HEADER: string[] = [
+  "Tanggal",
+  "Jangkauan",
+  "Tayangan",
+  "Link diklik",
+  "Isi form",
+  "Result",
+  "Transaksi",
+  "Donatur Baru",
+  "Konversi (Tayang→Klik)",
+  "Konversi (Klik→Form)",
+  "Konversi (Form→Donasi)",
+  "Cost per Klik",
+  "Cost per Lead",
+  "Cost per Donor",
+  "Raihan Donasi (Meta)",
+  "Raihan Donasi (website)",
+  "Biaya Iklan",
+];
+const TEMPLATE_NOTE: string[] = [
+  "",
+  "Meta",
+  "Meta",
+  "Meta",
+  "Metabase",
+  "Meta",
+  "Metabase",
+  "Metabase",
+  "Rumus",
+  "Rumus",
+  "Rumus",
+  "Rumus",
+  "Rumus",
+  "Rumus",
+  "Meta",
+  "Metabase",
+  "Meta",
+];
+
+/** Rumus kolom I–N untuk baris `r` (baris tanggal atau baris TOTAL). */
+function ratioFormulas(r: number): string[] {
+  return [
+    `=IFERROR(D${r}/C${r},"")`, // I: Tayang→Klik
+    `=IFERROR(E${r}/D${r},"")`, // J: Klik→Form
+    `=IFERROR(G${r}/E${r},"")`, // K: Form→Donasi
+    `=IFERROR(Q${r}/D${r},"")`, // L: Cost per Klik
+    `=IFERROR(Q${r}/E${r},"")`, // M: Cost per Lead
+    `=IFERROR(Q${r}/H${r},"")`, // N: Cost per Donor
+  ];
+}
+
+/** Isi lengkap tab bulan baru (A1:Q{TOTAL}) bila spreadsheet belum punya tab bulan sama sekali. */
+export function templateGrid(anyDateInMonth: ISODate): CellValue[][] {
+  const n = daysInMonth(anyDateInMonth);
+  const last = n + 2;
+  const total = n + 3;
+  const grid: CellValue[][] = [TEMPLATE_HEADER, TEMPLATE_NOTE];
+  for (let d = 1; d <= n; d++) {
+    const r = d + 2;
+    grid.push([d, 0, 0, 0, 0, 0, 0, 0, ...ratioFormulas(r), 0, 0, 0]);
+  }
+  const sum = (col: string) => `=SUM(${col}3:${col}${last})`;
+  grid.push([
+    "TOTAL",
+    0, // B: jangkauan bulanan, ditulis aplikasi
+    ...["C", "D", "E", "F", "G", "H"].map(sum),
+    ...ratioFormulas(total),
+    ...["O", "P", "Q"].map(sum),
+  ]);
+  return grid;
+}
+
 export async function ensureMonthTab(
   gw: SheetsGateway,
   spreadsheetId: string,
@@ -117,15 +189,28 @@ export async function ensureMonthTab(
     const parsed = parseMonthTab(t.title);
     if (parsed && (!source || parsed.key > source.key)) source = { ...t, ...parsed };
   }
-  if (!source) throw new Error("Spreadsheet program belum punya tab bulan sebagai contoh");
-
-  await assertTabLayout(gw, spreadsheetId, source.title, source.date);
-
   // Bangun tab di bawah judul sementara dan ganti nama ke judul final HANYA di akhir.
   // Kalau ada langkah yang gagal, tidak ada tab berjudul final yang setengah jadi
   // (yang nanti dianggap sudah ada dan menyisakan angka bulan lalu).
   const tempName = `${name} (menyiapkan)`;
   const stale = tabs.find((t) => t.title === tempName);
+
+  if (!source) {
+    // Belum ada tab bulan sama sekali: buat dari template bawaan.
+    if (stale) await gw.deleteTab(spreadsheetId, stale.sheetId);
+    const id = await gw.addTab(spreadsheetId, tempName);
+    const grid = templateGrid(anyDateInMonth);
+    await gw.writeRanges(
+      spreadsheetId,
+      [{ range: `${quoteTab(tempName)}!A1:Q${grid.length}`, values: grid }],
+      { formulas: true },
+    );
+    await gw.renameTab(spreadsheetId, id, name);
+    return;
+  }
+
+  await assertTabLayout(gw, spreadsheetId, source.title, source.date);
+
   if (stale) await gw.deleteTab(spreadsheetId, stale.sheetId);
   const newId = await gw.duplicateTab(spreadsheetId, source.sheetId, tempName);
 

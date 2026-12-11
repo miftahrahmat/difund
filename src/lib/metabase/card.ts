@@ -110,15 +110,12 @@ export async function fetchDailyWeb(
       );
     }
   }
+  // Slug program hanya dikirim bila question memakai variabel {{program}}.
   const progDecl = declared.get(TAG_PROGRAM);
-  if (args.programParam && !progDecl) {
+  const sendProgram = !!progDecl && !!args.programParam;
+  if (progDecl && !args.programParam && progDecl.required === true) {
     throw new MetabaseError(
-      `Metabase: question ${args.cardId} tidak punya variabel '${TAG_PROGRAM}', tetapi Parameter program Metabase diisi`,
-    );
-  }
-  if (!args.programParam && progDecl?.required === true) {
-    throw new MetabaseError(
-      `Metabase: question ${args.cardId} mewajibkan variabel '${TAG_PROGRAM}'. Isi Parameter program Metabase di Pengaturan`,
+      `Metabase: question ${args.cardId} mewajibkan variabel '${TAG_PROGRAM}', tetapi slug program kosong`,
     );
   }
 
@@ -140,7 +137,7 @@ export async function fetchDailyWeb(
     param(TAG_MULAI, "date/single", args.since),
     param(TAG_SELESAI, "date/single", args.until),
   ];
-  if (args.programParam) {
+  if (sendProgram) {
     parameters.push(param(TAG_PROGRAM, "category", args.programParam));
   }
 
@@ -154,7 +151,8 @@ export async function fetchDailyWeb(
     throw new MetabaseError("API key Metabase ditolak");
   }
   if (!res.ok) {
-    throw httpError("Metabase: permintaan gagal", res, await metabaseReason(res, env.METABASE_API_KEY));
+    const reason = await metabaseReason(res, env.METABASE_API_KEY);
+    throw httpError("Metabase: permintaan gagal", res, reason);
   }
 
   let body: unknown;

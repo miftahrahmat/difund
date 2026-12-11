@@ -112,18 +112,18 @@ describe("fetchDailyWeb", () => {
     expect(queryCall(f)).toBeUndefined();
   });
 
-  it("programParam diisi tetapi question tidak punya variabel program", async () => {
+  it("question tanpa variabel program: slug tidak dikirim", async () => {
     const f = mb([]);
-    await expect(
-      fetchDailyWeb({ ...args, programParam: "zakat" }, f as unknown as typeof fetch),
-    ).rejects.toThrow("tidak punya variabel 'program'");
+    await fetchDailyWeb({ ...args, programParam: "zakat" }, f as unknown as typeof fetch);
+    const params = JSON.parse(new URLSearchParams(queryCall(f)[1].body as string).get("parameters")!);
+    expect(params).toHaveLength(2);
   });
 
-  it("question mewajibkan program tetapi programParam kosong", async () => {
+  it("question mewajibkan program tetapi slug kosong", async () => {
     const card = { parameters: [...CARD.parameters, tagParam("program", "string/=", { required: true })] };
     const f = mb([], 200, card);
     await expect(fetchDailyWeb(args, f as unknown as typeof fetch)).rejects.toThrow(
-      "Isi Parameter program Metabase",
+      "mewajibkan variabel 'program', tetapi slug program kosong",
     );
   });
 

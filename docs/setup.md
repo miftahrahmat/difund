@@ -45,7 +45,7 @@ Setiap program punya spreadsheet laporan sendiri. Syaratnya:
 
 ### Ubah tab bulan terakhir menjadi rumus (wajib, sekali saja)
 
-Aplikasi membuat tab bulan baru dengan **menyalin tab bulan terakhir**, lalu mengosongkan kolom sumber (B–H dan O–Q). Kolom I–N dan baris TOTAL tidak disentuh. Kalau kolom itu masih berisi **angka yang diketik**, tab baru akan membawa angka bulan lalu. Karena itu aplikasi menolak tab seperti itu, dan Anda perlu mengubahnya menjadi rumus **sekali** pada tab bulan terbaru di setiap spreadsheet program. Bulan-bulan berikutnya ikut tersalin otomatis.
+Kalau spreadsheet program **belum punya tab bulan sama sekali**, aplikasi membuat tab bulan pertama sendiri dari template bawaan (judul kolom, keterangan, baris tanggal, rumus I–N, dan baris TOTAL), jadi spreadsheet kosong pun bisa langsung dipakai. Setelah itu, aplikasi membuat tab bulan baru dengan **menyalin tab bulan terakhir**, lalu mengosongkan kolom sumber (B–H dan O–Q). Kolom I–N dan baris TOTAL tidak disentuh. Kalau kolom itu masih berisi **angka yang diketik**, tab baru akan membawa angka bulan lalu. Karena itu aplikasi menolak tab seperti itu, dan Anda perlu mengubahnya menjadi rumus **sekali** pada tab bulan terbaru di setiap spreadsheet program. Bulan-bulan berikutnya ikut tersalin otomatis.
 
 Misalkan bulan itu punya `n` hari (November: `n = 30`). Baris tanggal adalah baris 3 sampai `n + 2`, dan baris TOTAL adalah baris `t = n + 3` (November: baris 33).
 
@@ -91,7 +91,7 @@ Cara mencari yang benar: di Ads Manager, buka kolom **Results** dan lihat defini
 
 1. Di Metabase: **Admin → Authentication → API Keys → Create API Key**. Pilih grup yang boleh membaca data donasi. Salin key ke `METABASE_API_KEY`, dan alamat Metabase ke `METABASE_URL`.
 2. Buat **question** SQL (native) per program, sesuai kontrak ini:
-   - Variabel: `tanggal_mulai` dan `tanggal_selesai` bertipe **Date**, `program` bertipe **Text** (opsional, hanya dipakai bila "Parameter program Metabase" diisi).
+   - Variabel: `tanggal_mulai` dan `tanggal_selesai` bertipe **Date**, `program` bertipe **Text** (opsional). Kalau question memakai `{{program}}`, Difund mengisinya dengan **ID program**, atau dengan isian "Slug program di Metabase" bila diisi. Karena itu, samakan ID program dengan slug program di website.
    - Hasil memuat **tepat** kolom: `tanggal`, `isi_form`, `transaksi`, `donatur_baru`, `raihan_donasi`, satu baris per tanggal.
    - **Hanya angka agregat. Jangan ada data pribadi donatur** (nama, email, telepon).
 3. Kolom `tanggal` harus berformat `YYYY-MM-DD` (boleh diikuti jam, misalnya `2026-12-01T00:00:00+07:00`). Format lain seperti `01/12/2026` ditolak dengan pesan `kolom 'tanggal' harus berformat YYYY-MM-DD`.

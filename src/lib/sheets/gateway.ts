@@ -9,9 +9,14 @@ export interface SheetsGateway {
   read(spreadsheetId: string, rangeA1: string): Promise<CellValue[][]>;
   /** Seperti read, tetapi sel berumus dikembalikan sebagai teks rumusnya (mis. "=SUM(B3:B32)"). */
   readFormulas(spreadsheetId: string, rangeA1: string): Promise<CellValue[][]>;
+  /**
+   * Tulis beberapa rentang sekaligus. Default RAW (teks "=..." tetap teks);
+   * `{ formulas: true }` memakai USER_ENTERED agar rumus dihitung Google Sheets.
+   */
   writeRanges(
     spreadsheetId: string,
     data: { range: string; values: CellValue[][] }[],
+    opts?: { formulas?: boolean },
   ): Promise<void>;
   appendRows(spreadsheetId: string, tab: string, rows: CellValue[][]): Promise<void>;
   addTab(spreadsheetId: string, title: string): Promise<number>;
@@ -80,11 +85,11 @@ export async function createGoogleSheetsGateway(): Promise<SheetsGateway> {
       return (res.data.values ?? []) as CellValue[][];
     },
 
-    async writeRanges(spreadsheetId, data) {
+    async writeRanges(spreadsheetId, data, opts) {
       if (data.length === 0) return;
       await api.spreadsheets.values.batchUpdate({
         spreadsheetId,
-        requestBody: { valueInputOption: "RAW", data },
+        requestBody: { valueInputOption: opts?.formulas ? "USER_ENTERED" : "RAW", data },
       });
     },
 
