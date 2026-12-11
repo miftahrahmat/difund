@@ -15,6 +15,7 @@ Dashboard untuk lembaga nirlaba yang mengisi laporan harian Meta Ads di Google S
 
 - [Panduan penyiapan di VPS](docs/setup.md)
 - [Memasang di Coolify](docs/coolify.md)
+- [Penyiapan agen analis mingguan](docs/agen-setup.md)
 - [Desain](docs/superpowers/specs/2026-12-11-difund-dashboard-design.md)
 - [Rencana tahap 1](docs/superpowers/plans/2026-12-11-tahap-1-fondasi-dan-tarik-data.md)
 

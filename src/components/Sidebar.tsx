@@ -4,11 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ChartLine,
-  ChartPie,
   Inbox,
   LayoutDashboard,
   Lightbulb,
   Megaphone,
+  NotebookText,
   RefreshCw,
   Settings,
   type LucideIcon,
@@ -20,11 +20,11 @@ const MAIN: Item[] = [
   { label: "Beranda", href: "/", icon: LayoutDashboard },
   { label: "Data iklan", href: "/iklan", icon: ChartLine },
   { label: "Tarik data", href: "/tarik", icon: RefreshCw },
+  { label: "Laporan analisis", href: "/laporan", icon: NotebookText },
 ];
 const SOON: Item[] = [
   { label: "Buat iklan", icon: Megaphone },
   { label: "Permintaan", icon: Inbox },
-  { label: "Analisis", icon: ChartPie },
   { label: "Inovasi", icon: Lightbulb },
 ];
 const SETTINGS: Item = { label: "Pengaturan", href: "/pengaturan", icon: Settings };
@@ -66,7 +66,7 @@ export function Sidebar({ user, signOutButton }: { user: SidebarUser; signOutBut
   const pathname = usePathname();
   const initial = (user.name || user.email || "?").trim().charAt(0).toUpperCase();
   return (
-    <aside className="flex flex-col gap-4 px-3 py-3 md:sticky md:top-0 md:h-screen md:w-64 md:shrink-0 md:gap-6 md:py-4">
+    <aside className="flex flex-col print:hidden gap-4 px-3 py-3 md:sticky md:top-0 md:h-screen md:w-64 md:shrink-0 md:gap-6 md:py-4">
       <div className="flex items-center justify-between gap-2 px-1">
         <div className="flex items-center gap-2.5">
           <div aria-hidden="true" className="relative flex size-8 items-center justify-center rounded-lg bg-ink text-sm font-bold text-white">

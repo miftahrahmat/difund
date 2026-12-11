@@ -8,6 +8,7 @@ import { btnPrimary } from "./ui";
 const TITLES: [string, string][] = [
   ["/iklan", "Data iklan"],
   ["/tarik", "Tarik data"],
+  ["/laporan", "Laporan analisis"],
   ["/pengaturan", "Pengaturan"],
 ];
 
