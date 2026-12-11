@@ -1,0 +1,37 @@
+{
+  "pages": [
+    {
+      "data": [
+        {
+          "date_start": "2026-12-01",
+          "date_stop": "2026-12-01",
+          "reach": "1200",
+          "impressions": "3400",
+          "inline_link_clicks": "85",
+          "spend": "125000.50",
+          "actions": [
+            { "action_type": "link_click", "value": "85" },
+            { "action_type": "purchase", "value": "3" }
+          ],
+          "action_values": [{ "action_type": "purchase", "value": "450000" }]
+        }
+      ],
+      "paging": {
+        "next": "https://graph.facebook.com/v23.0/act_123/insights?after=CURSOR2&limit=100"
+      }
+    },
+    {
+      "data": [
+        {
+          "date_start": "2026-12-02",
+          "date_stop": "2026-12-02",
+          "reach": "900",
+          "impressions": "2100",
+          "inline_link_clicks": "40",
+          "spend": "80000"
+        }
+      ],
+      "paging": {}
+    }
+  ]
+}
