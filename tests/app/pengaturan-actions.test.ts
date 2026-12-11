@@ -93,3 +93,15 @@ describe("saveKampanye", () => {
     expect(await saveKampanye("sudan", "1")).toEqual({ ok: false, error: "gagal" });
   });
 });
+
+describe("saveKampanye validasi", () => {
+  it("menolak ID non-angka dengan menyebut barisnya", async () => {
+    const r = await saveKampanye("sudan", "120201,A\nabc,B");
+    expect(r).toEqual({ ok: false, error: expect.stringContaining("baris 2") });
+    expect(repo.setKampanye).not.toHaveBeenCalled();
+  });
+  it("menyamarkan token di pesan error repo", async () => {
+    repo.setKampanye.mockRejectedValueOnce(new Error("gagal Bearer abc123"));
+    expect(await saveKampanye("sudan", "1")).toEqual({ ok: false, error: "gagal [disembunyikan]" });
+  });
+});

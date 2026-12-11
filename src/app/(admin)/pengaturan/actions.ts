@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { auth } from "../../../auth";
 import { isOwner } from "../../../lib/auth/isOwner";
+import { safeMessage } from "../../../lib/safeMessage";
 import { getEnv } from "../../../lib/env";
 import { createConfigRepo } from "../../../lib/config/createRepo";
 import { parseKampanyeText, parseProgramForm } from "../../../lib/config/forms";
@@ -14,7 +15,7 @@ async function owned(): Promise<boolean> {
   return isOwner(session?.user?.email, getEnv().OWNER_EMAIL);
 }
 
-const message = (e: unknown) => (e instanceof Error ? e.message : "Terjadi kesalahan");
+const message = safeMessage;
 
 export async function saveProgram(form: FormData): Promise<ActionResult> {
   if (!(await owned())) return { ok: false, error: "Belum login" };
@@ -32,6 +33,13 @@ export async function saveProgram(form: FormData): Promise<ActionResult> {
 
 export async function saveKampanye(programId: string, raw: string): Promise<ActionResult> {
   if (!(await owned())) return { ok: false, error: "Belum login" };
+  const lines = raw.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const id = lines[i].split(",")[0].trim();
+    if (lines[i].trim() && !/^\d+$/.test(id)) {
+      return { ok: false, error: `ID kampanye di baris ${i + 1} harus berupa angka: "${lines[i].trim()}"` };
+    }
+  }
   try {
     const repo = await createConfigRepo();
     await repo.setKampanye(programId, parseKampanyeText(programId, raw));

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ErrorBox } from "./ErrorBox";
+import { canPull, selectionKey } from "../app/(admin)/tarik/selection";
 
 type ProgramOpt = { id: string; nama: string };
 type Preview = { programId: string; changedCells: number; error?: string };
@@ -28,7 +29,7 @@ export function TarikForm({ programs, defaultDate }: { programs: ProgramOpt[]; d
   const [until, setUntil] = useState(defaultDate);
   const [busy, setBusy] = useState<null | "preview" | "pull">(null);
   const [error, setError] = useState<string | null>(null);
-  const [preview, setPreview] = useState<Preview[] | null>(null);
+  const [preview, setPreview] = useState<{ key: string; items: Preview[] } | null>(null);
   const [results, setResults] = useState<Result[] | null>(null);
 
   const nama = (id: string) => programs.find((p) => p.id === id)?.nama ?? id;
@@ -38,18 +39,22 @@ export function TarikForm({ programs, defaultDate }: { programs: ProgramOpt[]; d
     setResults(null);
     setError(null);
   };
-  const total = preview?.reduce((n, p) => n + p.changedCells, 0) ?? 0;
+  const currentKey = selectionKey(selected, since, until);
+  const ready = canPull(preview?.key ?? null, currentKey, busy);
+  const total = preview?.items.reduce((n, p) => n + p.changedCells, 0) ?? 0;
 
   async function doPreview() {
     reset();
+    const key = currentKey;
     setBusy("preview");
     const r = await post<{ preview: Preview[] }>("/api/tarik/pratinjau", body());
     setBusy(null);
-    if (r.ok) setPreview(r.data.preview);
+    if (r.ok) setPreview({ key, items: r.data.preview });
     else setError(r.error);
   }
 
   async function doPull() {
+    if (!ready) return;
     if (total > 0 && !window.confirm(`${total} sel akan berubah. Lanjutkan tarik data?`)) return;
     setError(null);
     setBusy("pull");
@@ -72,6 +77,7 @@ export function TarikForm({ programs, defaultDate }: { programs: ProgramOpt[]; d
           <label key={p.id} className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
+              disabled={busy !== null}
               checked={selected.includes(p.id)}
               onChange={(e) => {
                 setSelected(e.target.checked ? [...selected, p.id] : selected.filter((x) => x !== p.id));
@@ -86,11 +92,11 @@ export function TarikForm({ programs, defaultDate }: { programs: ProgramOpt[]; d
       <div className="flex flex-wrap gap-4">
         <label className="text-sm">
           Tanggal mulai
-          <input type="date" value={since} max={defaultDate} onChange={(e) => { setSince(e.target.value); reset(); }} className={`${field} block`} />
+          <input type="date" disabled={busy !== null} value={since} max={defaultDate} onChange={(e) => { setSince(e.target.value); reset(); }} className={`${field} block`} />
         </label>
         <label className="text-sm">
           Tanggal selesai
-          <input type="date" value={until} max={defaultDate} onChange={(e) => { setUntil(e.target.value); reset(); }} className={`${field} block`} />
+          <input type="date" disabled={busy !== null} value={until} max={defaultDate} onChange={(e) => { setUntil(e.target.value); reset(); }} className={`${field} block`} />
         </label>
       </div>
 
@@ -106,7 +112,7 @@ export function TarikForm({ programs, defaultDate }: { programs: ProgramOpt[]; d
         <button
           type="button"
           onClick={doPull}
-          disabled={busy !== null || preview === null}
+          disabled={!ready}
           className="rounded bg-black px-4 py-2 text-sm text-white disabled:opacity-50"
         >
           {busy === "pull" ? "Menarik data..." : "Tarik sekarang"}
@@ -115,11 +121,11 @@ export function TarikForm({ programs, defaultDate }: { programs: ProgramOpt[]; d
 
       {error && <ErrorBox>{error}</ErrorBox>}
 
-      {preview && (
+      {preview && preview.key === currentKey && (
         <section className="space-y-2 rounded border border-gray-200 p-4 text-sm">
           <p className="font-medium">{total} sel akan berubah</p>
           <ul className="space-y-1">
-            {preview.map((p) => (
+            {preview.items.map((p) => (
               <li key={p.programId}>
                 {nama(p.programId)}:{" "}
                 {p.error ? <span className="text-red-700">{p.error}</span> : `${p.changedCells} sel`}
