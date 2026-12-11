@@ -17,6 +17,7 @@ import { createKerjaRepo } from "../../src/lib/tugas/createRepo";
 import { revalidatePath } from "next/cache";
 import { resetEnvCacheForTests } from "../../src/lib/env";
 import { FakeSheetsGateway } from "../../src/lib/sheets/fakeGateway";
+import { KontenRepo } from "../../src/lib/konten/repo";
 import { LaporanRepo } from "../../src/lib/laporan/repo";
 import { KeputusanRepo, RiwayatRepo, TugasRepo } from "../../src/lib/tugas/repo";
 
@@ -34,6 +35,7 @@ let repos: {
   tugas: TugasRepo;
   riwayat: RiwayatRepo;
   laporan: LaporanRepo;
+  konten: KontenRepo;
   config: object;
 };
 
@@ -59,6 +61,7 @@ beforeEach(() => {
     tugas: new TugasRepo(gw, CFG),
     riwayat: new RiwayatRepo(gw, CFG),
     laporan: new LaporanRepo(gw, CFG),
+    konten: new KontenRepo(gw, CFG),
     config: {},
   };
   authMock.mockResolvedValue({ user: { email: "o@x.id" } });

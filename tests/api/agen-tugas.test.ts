@@ -7,6 +7,7 @@ vi.mock("../../src/lib/tugas/createRepo", () => ({
 import { GET as GET_ID, PATCH } from "../../src/app/api/agen/tugas/[id]/route";
 import { GET, POST } from "../../src/app/api/agen/tugas/route";
 import { resetEnvCacheForTests } from "../../src/lib/env";
+import { KontenRepo } from "../../src/lib/konten/repo";
 import { LaporanRepo } from "../../src/lib/laporan/repo";
 import { FakeSheetsGateway } from "../../src/lib/sheets/fakeGateway";
 import { createKerjaRepo } from "../../src/lib/tugas/createRepo";
@@ -38,6 +39,7 @@ let repos: {
   tugas: TugasRepo;
   riwayat: RiwayatRepo;
   laporan: LaporanRepo;
+  konten: KontenRepo;
   config: { listPrograms: ReturnType<typeof vi.fn> };
 };
 
@@ -90,6 +92,7 @@ beforeEach(() => {
     tugas: new TugasRepo(gw, CFG),
     riwayat: new RiwayatRepo(gw, CFG),
     laporan: new LaporanRepo(gw, CFG),
+    konten: new KontenRepo(gw, CFG),
     config: { listPrograms: vi.fn().mockResolvedValue([{ id: "A" }]) },
   };
   vi.mocked(createKerjaRepo).mockResolvedValue(repos as never);

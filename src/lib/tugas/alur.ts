@@ -3,6 +3,7 @@ import { LaporanTidakBoleh } from "../laporan/repo";
 import type { KeputusanAgenInput, KeputusanPemilikInput, SubTugasAgenInput } from "./schema";
 import { MAKS_SUB_TUGAS } from "./schema";
 import { bolehAgenUbahHasil, bolehAgenUbahStatus, bolehPemilikUbahStatus, statusAktif } from "./status";
+import type { KontenRepo } from "../konten/repo";
 import type { KeputusanRepo, RiwayatRepo, TugasRepo } from "./repo";
 import type { Keputusan, Peran, RencanaTugas, Riwayat, Tugas, TugasStatus } from "./types";
 
@@ -18,6 +19,7 @@ export type Repos = {
   tugas: TugasRepo;
   riwayat: RiwayatRepo;
   laporan: LaporanRepo;
+  konten: KontenRepo;
 };
 
 const waktu = () => new Date().toISOString();
@@ -139,6 +141,18 @@ export async function buatSubTugas(r: Repos, input: SubTugasAgenInput): Promise<
   return t;
 }
 
+/** Pengajuan butuh minimal satu konten yang diunggah setelah revisi terakhir (atau kapan saja bila belum pernah direvisi). */
+async function pastikanKontenSudahDiunggah(r: Repos, id: string): Promise<void> {
+  const [konten, riwayat] = await Promise.all([r.konten.list({ tugasId: id }), r.riwayat.list({ objekId: [id] })]);
+  const revisi = riwayat.filter((x) => x.objek === "tugas" && x.ke === "revisi").map((x) => x.waktu);
+  const terakhir = revisi.reduce((m, w) => (w > m ? w : m), "");
+  if (!konten.some((k) => k.dibuat > terakhir)) {
+    throw new AlurTidakBoleh(
+      `Unggah konten dulu lewat POST /api/agen/tugas/${id}/konten sebelum mengajukan persetujuan`,
+    );
+  }
+}
+
 export async function ubahTugasAgen(
   r: Repos,
   id: string,
@@ -151,6 +165,9 @@ export async function ubahTugasAgen(
   }
   if (patch.hasil !== undefined && !bolehAgenUbahHasil(cur.status)) {
     throw new AlurTidakBoleh("Tugas sedang menunggu atau sudah selesai, tidak bisa diubah agen");
+  }
+  if (cur.jenis === "konten gambar" && patch.status === "menunggu persetujuan") {
+    await pastikanKontenSudahDiunggah(r, id);
   }
   const baru = await r.tugas.update(id, { status: patch.status, hasil: patch.hasil });
   if (!baru) return null;

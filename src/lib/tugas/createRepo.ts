@@ -1,6 +1,7 @@
 import { createSheetsContext } from "../config/createRepo";
 import type { ConfigRepo } from "../config/repo";
 import { getEnv } from "../env";
+import { KontenRepo } from "../konten/repo";
 import { LaporanRepo } from "../laporan/repo";
 import { KeputusanRepo, RiwayatRepo, TugasRepo } from "./repo";
 
@@ -10,6 +11,7 @@ export async function createKerjaRepo(): Promise<{
   tugas: TugasRepo;
   riwayat: RiwayatRepo;
   laporan: LaporanRepo;
+  konten: KontenRepo;
   config: ConfigRepo;
 }> {
   const { gw, repo } = await createSheetsContext();
@@ -19,6 +21,7 @@ export async function createKerjaRepo(): Promise<{
     tugas: new TugasRepo(gw, id),
     riwayat: new RiwayatRepo(gw, id),
     laporan: new LaporanRepo(gw, id),
+    konten: new KontenRepo(gw, id),
     config: repo,
   };
 }

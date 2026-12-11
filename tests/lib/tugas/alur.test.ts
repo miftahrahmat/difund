@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { FakeSheetsGateway } from "../../../src/lib/sheets/fakeGateway";
+import { KontenRepo } from "../../../src/lib/konten/repo";
 import { LaporanRepo } from "../../../src/lib/laporan/repo";
 import { KeputusanRepo, RiwayatRepo, TugasRepo } from "../../../src/lib/tugas/repo";
 import {
@@ -44,6 +45,7 @@ beforeEach(() => {
     tugas: new TugasRepo(gw, CFG, now),
     riwayat: new RiwayatRepo(gw, CFG),
     laporan: new LaporanRepo(gw, CFG, now),
+    konten: new KontenRepo(gw, CFG),
   };
 });
 
@@ -303,5 +305,48 @@ describe("ubah status / hasil", () => {
     await ubahStatusTugasPemilik(r, p.id, "revisi", "ulang");
     const t = await ubahTugasAgen(r, p.id, { hasil: "versi baru" });
     expect(t).toMatchObject({ hasil: "versi baru", catatanPemilik: "ulang", status: "revisi" });
+  });
+});
+
+describe("aturan pengajuan konten gambar", () => {
+  const PESAN = (id: string) =>
+    `Unggah konten dulu lewat POST /api/agen/tugas/${id}/konten sebelum mengajukan persetujuan`;
+  const kontenPada = (tugasId: string, dibuat: string) => ({
+    id: "knt_" + dibuat, tugasId, versi: 1, ukuran: "1080x1080" as const, driveFileId: "f", namaFile: "n.png",
+    tautanDesain: "", fotoDipakai: [], teksUtama: "t", judul: "j", deskripsi: "", cta: "c", dibuat,
+  });
+  const buat = async (jenis: "konten gambar" | "copy") => {
+    const [t] = await r.tugas.createMany([
+      { keputusanId: "k", indukId: "", programId: "sudan", jenis, peran: "desainer", judul: "J", isi: "", status: "dikerjakan" },
+    ]);
+    return t;
+  };
+  const revisi = (id: string, waktu: string) =>
+    r.riwayat.append([{ waktu, objek: "tugas", objekId: id, dari: "menunggu persetujuan", ke: "revisi", pelaku: "pemilik", catatan: "x" }]);
+
+  it("tanpa konten ditolak", async () => {
+    const t = await buat("konten gambar");
+    await expect(ubahTugasAgen(r, t.id, { status: "menunggu persetujuan" })).rejects.toThrow(PESAN(t.id));
+  });
+  it("tanpa revisi, konten apa pun cukup", async () => {
+    const t = await buat("konten gambar");
+    await r.konten.appendMany([kontenPada(t.id, "2026-12-01T00:00:00.000Z")]);
+    expect((await ubahTugasAgen(r, t.id, { status: "menunggu persetujuan" }))!.status).toBe("menunggu persetujuan");
+  });
+  it("konten setelah revisi terakhir diizinkan", async () => {
+    const t = await buat("konten gambar");
+    await revisi(t.id, "2026-12-05T00:00:00.000Z");
+    await r.konten.appendMany([kontenPada(t.id, "2026-12-06T00:00:00.000Z")]);
+    expect((await ubahTugasAgen(r, t.id, { status: "menunggu persetujuan" }))!.status).toBe("menunggu persetujuan");
+  });
+  it("konten lebih lama dari revisi terakhir ditolak", async () => {
+    const t = await buat("konten gambar");
+    await r.konten.appendMany([kontenPada(t.id, "2026-12-01T00:00:00.000Z")]);
+    await revisi(t.id, "2026-12-05T00:00:00.000Z");
+    await expect(ubahTugasAgen(r, t.id, { status: "menunggu persetujuan" })).rejects.toThrow(PESAN(t.id));
+  });
+  it("jenis lain tidak terpengaruh", async () => {
+    const t = await buat("copy");
+    expect((await ubahTugasAgen(r, t.id, { status: "menunggu persetujuan" }))!.status).toBe("menunggu persetujuan");
   });
 });
