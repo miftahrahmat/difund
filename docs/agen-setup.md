@@ -30,6 +30,28 @@ Buat tugas terjadwal "Analisis mingguan Difund" di environment "Difund agen".
 Baca panduan di https://indit.amalsholeh.com/api/agen/panduan lalu jalankan bagian "Analisis mingguan" untuk semua program aktif.
 ```
 
+## Pekerja tiga kali sehari
+
+Buat tugas terjadwal kedua, "Pekerja Difund", di environment "Difund agen".
+
+- Jadwal: sekitar 08.00, 13.00, dan 19.00 WIB.
+- Sesi baru setiap kali jalan.
+- Prompt:
+
+```
+Baca panduan di https://indit.amalsholeh.com/api/agen/panduan lalu jalankan bagian "Pekerja".
+```
+
+- Tambahkan konektor **Claude Meetings** pada tugas terjadwal ini lewat halaman pengaturannya di claude.ai. Konektor tidak bisa ditambahkan dari dalam sesi. Tanpa konektor itu, pekerja melewati pemrosesan rapat dan hanya mengerjakan tugas.
+- Beri judul rapat iklan yang memuat kata "iklan", dan kirim Claude Meetings ke rapat itu.
+- Pekerja hanya mengusulkan keputusan dan mengerjakan tugas. Pemilik yang mengonfirmasi keputusan serta menyetujui, merevisi, atau membatalkan tugas di Difund.
+
+Uji setelah deploy Langkah 3a:
+
+1. Catat satu keputusan lewat formulir di Difund.
+2. Jalankan tugas terjadwal "Pekerja Difund" sekali ("Run now" atau "Jalankan sekarang").
+3. Periksa bahwa sub-tugas muncul dan brief berstatus menunggu persetujuan.
+
 ## 4. Uji coba manual
 
 Jalankan tugas terjadwal itu sekali dari daftar tugas terjadwal ("Run now" atau "Jalankan sekarang"). Setelah selesai, buka halaman Laporan di Difund dan periksa:

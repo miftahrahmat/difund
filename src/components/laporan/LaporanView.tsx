@@ -123,6 +123,12 @@ export function DetailLaporanView({ laporan: l, namaProgram }: { laporan: Lapora
             <StatusChip status={l.status} />
             <CetakButton />
             <Link
+              href={`/tugas/keputusan/baru?laporan=${encodeURIComponent(l.id)}&program=${encodeURIComponent(l.programId)}`}
+              className={`${btnSecondary} print:hidden`}
+            >
+              Catat keputusan dari laporan ini
+            </Link>
+            <Link
               href={`/iklan?program=${encodeURIComponent(l.programId)}&bulan=${bulan}`}
               className={`${btnSecondary} print:hidden`}
             >

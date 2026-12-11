@@ -1,0 +1,210 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../../src/auth", () => ({ auth: vi.fn() }));
+vi.mock("../../src/lib/tugas/createRepo", () => ({ createKerjaRepo: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+
+import {
+  batalkanTugas,
+  catatKeputusan,
+  konfirmasiKeputusanAction,
+  mintaRevisiTugas,
+  setujuiTugas,
+  tolakKeputusanAction,
+} from "../../src/app/(admin)/tugas/actions";
+import { auth } from "../../src/auth";
+import { createKerjaRepo } from "../../src/lib/tugas/createRepo";
+import { revalidatePath } from "next/cache";
+import { resetEnvCacheForTests } from "../../src/lib/env";
+import { FakeSheetsGateway } from "../../src/lib/sheets/fakeGateway";
+import { LaporanRepo } from "../../src/lib/laporan/repo";
+import { KeputusanRepo, RiwayatRepo, TugasRepo } from "../../src/lib/tugas/repo";
+
+const authMock = auth as unknown as ReturnType<typeof vi.fn>;
+const createMock = createKerjaRepo as unknown as ReturnType<typeof vi.fn>;
+const CFG = "cfg";
+const rencana = [
+  { jenis: "copy", peran: "copywriter", judul: "Copy iklan" },
+  { jenis: "brief", peran: "strategi", judul: "Brief" },
+];
+const baru = { programId: "sudan", laporanId: "", rapatId: "", teks: "Tambah konten", kutipan: "", rencana };
+
+let repos: {
+  keputusan: KeputusanRepo;
+  tugas: TugasRepo;
+  riwayat: RiwayatRepo;
+  laporan: LaporanRepo;
+  config: object;
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  Object.assign(process.env, {
+    OWNER_EMAIL: "o@x.id",
+    AUTH_SECRET: "s",
+    AUTH_GOOGLE_ID: "i",
+    AUTH_GOOGLE_SECRET: "g",
+    TOKEN_ENC_KEY: "a".repeat(64),
+    CONFIG_SPREADSHEET_ID: CFG,
+    META_ACCESS_TOKEN: "m",
+    METABASE_URL: "http://mb",
+    METABASE_API_KEY: "k",
+    CRON_SECRET: "c",
+  });
+  resetEnvCacheForTests();
+  const gw = new FakeSheetsGateway();
+  gw.seedTab(CFG, "Program", [["id"]]);
+  repos = {
+    keputusan: new KeputusanRepo(gw, CFG),
+    tugas: new TugasRepo(gw, CFG),
+    riwayat: new RiwayatRepo(gw, CFG),
+    laporan: new LaporanRepo(gw, CFG),
+    config: {},
+  };
+  authMock.mockResolvedValue({ user: { email: "o@x.id" } });
+  createMock.mockResolvedValue(repos);
+});
+
+async function usulan() {
+  return repos.keputusan.create({
+    rapatId: "r1",
+    rapatJudul: "Rapat",
+    programId: "sudan",
+    laporanId: "",
+    teks: "Usulan agen",
+    kutipan: "",
+    rencana: rencana as never,
+    status: "usulan",
+    oleh: "agen",
+  });
+}
+async function tugasDengan(status: "antre" | "menunggu persetujuan") {
+  const [t] = await repos.tugas.createMany([
+    { keputusanId: "kep_x", indukId: "", programId: "sudan", jenis: "copy", peran: "copywriter", judul: "T", isi: "" },
+  ]);
+  if (status !== "antre") await repos.tugas.update(t.id, { status });
+  return t;
+}
+
+describe("semua action", () => {
+  it("bukan pemilik → Belum login, createKerjaRepo tidak dipanggil", async () => {
+    authMock.mockResolvedValue(null);
+    const hasil = [
+      await catatKeputusan(baru),
+      await konfirmasiKeputusanAction("kep_aaaaaaaa", {}),
+      await tolakKeputusanAction("kep_aaaaaaaa"),
+      await setujuiTugas("tgs_aaaaaaaa"),
+      await mintaRevisiTugas("tgs_aaaaaaaa", "ulang"),
+      await batalkanTugas("tgs_aaaaaaaa"),
+    ];
+    for (const h of hasil) expect(h).toEqual({ ok: false, error: "Belum login" });
+    expect(createMock).not.toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+describe("catatKeputusan", () => {
+  it("menyimpan keputusan terkonfirmasi, mengembalikan id, merevalidasi", async () => {
+    const r = await catatKeputusan(baru);
+    expect(r.ok).toBe(true);
+    const id = (r as { data: { id: string } }).data.id;
+    expect((await repos.keputusan.get(id))?.status).toBe("dikonfirmasi");
+    expect(await repos.tugas.list({ keputusanId: id })).toHaveLength(2);
+    expect(revalidatePath).toHaveBeenCalledWith("/tugas");
+    expect(revalidatePath).toHaveBeenCalledWith(`/tugas/keputusan/${id}`);
+  });
+  it("input tidak sah → pesan pertama, repo tidak disentuh", async () => {
+    expect(await catatKeputusan({ ...baru, teks: "" })).toEqual({ ok: false, error: "Teks keputusan wajib diisi" });
+    expect(createMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("konfirmasiKeputusanAction", () => {
+  it("memakai edit yang sudah divalidasi lalu revalidatePath", async () => {
+    const k = await usulan();
+    const r = await konfirmasiKeputusanAction(k.id, { teks: "  Teks baru ", rencana: [rencana[0]] });
+    expect(r).toEqual({ ok: true });
+    const sesudah = await repos.keputusan.get(k.id);
+    expect(sesudah?.teks).toBe("Teks baru");
+    expect(sesudah?.status).toBe("dikonfirmasi");
+    expect(await repos.tugas.list({ keputusanId: k.id })).toHaveLength(1);
+    expect(revalidatePath).toHaveBeenCalledWith("/tugas");
+    expect(revalidatePath).toHaveBeenCalledWith(`/tugas/keputusan/${k.id}`);
+  });
+  it("edit tidak sah → pesan pertama, tidak ada perubahan", async () => {
+    const k = await usulan();
+    expect(await konfirmasiKeputusanAction(k.id, { rencana: [] })).toEqual({
+      ok: false,
+      error: "Rencana minimal 1 item",
+    });
+    expect((await repos.keputusan.get(k.id))?.status).toBe("usulan");
+  });
+  it("sudah diproses → Keputusan sudah diproses", async () => {
+    const k = await usulan();
+    await konfirmasiKeputusanAction(k.id, {});
+    expect(await konfirmasiKeputusanAction(k.id, {})).toEqual({ ok: false, error: "Keputusan sudah diproses" });
+    expect(await repos.tugas.list({ keputusanId: k.id })).toHaveLength(2);
+  });
+  it("tidak ada → Tidak ditemukan", async () => {
+    expect(await konfirmasiKeputusanAction("kep_zzzzzzzz", {})).toEqual({ ok: false, error: "Tidak ditemukan" });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+describe("tolakKeputusanAction", () => {
+  it("menolak usulan", async () => {
+    const k = await usulan();
+    expect(await tolakKeputusanAction(k.id)).toEqual({ ok: true });
+    expect((await repos.keputusan.get(k.id))?.status).toBe("ditolak");
+    expect(revalidatePath).toHaveBeenCalledWith(`/tugas/keputusan/${k.id}`);
+  });
+  it("tidak ada → Tidak ditemukan", async () => {
+    expect(await tolakKeputusanAction("kep_zzzzzzzz")).toEqual({ ok: false, error: "Tidak ditemukan" });
+  });
+});
+
+describe("aksi tugas", () => {
+  it("setujuiTugas pada tugas dikerjakan → tidak diizinkan", async () => {
+    const t = await tugasDengan("antre");
+    await repos.tugas.update(t.id, { status: "dikerjakan" });
+    expect(await setujuiTugas(t.id)).toEqual({ ok: false, error: "Perubahan status tidak diizinkan" });
+  });
+  it("setujuiTugas menunggu persetujuan → disetujui, revalidasi tugas", async () => {
+    const t = await tugasDengan("menunggu persetujuan");
+    expect(await setujuiTugas(t.id)).toEqual({ ok: true });
+    expect((await repos.tugas.get(t.id))?.status).toBe("disetujui");
+    expect(revalidatePath).toHaveBeenCalledWith("/tugas");
+    expect(revalidatePath).toHaveBeenCalledWith(`/tugas/${t.id}`);
+  });
+  it("mintaRevisiTugas dengan catatan kosong → Catatan revisi wajib diisi", async () => {
+    const t = await tugasDengan("menunggu persetujuan");
+    expect(await mintaRevisiTugas(t.id, "   ")).toEqual({ ok: false, error: "Catatan revisi wajib diisi" });
+    expect((await repos.tugas.get(t.id))?.status).toBe("menunggu persetujuan");
+  });
+  it("mintaRevisiTugas dengan catatan → revisi", async () => {
+    const t = await tugasDengan("menunggu persetujuan");
+    expect(await mintaRevisiTugas(t.id, "Ganti sudut pandang")).toEqual({ ok: true });
+    const sesudah = await repos.tugas.get(t.id);
+    expect(sesudah?.status).toBe("revisi");
+    expect(sesudah?.catatanPemilik).toBe("Ganti sudut pandang");
+  });
+  it("batalkanTugas dari antre", async () => {
+    const t = await tugasDengan("antre");
+    expect(await batalkanTugas(t.id)).toEqual({ ok: true });
+    expect((await repos.tugas.get(t.id))?.status).toBe("dibatalkan");
+  });
+  it("tugas tidak ada → Tidak ditemukan", async () => {
+    expect(await batalkanTugas("tgs_zzzzzzzz")).toEqual({ ok: false, error: "Tidak ditemukan" });
+  });
+});
+
+describe("galat lain", () => {
+  it("pesan aman tanpa spreadsheetId atau token", async () => {
+    createMock.mockRejectedValue(new Error("boom Bearer abcSECRET123 spreadsheets/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789"));
+    for (const r of [await tolakKeputusanAction("kep_aaaaaaaa"), await batalkanTugas("tgs_aaaaaaaa"), await catatKeputusan(baru)]) {
+      expect(r.ok).toBe(false);
+      expect(JSON.stringify(r)).not.toContain("SECRET123");
+      expect(JSON.stringify(r)).not.toContain("1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789");
+    }
+  });
+});

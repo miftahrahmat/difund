@@ -7,6 +7,7 @@ import {
   Inbox,
   LayoutDashboard,
   Lightbulb,
+  ListChecks,
   Megaphone,
   NotebookText,
   RefreshCw,
@@ -21,6 +22,7 @@ const MAIN: Item[] = [
   { label: "Data iklan", href: "/iklan", icon: ChartLine },
   { label: "Tarik data", href: "/tarik", icon: RefreshCw },
   { label: "Laporan analisis", href: "/laporan", icon: NotebookText },
+  { label: "Tugas & rapat", href: "/tugas", icon: ListChecks },
 ];
 const SOON: Item[] = [
   { label: "Buat iklan", icon: Megaphone },
