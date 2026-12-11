@@ -10,6 +10,7 @@ const TITLES: [string, string][] = [
   ["/tarik", "Tarik data"],
   ["/laporan", "Laporan analisis"],
   ["/tugas", "Tugas & rapat"],
+  ["/ruang-kerja", "Ruang kerja"],
   ["/pengaturan", "Pengaturan"],
 ];
 
