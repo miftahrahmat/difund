@@ -1,0 +1,31 @@
+import { describe, expect, it } from "vitest";
+import { GoogleNotConnectedError } from "../../../src/lib/google/client";
+import { IzinDriveKurang, petakanGalatDrive } from "../../../src/lib/drive/gateway";
+
+const galat = (code: number, reason: string) => ({
+  code,
+  errors: [{ reason }],
+  response: { status: code, data: { error: { errors: [{ reason }] } } },
+});
+
+describe("petakanGalatDrive", () => {
+  it("403 izin kurang menjadi IzinDriveKurang", () => {
+    for (const r of ["insufficientPermissions", "ACCESS_TOKEN_SCOPE_INSUFFICIENT"]) {
+      const e = petakanGalatDrive(galat(403, r));
+      expect(e).toBeInstanceOf(IzinDriveKurang);
+      expect(e).toBeInstanceOf(GoogleNotConnectedError);
+      expect((e as Error).message).toBe(
+        "Difund belum punya izin Google Drive. Keluar, lalu masuk lagi dengan Google untuk memberi izin.",
+      );
+    }
+  });
+  it("404 menjadi galat tidak ditemukan", () => {
+    const e = petakanGalatDrive(galat(404, "notFound")) as Error;
+    expect(e.message).toBe("Berkas Google Drive tidak ditemukan atau tidak bisa diakses");
+    expect(e).not.toBeInstanceOf(GoogleNotConnectedError);
+  });
+  it("galat lain diteruskan", () => {
+    const x = new Error("x");
+    expect(petakanGalatDrive(x)).toBe(x);
+  });
+});

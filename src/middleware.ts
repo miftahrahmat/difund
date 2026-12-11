@@ -5,6 +5,6 @@ export default NextAuth(authConfig).auth;
 
 export const config = {
   matcher: [
-    "/((?!(?:login|api/auth|api/jobs|api/agen|minta)(?:/|$)|_next/static|_next/image|favicon.ico).*)",
+    "/((?!(?:login|api/auth|api/jobs|api/agen|api/berkas|aset|minta)(?:/|$)|_next/static|_next/image|favicon.ico).*)",
   ],
 };

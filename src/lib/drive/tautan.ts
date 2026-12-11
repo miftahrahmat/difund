@@ -1,0 +1,25 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { getEnv } from "../env";
+
+const UMUR_DETIK = 3600;
+
+function kunci(): Buffer {
+  return createHmac("sha256", Buffer.from(getEnv().TOKEN_ENC_KEY, "hex")).update("berkas-v1").digest();
+}
+
+function tanda(fileId: string, exp: string): Buffer {
+  return createHmac("sha256", kunci()).update(`${fileId}.${exp}`).digest();
+}
+
+/** `now` dalam milidetik; exp dalam detik. */
+export function buatTautanBerkas(fileId: string, now: number = Date.now()): string {
+  const exp = String(Math.floor(now / 1000) + UMUR_DETIK);
+  const sig = tanda(fileId, exp).toString("hex");
+  return `${getEnv().DIFUND_URL}/api/berkas/${encodeURIComponent(fileId)}?exp=${exp}&sig=${sig}`;
+}
+
+export function periksaTanda(fileId: string, exp: string, sig: string, now: number = Date.now()): boolean {
+  if (!/^\d+$/.test(exp) || Number(exp) < Math.floor(now / 1000)) return false;
+  if (!/^[0-9a-f]{64}$/i.test(sig)) return false;
+  return timingSafeEqual(tanda(fileId, exp), Buffer.from(sig, "hex"));
+}
