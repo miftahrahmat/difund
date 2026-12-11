@@ -11,7 +11,7 @@ import { revalidatePath } from "next/cache";
 import { resetEnvCacheForTests } from "../../src/lib/env";
 
 const authMock = auth as unknown as ReturnType<typeof vi.fn>;
-const repo = { upsertProgram: vi.fn(), setKampanye: vi.fn(), programIds: vi.fn(async () => [] as string[]) };
+const repo = { getProgram: vi.fn(async () => null as unknown), upsertProgram: vi.fn(), setKampanye: vi.fn(), programIds: vi.fn(async () => [] as string[]) };
 const valid = {
   id: "sudan",
   nama: "Sudan",
@@ -86,6 +86,12 @@ describe("saveProgram", () => {
     repo.programIds.mockResolvedValue(["sudan"]);
     expect(await saveProgram(fd({ ...valid, mode: "ubah" }))).toEqual({ ok: true });
     expect(repo.upsertProgram).toHaveBeenCalledWith(expect.objectContaining({ id: "sudan" }));
+  });
+  it("mode ubah mempertahankan logoFileId yang sudah ada", async () => {
+    repo.programIds.mockResolvedValue(["sudan"]);
+    repo.getProgram.mockResolvedValueOnce({ id: "sudan", logoFileId: "1Logo" });
+    expect(await saveProgram(fd({ ...valid, mode: "ubah", logo_file_id: "1Hack" }))).toEqual({ ok: true });
+    expect(repo.upsertProgram).toHaveBeenCalledWith(expect.objectContaining({ id: "sudan", logoFileId: "1Logo" }));
   });
   it("meneruskan error repo", async () => {
     repo.upsertProgram.mockRejectedValueOnce(new Error("Sheets down"));

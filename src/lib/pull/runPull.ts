@@ -1,5 +1,6 @@
 import type { ConfigRepo } from "../config/repo";
 import type { LogEntry, Program } from "../config/types";
+import { slugProgram } from "../config/slug";
 import { GoogleNotConnectedError } from "../google/client";
 import { safeMessage } from "../safeMessage";
 import { daysInMonth, eachDate, monthTabName, yesterdayJakarta, type ISODate } from "../dates";
@@ -68,8 +69,7 @@ async function fetchRows(
     web.push(
       ...(await deps.web.fetchDailyWeb({
         cardId,
-        // Slug program = isian khusus di Pengaturan, atau ID program bila kosong.
-        programParam: program.metabaseProgramParam || program.id,
+        programParam: slugProgram(program),
         since,
         until,
       })),

@@ -12,6 +12,14 @@ export type Program = {
   /** Boleh kosong. */
   metabaseProgramParam: string;
   aktif: boolean;
+  namaMitra: string;
+  /** ID file logo di Google Drive; hanya diubah lewat unggah logo. */
+  logoFileId: string;
+  /** Total budget iklan program (Rp); null = belum diisi. */
+  budgetIklan: number | null;
+  tanggalMulaiIklan: ISODate | "";
+  /** ID folder Google Drive berisi foto asli dan konten program. */
+  folderKontenId: string;
 };
 
 export type Kampanye = { programId: string; metaCampaignId: string; nama: string };

@@ -34,18 +34,43 @@ export function ProgramForm({ program }: { program?: Program }) {
       <label className={fieldLabel}>
         ID program
         <input name="id" defaultValue={program?.id} readOnly={editing} required placeholder="mis. sedekah-rutin-subuh" className={input} />
-        {!editing && (
-          <span className="text-xs font-normal text-muted">
-            Samakan dengan slug program di website (bagian akhir URL halaman donasi). Dipakai juga untuk Metabase.
-          </span>
-        )}
       </label>
       <label className={fieldLabel}>
-        Nama
+        Nama program
         <input name="nama" defaultValue={program?.nama} required className={input} />
       </label>
+      <label className={fieldLabel}>
+        Nama mitra
+        <input name="nama_mitra" defaultValue={program?.namaMitra} className={input} />
+      </label>
+      <label className={fieldLabel}>
+        Slug program
+        <input name="metabase_program_param" defaultValue={program?.metabaseProgramParam} placeholder={program?.id ?? "kosongkan = pakai ID program"} className={input} />
+        <span className="text-xs font-normal text-muted">
+          Bagian akhir alamat amalsholeh.com/&lt;slug&gt;. Kosongkan bila sama dengan ID program. Dipakai juga untuk Metabase dan untuk membaca info program.
+        </span>
+      </label>
+      <label className={fieldLabel}>
+        Budget iklan (Rp, total program)
+        <input name="budget_iklan" inputMode="numeric" defaultValue={program?.budgetIklan ?? ""} placeholder="50.000.000" className={input} />
+      </label>
+      <label className={fieldLabel}>
+        Tanggal mulai iklan
+        <input name="tanggal_mulai_iklan" type="date" defaultValue={program?.tanggalMulaiIklan} className={input} />
+      </label>
       <label className={`${fieldLabel} col-span-full`}>
-        Spreadsheet program (tautan atau ID)
+        Link konten
+        <input
+          name="link_konten"
+          defaultValue={program?.folderKontenId ? `https://drive.google.com/drive/folders/${program.folderKontenId}` : ""}
+          className={input}
+        />
+        <span className="text-xs font-normal text-muted">
+          Tautan folder Google Drive berisi foto asli dan konten program.
+        </span>
+      </label>
+      <label className={`${fieldLabel} col-span-full`}>
+        Spreadsheet laporan (tautan atau ID)
         <input name="spreadsheet_url" defaultValue={program?.spreadsheetId} required className={input} />
       </label>
       <label className={fieldLabel}>
@@ -53,22 +78,15 @@ export function ProgramForm({ program }: { program?: Program }) {
         <input name="meta_ad_account_id" defaultValue={program?.metaAdAccountId} required placeholder="act_123456 atau 123456" className={input} />
       </label>
       <label className={fieldLabel}>
+        ID question Metabase (pisahkan dengan koma)
+        <input name="metabase_card_ids" defaultValue={program?.metabaseCardIds.join(", ")} required placeholder="56, 57" className={input} />
+      </label>
+      <label className={fieldLabel}>
         Tipe aksi hasil Meta
         <input name="meta_result_action_type" defaultValue={program?.metaResultActionType} required className={input} />
         <span className="text-xs font-normal text-muted">
           Contoh: offsite_conversion.fb_pixel_purchase, offsite_conversion.fb_pixel_lead,
           offsite_conversion.custom.&lt;id&gt;
-        </span>
-      </label>
-      <label className={fieldLabel}>
-        ID question Metabase (pisahkan dengan koma)
-        <input name="metabase_card_ids" defaultValue={program?.metabaseCardIds.join(", ")} required placeholder="56, 57" className={input} />
-      </label>
-      <label className={fieldLabel}>
-        Slug program di Metabase (opsional)
-        <input name="metabase_program_param" defaultValue={program?.metabaseProgramParam} placeholder={program?.id ?? "kosongkan = pakai ID program"} className={input} />
-        <span className="text-xs font-normal text-muted">
-          Kosongkan untuk memakai ID program. Isi hanya bila slug di website berbeda dari ID program.
         </span>
       </label>
       <label className="col-span-full flex min-h-11 items-center gap-2.5 text-sm">

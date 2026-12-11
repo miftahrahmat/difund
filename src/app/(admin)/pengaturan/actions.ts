@@ -29,7 +29,13 @@ export async function saveProgram(form: FormData): Promise<ActionResult> {
     if (mode === "tambah" && (await repo.programIds()).includes(parsed.program.id)) {
       return { ok: false, error: "ID program sudah dipakai" };
     }
-    await repo.upsertProgram(parsed.program);
+    let program = parsed.program;
+    if (mode === "ubah") {
+      // Logo hanya diubah lewat unggah logo, jadi nilai lama dipertahankan.
+      const lama = await repo.getProgram(program.id);
+      if (lama) program = { ...program, logoFileId: lama.logoFileId };
+    }
+    await repo.upsertProgram(program);
     revalidatePath("/pengaturan");
     return { ok: true };
   } catch (e) {
