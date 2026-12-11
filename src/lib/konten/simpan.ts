@@ -1,4 +1,6 @@
 import type { DriveGateway } from "../drive/gateway";
+import { GoogleNotConnectedError } from "../google/client";
+import { safeMessage } from "../safeMessage";
 import { folderDifund } from "../drive/folder";
 import { AlurTidakBoleh, type Repos } from "../tugas/alur";
 import { bolehAgenUbahHasil } from "../tugas/status";
@@ -28,30 +30,37 @@ export async function simpanKonten(
   const ada = await d.repos.konten.list({ tugasId });
   const versi = ada.reduce((m, k) => Math.max(m, k.versi), 0) + 1;
 
-  const folderId = await folderDifund(d.drive, ["Konten", tugas.programId, tugas.id]);
-  const dibuat = new Date().toISOString();
   const konten: Konten[] = [];
-  for (let i = 0; i < input.gambar.length; i++) {
-    const g = input.gambar[i];
-    const u = unduhan[i];
-    const nama = `v${versi}-${g.ukuran}-${i + 1}.${u.ext}`;
-    const { id } = await d.drive.unggah({ nama, mimeType: u.mimeType, data: u.data, indukId: folderId });
-    konten.push({
-      id: idKonten(),
-      tugasId,
-      versi,
-      ukuran: g.ukuran,
-      driveFileId: id,
-      namaFile: nama,
-      tautanDesain: g.tautanDesain,
-      fotoDipakai: input.fotoDipakai,
-      teksUtama: input.teks.utama,
-      judul: input.teks.judul,
-      deskripsi: input.teks.deskripsi,
-      cta: input.teks.cta,
-      dibuat,
-    });
+  try {
+    const folderId = await folderDifund(d.drive, ["Konten", tugas.programId, tugas.id]);
+    const dibuat = new Date().toISOString();
+    for (let i = 0; i < input.gambar.length; i++) {
+      const g = input.gambar[i];
+      const u = unduhan[i];
+      const nama = `v${versi}-${g.ukuran}-${i + 1}.${u.ext}`;
+      const { id } = await d.drive.unggah({ nama, mimeType: u.mimeType, data: u.data, indukId: folderId });
+      konten.push({
+        id: idKonten(),
+        tugasId,
+        versi,
+        ukuran: g.ukuran,
+        driveFileId: id,
+        namaFile: nama,
+        tautanDesain: g.tautanDesain,
+        fotoDipakai: input.fotoDipakai,
+        teksUtama: input.teks.utama,
+        judul: input.teks.judul,
+        deskripsi: input.teks.deskripsi,
+        cta: input.teks.cta,
+        dibuat,
+      });
+    }
+    await d.repos.konten.appendMany(konten);
+  } catch (err) {
+    if (err instanceof GoogleNotConnectedError) throw err;
+    throw new Error(
+      `Gagal menyimpan konten versi ${versi}: ${safeMessage(err)}. Berkas yang sudah terunggah mungkin tertinggal di Drive; kirim ulang untuk membuat versi baru.`,
+    );
   }
-  await d.repos.konten.appendMany(konten);
   return { versi, konten };
 }

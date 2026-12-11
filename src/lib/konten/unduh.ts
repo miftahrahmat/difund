@@ -22,7 +22,7 @@ export async function unduhEkspor(
   } catch {
     throw new KontenDitolak("Hanya tautan ekspor Canva (export-download.canva.com) yang diterima");
   }
-  if (u.protocol !== "https:" || u.hostname !== HOST) {
+  if (u.protocol !== "https:" || u.hostname !== HOST || u.port !== "" || u.username !== "" || u.password !== "") {
     throw new KontenDitolak("Hanya tautan ekspor Canva (export-download.canva.com) yang diterima");
   }
 

@@ -10,6 +10,8 @@ describe("unduhEkspor", () => {
     "https://example.com/x.png",
     "http://export-download.canva.com/x.png",
     "https://export-download.canva.com.evil.com/x.png",
+    "https://export-download.canva.com:8443/x.png",
+    "https://u:p@export-download.canva.com/x.png",
     "bukan url",
   ])("menolak %s tanpa fetch", async (u) => {
     const f = vi.fn();
@@ -38,6 +40,20 @@ describe("unduhEkspor", () => {
   it("aliran melewati 8 MB ditolak walau tanpa content-length", async () => {
     const f = vi.fn().mockResolvedValue(respons(png(1080, 1080, 9 * 1024 * 1024)));
     await expect(unduhEkspor(URL_OK, "1080x1080", f)).rejects.toThrow("Gambar lebih dari 8 MB");
+  });
+
+  it("aliran chunked melewati 8 MB dibatalkan", async () => {
+    const cancel = vi.fn();
+    const chunk = new Uint8Array(1024 * 1024);
+    const body = new ReadableStream<Uint8Array>({
+      pull(c) {
+        c.enqueue(chunk);
+      },
+      cancel,
+    });
+    const f = vi.fn().mockResolvedValue(new Response(body, { status: 200 }));
+    await expect(unduhEkspor(URL_OK, "1080x1080", f)).rejects.toThrow("Gambar lebih dari 8 MB");
+    expect(cancel).toHaveBeenCalled();
   });
 
   it("HTML ditolak", async () => {

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createFakeDriveGateway } from "../../../src/lib/drive/fakeGateway";
+import { IzinDriveKurang } from "../../../src/lib/drive/gateway";
 import { resetFolderCacheForTests } from "../../../src/lib/drive/folder";
 import { KontenRepo } from "../../../src/lib/konten/repo";
 import { simpanKonten } from "../../../src/lib/konten/simpan";
@@ -76,6 +77,26 @@ describe("simpanKonten", () => {
     await expect(simpanKonten({ repos: r, drive, fetchImpl: f }, t.id, input())).rejects.toThrow("403");
     expect(unggah).not.toHaveBeenCalled();
     expect(append).not.toHaveBeenCalled();
+  });
+  it("unggah gagal pada gambar kedua: galat terbungkus dan tanpa appendMany", async () => {
+    const t = await tugas();
+    const asli = drive.unggah.bind(drive);
+    let n = 0;
+    vi.spyOn(drive, "unggah").mockImplementation(async (b) => {
+      if (++n === 2) throw new Error("kuota habis");
+      return asli(b);
+    });
+    const append = vi.spyOn(r.konten, "appendMany");
+    await expect(simpanKonten({ repos: r, drive, fetchImpl: fetchOk() }, t.id, input())).rejects.toThrow(
+      "Gagal menyimpan konten versi 1: kuota habis. Berkas yang sudah terunggah mungkin tertinggal di Drive; kirim ulang untuk membuat versi baru.",
+    );
+    expect(append).not.toHaveBeenCalled();
+  });
+  it("galat izin Google diteruskan apa adanya", async () => {
+    const t = await tugas();
+    const e = new IzinDriveKurang();
+    vi.spyOn(drive, "unggah").mockRejectedValue(e);
+    await expect(simpanKonten({ repos: r, drive, fetchImpl: fetchOk() }, t.id, input())).rejects.toBe(e);
   });
   it("dua gambar sah menjadi versi 1 di folder yang benar", async () => {
     const t = await tugas();
