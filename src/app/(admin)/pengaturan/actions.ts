@@ -90,3 +90,19 @@ export async function unggahLogo(fd: FormData): Promise<ActionResult> {
     return { ok: false, error: message(e) };
   }
 }
+
+/** Melepas logo dari program. Berkas di Drive tidak dihapus. */
+export async function hapusLogo(fd: FormData): Promise<ActionResult> {
+  if (!(await owned())) return { ok: false, error: "Belum login" };
+  const programId = String(fd.get("programId") ?? "");
+  try {
+    const repo = await createConfigRepo();
+    const program = await repo.getProgram(programId);
+    if (!program) return { ok: false, error: "Program tidak ditemukan" };
+    await repo.upsertProgram({ ...program, logoFileId: "" });
+    revalidatePath("/pengaturan");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: message(e) };
+  }
+}

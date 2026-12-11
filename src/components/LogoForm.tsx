@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { unggahLogo } from "../app/(admin)/pengaturan/actions";
-import { btnPrimary, field as input, fieldLabel } from "./ui";
+import { hapusLogo, unggahLogo } from "../app/(admin)/pengaturan/actions";
+import { btnPrimary, btnSecondary, field as input, fieldLabel } from "./ui";
 
 export function LogoForm({ programId, logoUrl }: { programId: string; logoUrl: string | null }) {
   const [pending, start] = useTransition();
@@ -14,6 +14,20 @@ export function LogoForm({ programId, logoUrl }: { programId: string; logoUrl: s
       const r = await unggahLogo(fd);
       if (r.ok) {
         setMsg({ ok: true, text: "Logo tersimpan" });
+        form.reset();
+      } else setMsg({ ok: false, text: r.error });
+    });
+  }
+
+  function lepas(form: HTMLFormElement | null) {
+    if (!form || !confirm("Lepas logo mitra dari program ini? Berkas di Google Drive tidak dihapus.")) return;
+    setMsg(null);
+    const fd = new FormData();
+    fd.set("programId", programId);
+    start(async () => {
+      const r = await hapusLogo(fd);
+      if (r.ok) {
+        setMsg({ ok: true, text: "Logo dilepas dari program; desain kembali memakai logo Amal Sholeh saja." });
         form.reset();
       } else setMsg({ ok: false, text: r.error });
     });
@@ -46,6 +60,16 @@ export function LogoForm({ programId, logoUrl }: { programId: string; logoUrl: s
           <button type="submit" disabled={pending} className={btnPrimary}>
             {pending ? "Mengunggah..." : "Unggah logo"}
           </button>
+          {logoUrl && (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={(e) => lepas(e.currentTarget.form)}
+              className={btnSecondary}
+            >
+              Hapus logo
+            </button>
+          )}
           {msg && (
             <span role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-green-800" : "text-red-800"}`}>
               {msg.text}

@@ -8,7 +8,7 @@ vi.mock("../../src/lib/drive/gateway", async (orig) => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
-import { saveKampanye, saveProgram, unggahLogo } from "../../src/app/(admin)/pengaturan/actions";
+import { hapusLogo, saveKampanye, saveProgram, unggahLogo } from "../../src/app/(admin)/pengaturan/actions";
 import { auth } from "../../src/auth";
 import { createConfigRepo } from "../../src/lib/config/createRepo";
 import { revalidatePath } from "next/cache";
@@ -190,5 +190,30 @@ describe("unggahLogo", () => {
     gw.unggah.mockRejectedValueOnce(new IzinDriveKurang());
     expect(await unggahLogo(logoFd(png))).toEqual({ ok: false, error: new IzinDriveKurang().message });
     expect(repo.upsertProgram).not.toHaveBeenCalled();
+  });
+});
+
+describe("hapusLogo", () => {
+  const program = { id: "sudan", nama: "Sudan", logoFileId: "1Lama", namaMitra: "Mitra" };
+  const gw = { cariAtauBuatFolder: vi.fn(), unggah: vi.fn(), unduh: vi.fn(), hapus: vi.fn() };
+  beforeEach(() => {
+    repo.getProgram.mockReset().mockResolvedValue(program);
+    (createGoogleDriveGateway as ReturnType<typeof vi.fn>).mockResolvedValue(gw);
+  });
+  it("menolak jika bukan pemilik", async () => {
+    authMock.mockResolvedValue(null);
+    expect(await hapusLogo(fd({ programId: "sudan" }))).toEqual({ ok: false, error: "Belum login" });
+    expect(repo.upsertProgram).not.toHaveBeenCalled();
+  });
+  it("menolak program tak dikenal", async () => {
+    repo.getProgram.mockResolvedValue(null);
+    expect(await hapusLogo(fd({ programId: "x" }))).toEqual({ ok: false, error: "Program tidak ditemukan" });
+    expect(repo.upsertProgram).not.toHaveBeenCalled();
+  });
+  it("mengosongkan logoFileId tanpa menyentuh Drive", async () => {
+    expect(await hapusLogo(fd({ programId: "sudan" }))).toEqual({ ok: true });
+    expect(repo.upsertProgram).toHaveBeenCalledWith({ ...program, logoFileId: "" });
+    expect(revalidatePath).toHaveBeenCalledWith("/pengaturan");
+    expect(createGoogleDriveGateway).not.toHaveBeenCalled();
   });
 });
