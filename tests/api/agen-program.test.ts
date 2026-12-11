@@ -10,7 +10,7 @@ vi.mock("../../src/lib/program/halaman", () => ({ bacaHalamanProgram: vi.fn() })
 import { GET as DETAIL } from "../../src/app/api/agen/program/[id]/route";
 import { GET as LIST } from "../../src/app/api/agen/program/route";
 import { createSheetsContext } from "../../src/lib/config/createRepo";
-import { IzinDriveKurang, createGoogleDriveGateway } from "../../src/lib/drive/gateway";
+import { BerkasTidakDitemukan, IzinDriveKurang, createGoogleDriveGateway } from "../../src/lib/drive/gateway";
 import { resetEnvCacheForTests } from "../../src/lib/env";
 import { bacaHalamanProgram } from "../../src/lib/program/halaman";
 import { FakeSheetsGateway } from "../../src/lib/sheets/fakeGateway";
@@ -21,7 +21,7 @@ const req = (t: string | null = TOKEN) =>
 const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
 
 const program = {
-  id: "A", nama: "Prog A", spreadsheetId: "s", metaAdAccountId: "1", metaResultActionType: "x",
+  id: "A", nama: "Prog A", spreadsheetId: "s", metaAdAccountId: "ACC-777", metaResultActionType: "x",
   metabaseCardIds: [1], metabaseProgramParam: "slug-a", aktif: true, namaMitra: "Mitra",
   logoFileId: "logo1", budgetIklan: 1000 as number | null, tanggalMulaiIklan: "2026-11-01",
   folderKontenId: "fold1",
@@ -90,6 +90,14 @@ describe("GET /api/agen/program/[id]", () => {
     expect(j.halaman).toEqual({ judul: "J" });
     expect(j.logo.amalsholeh).toBe("https://indit.amalsholeh.com/aset/logo-amalsholeh.png");
     expect(j.logo.mitra).toContain("/api/berkas/logo1?");
+    expect(Object.keys(j.program).sort()).toEqual(
+      [
+        "adaLinkKonten", "adaLogo", "aktif", "budgetIklan", "id", "kampanye", "metaResultActionType",
+        "nama", "namaMitra", "slug", "tanggalMulaiIklan", "urlHalaman",
+      ].sort(),
+    );
+    expect(JSON.stringify(j)).not.toContain("fold1");
+    expect(JSON.stringify(j)).not.toContain("ACC-777");
     expect(daftarGambar).toHaveBeenCalledWith("fold1", 60);
   });
   it("Drive kurang izin: 200, foto kosong, logo.mitra tetap tautan", async () => {
@@ -98,6 +106,14 @@ describe("GET /api/agen/program/[id]", () => {
     expect(j.foto).toEqual([]);
     expect(j.fotoGalat).toContain("izin Google Drive");
     expect(j.logo.mitra).toContain("/api/berkas/logo1?");
+  });
+  it("berkas tidak ditemukan: 200, foto kosong, fotoGalat terisi", async () => {
+    daftarGambar.mockRejectedValue(new BerkasTidakDitemukan());
+    const res = await DETAIL(req(), ctx("A"));
+    expect(res.status).toBe(200);
+    const j = await res.json();
+    expect(j.foto).toEqual([]);
+    expect(j.fotoGalat).not.toBe("");
   });
   it("tanpa logo: mitra null", async () => {
     repo.getProgram.mockResolvedValue({ ...program, logoFileId: "" });

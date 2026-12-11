@@ -25,6 +25,11 @@ const programA = {
   metabaseCardIds: [1],
   metabaseProgramParam: "",
   aktif: true,
+  namaMitra: "Mitra",
+  logoFileId: "SECRET-LOGO-ID",
+  budgetIklan: 1000,
+  tanggalMulaiIklan: "2026-11-01",
+  folderKontenId: "SECRET-FOLDER-ID",
 };
 const programB = { ...programA, id: "B", nama: "Program B", aktif: false };
 const listPrograms = vi.fn();
@@ -104,6 +109,14 @@ describe("GET /api/agen/program", () => {
   it("200 berisi program dan kampanyenya, tanpa spreadsheetId", async () => {
     const body = await (await GETprogram(req("/api/agen/program", TOKEN))).json();
     expect(body.program).toHaveLength(2);
+    expect(Object.keys(body.program[0]).sort()).toEqual(
+      [
+        "adaLinkKonten", "adaLogo", "aktif", "budgetIklan", "id", "kampanye", "metaResultActionType",
+        "nama", "namaMitra", "slug", "tanggalMulaiIklan", "urlHalaman",
+      ].sort(),
+    );
+    for (const rahasia of ["SECRET-LOGO-ID", "SECRET-FOLDER-ID", "999"])
+      expect(JSON.stringify(body)).not.toContain(rahasia);
     expect(body.program[0]).toMatchObject({
       id: "A",
       nama: "Program A",
