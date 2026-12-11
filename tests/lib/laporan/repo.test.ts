@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeSheetsGateway } from "../../../src/lib/sheets/fakeGateway";
 import {
   LAPORAN_HEADER,
@@ -168,5 +168,64 @@ describe("LaporanRepo", () => {
     expect(await repo.update("tidak-ada", { judul: "x" }, "agen")).toBeNull();
     await repo.create(input);
     expect(await repo.update("tidak-ada", { judul: "x" }, "pemilik")).toBeNull();
+  });
+
+  it("isi_json setengah rusak (bentuk salah) dilewati list dan get → null", async () => {
+    const mk = (id: string, isiJson: unknown) => [
+      id, "p", "2026-12-01", "2026-12-07", "J", "draf", "t", "t", JSON.stringify(isiJson),
+    ];
+    gw.seedTab(CFG, "Laporan", [
+      LAPORAN_HEADER,
+      mk("a", { ringkasan: "x", temuan: [{ judul: "a" }], usulan: [] }),
+      mk("b", { ringkasan: "x", temuan: [null], usulan: [] }),
+      mk("c", {
+        ringkasan: "x",
+        temuan: [{ judul: "a", isi: "b", angka: [] }],
+        usulan: [{ judul: "u", alasan: 123 }],
+      }),
+      mk("ok", isi),
+    ]);
+    expect((await repo.list()).map((l) => l.id)).toEqual(["ok"]);
+    for (const id of ["a", "b", "c"]) expect(await repo.get(id)).toBeNull();
+  });
+
+  it("baris dengan tanggal tidak ada di kalender atau dari > sampai dilewati", async () => {
+    const ok = JSON.stringify(isi);
+    gw.seedTab(CFG, "Laporan", [
+      LAPORAN_HEADER,
+      ["a", "p", "2026-02-30", "2026-12-07", "J", "draf", "t", "t", ok],
+      ["b", "p", "2026-12-01", "2026-13-07", "J", "draf", "t", "t", ok],
+      ["c", "p", "2026-12-08", "2026-12-07", "J", "draf", "t", "t", ok],
+      ["d", "p", "2026-12-07", "2026-12-07", "J", "draf", "t", "t", ok],
+    ]);
+    expect((await repo.list()).map((l) => l.id)).toEqual(["d"]);
+    expect(await repo.get("a")).toBeNull();
+    expect(await repo.get("c")).toBeNull();
+  });
+
+  it("create tetap jalan bila addTab gagal karena tab sudah dibuat permintaan lain", async () => {
+    vi.spyOn(gw, "addTab").mockImplementation(async () => {
+      gw.seedTab(CFG, "Laporan", [LAPORAN_HEADER]);
+      throw new Error("Tab sudah ada: Laporan");
+    });
+    const lap = await repo.create(input);
+    const snap = gw.snapshot(CFG, "Laporan");
+    expect(snap).toHaveLength(2);
+    expect(snap[0]).toEqual(LAPORAN_HEADER);
+    expect(await repo.get(lap.id)).toEqual(lap);
+  });
+
+  it("create melempar ulang error addTab bila tab memang tidak ada", async () => {
+    vi.spyOn(gw, "addTab").mockRejectedValue(new Error("kuota habis"));
+    await expect(repo.create(input)).rejects.toThrow("kuota habis");
+  });
+
+  it("tab Laporan ada tanpa judul kolom → judul ditulis sebelum baris pertama", async () => {
+    gw.seedTab(CFG, "Laporan", []);
+    const lap = await repo.create(input);
+    const snap = gw.snapshot(CFG, "Laporan");
+    expect(snap[0]).toEqual(LAPORAN_HEADER);
+    expect(snap[1][0]).toBe(lap.id);
+    expect(snap).toHaveLength(2);
   });
 });

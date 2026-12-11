@@ -6,10 +6,7 @@ import { getEnv } from "../env";
 export function agentGuard(request: Request): Response | null {
   const token = getEnv().AGENT_TOKEN;
   if (!token) {
-    return NextResponse.json(
-      { error: "API agen belum diaktifkan" },
-      { status: 503 },
-    );
+    return NextResponse.json({ error: "API agen belum diaktifkan" }, { status: 503 });
   }
   if (!bearerOk(request.headers.get("authorization"), token)) {
     return NextResponse.json({ error: "Tidak diizinkan" }, { status: 401 });

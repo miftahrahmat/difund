@@ -11,10 +11,7 @@ export async function GET(request: Request): Promise<Response> {
   if (denied) return denied;
   try {
     const { repo } = await createSheetsContext();
-    const [programs, kampanye] = await Promise.all([
-      repo.listPrograms(),
-      repo.listKampanye(),
-    ]);
+    const [programs, kampanye] = await Promise.all([repo.listPrograms(), repo.listKampanye()]);
     return NextResponse.json({
       program: programs.map((p) => ({
         id: p.id,

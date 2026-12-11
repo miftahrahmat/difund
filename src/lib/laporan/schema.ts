@@ -58,6 +58,19 @@ const isiSchema = z.object({
     .max(12, "Usulan maksimal 12 item"),
 });
 
+/** Bentuk isi saja, tanpa batas panjang: untuk memeriksa baris yang sudah tersimpan. */
+export const isiBentukSchema = z.object({
+  ringkasan: z.string(),
+  temuan: z.array(
+    z.object({
+      judul: z.string(),
+      isi: z.string(),
+      angka: z.array(z.object({ label: z.string(), nilai: z.string() })),
+    }),
+  ),
+  usulan: z.array(z.object({ judul: z.string(), alasan: z.string() })),
+});
+
 export const laporanBaruSchema = z
   .object({
     programId: teks(1, 100, "Program"),

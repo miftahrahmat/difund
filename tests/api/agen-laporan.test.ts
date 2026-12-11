@@ -206,6 +206,20 @@ describe("PATCH /api/agen/laporan/[id]", () => {
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: "Laporan tidak ditemukan" });
   });
+  it("field oleh di body diabaikan: update menerima patch tanpa oleh", async () => {
+    update.mockResolvedValue({ id: "lap_1" });
+    const res = await PATCH(
+      send(
+        "PATCH",
+        JSON.stringify({ judul: "Baru", oleh: "pemilik" }),
+        TOKEN,
+        "/lap_1",
+      ),
+      params("lap_1"),
+    );
+    expect(res.status).toBe(200);
+    expect(update).toHaveBeenCalledWith("lap_1", { judul: "Baru" }, "agen");
+  });
   it("400 body kosong objek, dan bukan JSON", async () => {
     expect(
       (await PATCH(send("PATCH", "{}", TOKEN, "/l"), params("l"))).status,
@@ -221,6 +235,7 @@ describe("PATCH /api/agen/laporan/[id]", () => {
       params("l"),
     );
     expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: "Terjadi kesalahan: meledak" });
   });
 });
 
@@ -237,6 +252,15 @@ describe("GET /api/agen/laporan", () => {
       sampai: "2026-12-07",
     });
     expect(await res.json()).toEqual({ laporan: [] });
+  });
+  it("?program= kosong tidak menyaring program", async () => {
+    await GET(get("?program="));
+    expect(list).toHaveBeenCalledWith({
+      programId: undefined,
+      status: undefined,
+      dari: undefined,
+      sampai: undefined,
+    });
   });
   it("400 untuk status tak dikenal dan tanggal tak sah", async () => {
     const s = await GET(get("?status=lain"));

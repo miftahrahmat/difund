@@ -13,10 +13,7 @@ export const maxDuration = 120;
 const tanggal = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal harus YYYY-MM-DD")
-  .refine(
-    (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && addDays(s, 0) === s,
-    "Tanggal tidak valid",
-  );
+  .refine((s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && addDays(s, 0) === s, "Tanggal tidak valid");
 
 const query = z.object({
   program: z.string().min(1, "Parameter program wajib diisi"),
@@ -55,8 +52,7 @@ export async function GET(request: Request): Promise<Response> {
   const since = dari ?? addDays(kemarin, -29);
   const until = sampai ?? kemarin;
   if (until > kemarin) return bad("Tanggal sampai tidak boleh setelah kemarin");
-  if (since > until)
-    return bad("Tanggal dari tidak boleh setelah tanggal sampai");
+  if (since > until) return bad("Tanggal dari tidak boleh setelah tanggal sampai");
   try {
     eachDate(since, until);
   } catch {
@@ -67,18 +63,12 @@ export async function GET(request: Request): Promise<Response> {
     const { gw, repo } = await createSheetsContext();
     const program = (await repo.listPrograms()).find((p) => p.id === programId);
     if (!program) {
-      return NextResponse.json(
-        { error: "Program tidak ditemukan" },
-        { status: 404 },
-      );
+      return NextResponse.json({ error: "Program tidak ditemukan" }, { status: 404 });
     }
     const campaignIds = (await repo.listKampanye(program.id))
       .map((k) => k.metaCampaignId)
       .filter(Boolean);
-    const bahan = await loadBahanCached(
-      { program, campaignIds, since, until },
-      { gw },
-    );
+    const bahan = await loadBahanCached({ program, campaignIds, since, until }, { gw });
     return NextResponse.json(bahan);
   } catch (err) {
     return errorResponse(err);

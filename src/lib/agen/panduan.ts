@@ -17,13 +17,18 @@ Larangan:
 - Header \`Authorization\` ditambahkan otomatis oleh environment sesi. Jangan pernah menulis, mencetak, atau meminta token.
 - Semua respons berupa JSON. Galat berbentuk \`{ "error": "..." }\`.
 - Kalau respons 401 atau 503: berhenti dan laporkan di akhir sesi. Jangan mencoba cara lain.
-- Kalau respons 409 atau 400: baca \`error\`, perbaiki, lalu kirim ulang sekali.
+- 400: baca \`error\`, perbaiki, lalu kirim ulang sekali.
+- 409: jangan kirim ulang. Lewati dan laporkan di akhir sesi.
+- 404 "Program tidak ditemukan": lewati program itu.
+- 413 "Body terlalu besar": pendekkan isi lalu kirim ulang sekali.
+- 5xx: coba sekali lagi, lalu lewati dan laporkan.
+- Kalau ditolak dengan "Laporan tidak boleh memuat email atau nomor telepon" padahal laporanmu tidak memuatnya, itu salah tolak penjaga nomor telepon. Tulis ulang nominal rupiah besar dengan gaya "Rp 6,28 miliar" atau "Rp 62,8 miliar". Jangan menulis deretan angka yang, setelah spasi, titik, dan tanda hubung dibuang, diawali 08, 62 8, atau 628. Jangan juga menulis tanggal dan jam berupa angka seperti "08-12-2026 12.30".
 
 Endpoint yang kamu pakai:
 
 - \`GET /api/agen/program\`. Respons: \`{ "program": [{ "id", "nama", "aktif", "metaResultActionType", "kampanye": [{ "id", "nama" }] }] }\`.
 - \`GET /api/agen/bahan?program=<id>&dari=<yyyy-mm-dd>&sampai=<yyyy-mm-dd>\`. \`program\` wajib. \`dari\` dan \`sampai\` harus diisi bersamaan. \`sampai\` tidak boleh setelah kemarin, dan rentang maksimal 93 hari. Bila keduanya dikosongkan, bahan mencakup 30 hari sampai kemarin. Respons berupa satu objek bahan (lihat di bawah).
-- \`GET /api/agen/laporan?program=<id>&dari=<yyyy-mm-dd>&sampai=<yyyy-mm-dd>&status=<status>\`. Semua parameter opsional. Respons: \`{ "laporan": [...] }\`.
+- \`GET /api/agen/laporan?program=<id>&dari=<yyyy-mm-dd>&sampai=<yyyy-mm-dd>&status=<status>\`. Semua parameter opsional. Filter \`dari\` dan \`sampai\` dicocokkan persis sama, bukan rentang. Respons: \`{ "laporan": [...] }\`.
 - \`POST /api/agen/laporan\`. Body JSON seperti contoh di bawah. Berhasil dengan status 201 dan \`{ "laporan": {...} }\` yang berisi \`id\` laporan. Program yang tidak ada ditolak dengan 404 "Program tidak ditemukan".
 - \`PATCH /api/agen/laporan/<id>\`. Body JSON berisi salah satu atau beberapa dari \`judul\`, \`status\`, \`isi\`. Agen hanya boleh memakai status \`draf\` dan \`siap dibahas\`. Laporan berstatus \`sudah dibahas\` tidak bisa diubah agen (409).
 
@@ -48,14 +53,14 @@ Setiap bagian dari \`konten\` sampai \`donasi\` berbentuk \`{ "ok": true, "data"
 3. Per program, \`GET /api/agen/laporan?program=<id>&dari=<dari>&sampai=<sampai>\`. Kalau sudah ada laporan untuk periode itu, lewati program itu.
 4. \`GET /api/agen/bahan\` untuk periode ini dan untuk periode pembanding.
 5. Susun laporan dengan aturan di bawah. Kirim \`POST /api/agen/laporan\` dengan status \`siap dibahas\`.
-6. Kalau \`lengkap\` = false atau ada bagian \`ok: false\`, tulis temuan "Keterbatasan data" yang menyebut bagian mana yang gagal.
+6. Kalau \`lengkap\` = false, ada bagian \`ok: false\`, atau \`catatan\` menyebut data gagal dimuat, tulis temuan "Keterbatasan data" yang menyebut bagian atau catatannya.
 
 ## Aturan isi laporan
 
 - Judul: "Analisis mingguan <nama program> <d MMM>–<d MMM yyyy>". Maksimal 120 karakter.
 - Ringkasan: 3–5 kalimat (maksimal 2000 karakter). Temuan: 3–8 (batas sistem 1–12). Usulan: 2–6 (batas sistem 0–12).
 - Tiap temuan punya \`judul\`, \`isi\`, dan \`angka\` (maksimal 8 item \`{ label, nilai }\`). Tiap usulan punya \`judul\` dan \`alasan\`.
-- Setiap temuan punya \`angka\` yang diambil apa adanya dari bahan, dengan format Indonesia: Rp, titik ribuan, koma desimal, persen.
+- Setiap temuan punya \`angka\` yang diambil apa adanya dari bahan, dengan format Indonesia: Rp, titik ribuan, koma desimal, persen, kecuali temuan Keterbatasan data.
 - Bandingkan dengan periode pembanding.
 - Bedakan fakta dari dugaan: dugaan ditulis "kemungkinan".
 - Donasi Metabase tidak bisa dipecah per iklan. Jangan menyimpulkan donasi per iklan.
@@ -68,7 +73,7 @@ Setiap bagian dari \`konten\` sampai \`donasi\` berbentuk \`{ "ok": true, "data"
   Sebutkan iklan, segmen, atau penempatannya, dan alasannya.
 - Tanpa data pribadi, tanpa email, tanpa nomor telepon. Jangan menyalin teks iklan lebih dari satu kalimat.
 - Tulis tanggal dengan huruf di dalam \`judul\`, \`ringkasan\`, \`temuan\`, dan \`usulan\`, misalnya "8 Des 2026". Jangan pernah memakai tanggal angka seperti dd-mm-yyyy atau dd/mm/yyyy, karena deretan angkanya bisa dikira nomor telepon dan laporan ditolak.
-- Tulis rupiah seperti "Rp 16.281.234.567".
+- Tulis rupiah seperti "Rp 16.281.234.567". Nominal boleh dipersingkat menjadi "juta" atau "miliar" dengan satu desimal, misalnya "Rp 16,3 miliar".
 - Field JSON \`dari\` dan \`sampai\` tetap berformat ISO yyyy-mm-dd.
 
 ## Contoh body laporan

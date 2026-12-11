@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
-import type { ISODate } from "../dates";
+import { addDays, type ISODate } from "../dates";
 import type { CellValue, SheetsGateway } from "../sheets/gateway";
+import { isiBentukSchema } from "./schema";
 import { bolehUbahStatus } from "./status";
 import {
   LAPORAN_STATUS,
@@ -49,12 +50,8 @@ function parseIsi(raw: string): IsiLaporan | null {
   } catch {
     return null;
   }
-  if (typeof v !== "object" || v === null) return null;
-  const o = v as Record<string, unknown>;
-  if (typeof o.ringkasan !== "string" || !Array.isArray(o.temuan) || !Array.isArray(o.usulan)) {
-    return null;
-  }
-  return v as IsiLaporan;
+  const r = isiBentukSchema.safeParse(v);
+  return r.success ? r.data : null;
 }
 
 function parseRow(row: CellValue[]): Laporan | null {
@@ -63,6 +60,7 @@ function parseRow(row: CellValue[]): Laporan | null {
   const sampai = str(row[3]);
   const status = str(row[5]);
   if (!id || !TANGGAL.test(dari) || !TANGGAL.test(sampai)) return null;
+  if (addDays(dari, 0) !== dari || addDays(sampai, 0) !== sampai || dari > sampai) return null;
   if (!(LAPORAN_STATUS as readonly string[]).includes(status)) return null;
   const isi = parseIsi(String(row[8] ?? ""));
   if (!isi) return null;
@@ -106,11 +104,20 @@ export class LaporanRepo {
   }
 
   private async ensureTab(): Promise<void> {
-    if (await this.tabAda()) return;
-    await this.gw.addTab(this.spreadsheetId, LAPORAN_TAB);
-    await this.gw.writeRanges(this.spreadsheetId, [
-      { range: "Laporan!A1:I1", values: [LAPORAN_HEADER] },
-    ]);
+    if (!(await this.tabAda())) {
+      try {
+        await this.gw.addTab(this.spreadsheetId, LAPORAN_TAB);
+      } catch (err) {
+        // Permintaan lain mungkin baru saja membuat tab ini.
+        if (!(await this.tabAda())) throw err;
+      }
+    }
+    const a1 = await this.gw.read(this.spreadsheetId, "Laporan!A1");
+    if (str(a1[0]?.[0]) === "") {
+      await this.gw.writeRanges(this.spreadsheetId, [
+        { range: "Laporan!A1:I1", values: [LAPORAN_HEADER] },
+      ]);
+    }
   }
 
   private async bacaRows(): Promise<CellValue[][]> {

@@ -1,6 +1,6 @@
-import { ConfigRepo } from "../config/repo";
+import { createSheetsContext } from "../config/createRepo";
+import type { ConfigRepo } from "../config/repo";
 import { getEnv } from "../env";
-import { createGoogleSheetsGateway } from "../sheets/gateway";
 import { LaporanRepo } from "./repo";
 
 /** Satu gateway Sheets untuk repo laporan dan repo konfigurasi. */
@@ -8,7 +8,6 @@ export async function createLaporanRepo(): Promise<{
   laporan: LaporanRepo;
   config: ConfigRepo;
 }> {
-  const gw = await createGoogleSheetsGateway();
-  const id = getEnv().CONFIG_SPREADSHEET_ID;
-  return { laporan: new LaporanRepo(gw, id), config: new ConfigRepo(gw, id) };
+  const { gw, repo } = await createSheetsContext();
+  return { laporan: new LaporanRepo(gw, getEnv().CONFIG_SPREADSHEET_ID), config: repo };
 }

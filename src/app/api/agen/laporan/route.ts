@@ -38,7 +38,7 @@ export async function GET(request: Request): Promise<Response> {
   try {
     const { laporan } = await createLaporanRepo();
     const hasil = await laporan.list({
-      programId: p.get("program") ?? undefined,
+      programId: p.get("program") || undefined,
       status: (status ?? undefined) as LaporanStatus | undefined,
       dari: dari ?? undefined,
       sampai: sampai ?? undefined,

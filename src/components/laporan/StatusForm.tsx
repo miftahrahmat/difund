@@ -34,7 +34,10 @@ export function StatusForm({ id, status }: { id: string; status: LaporanStatus }
           id="status-laporan"
           value={nilai}
           disabled={pending}
-          onChange={(e) => setNilai(e.target.value as LaporanStatus)}
+          onChange={(e) => {
+            setNilai(e.target.value as LaporanStatus);
+            setPesan(null);
+          }}
           className={`${field} w-auto`}
         >
           {LAPORAN_STATUS.map((s) => (
