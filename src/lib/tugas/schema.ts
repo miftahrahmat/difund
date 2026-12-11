@@ -79,9 +79,6 @@ export type UbahTugasAgenInput = z.infer<typeof ubahTugasSchema>;
 
 export function parseKeputusanAgen(raw: unknown): Hasil<KeputusanAgenInput> {
   return olah(keputusanAgenSchema.safeParse(raw), (d) => [
-    d.programId,
-    d.laporanId,
-    d.rapatId,
     d.rapatJudul,
     d.teks,
     d.kutipan,
@@ -94,7 +91,7 @@ export function parseKeputusanPemilik(raw: unknown): Hasil<KeputusanPemilikInput
 }
 
 export function parseSubTugasAgen(raw: unknown): Hasil<SubTugasAgenInput> {
-  return olah(subTugasSchema.safeParse(raw), (d) => [d.indukId, d.judul, d.isi]);
+  return olah(subTugasSchema.safeParse(raw), (d) => [d.judul, d.isi]);
 }
 
 export function parseUbahTugasAgen(raw: unknown): Hasil<UbahTugasAgenInput> {

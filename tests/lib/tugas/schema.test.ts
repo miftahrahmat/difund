@@ -33,6 +33,10 @@ describe("parseKeputusanAgen", () => {
       parseKeputusanAgen({ ...ok, rencana: [{ jenis: "umum", peran: "strategi", judul: "kirim ke a@b.co" }] }),
     ).toEqual(PRIBADI);
   });
+  it("tidak memeriksa pengenal (rapatId heksa dengan tanda hubung)", () => {
+    expect(parseKeputusanAgen({ ...ok, rapatId: "2f1c-0812-3456-789a" }).ok).toBe(true);
+    expect(parseKeputusanAgen({ ...ok, programId: "2f1c-0812-3456-789a", laporanId: "2f1c-0812-3456-789a" }).ok).toBe(true);
+  });
   it("batas panjang", () => {
     expect(parseKeputusanAgen({ ...ok, teks: "x".repeat(501) }).ok).toBe(false);
     expect(parseKeputusanAgen({ ...ok, teks: "  " }).ok).toBe(false);
@@ -49,6 +53,11 @@ describe("parseSubTugasAgen", () => {
   it("wajib indukId", () => {
     expect(parseSubTugasAgen({ jenis: "brief", peran: "strategi", judul: "Brief" }).ok).toBe(false);
     expect(parseSubTugasAgen({ indukId: "tgs_aaaaaaaa", jenis: "brief", peran: "strategi", judul: "Brief" }).ok).toBe(true);
+  });
+  it("indukId tidak diperiksa penjaga data pribadi", () => {
+    expect(
+      parseSubTugasAgen({ indukId: "2f1c-0812-3456-789a", jenis: "brief", peran: "strategi", judul: "B" }).ok,
+    ).toBe(true);
   });
   it("penjaga data pribadi pada isi", () => {
     expect(
