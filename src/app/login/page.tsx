@@ -7,14 +7,25 @@ export default async function LoginPage({
 }) {
   const { error } = await searchParams;
   return (
-    <main className="flex min-h-screen items-center justify-center p-6">
-      <div className="w-full max-w-sm space-y-4 text-center">
-        <h1 className="text-2xl font-semibold">Difund</h1>
-        <p className="text-sm text-gray-600">
-          Dasbor iklan. Hanya untuk pemilik.
+    <main className="flex min-h-screen items-center justify-center bg-canvas p-6">
+      <div className="flex w-full max-w-sm flex-col gap-6 rounded-xl border border-line bg-white p-8">
+        <div className="flex items-center gap-3">
+          <div
+            aria-hidden="true"
+            className="flex size-10 items-center justify-center rounded-[10px] bg-ink text-lg font-bold text-brand"
+          >
+            D
+          </div>
+          <div className="flex flex-col">
+            <h1 className="text-xl font-bold tracking-tight">Difund</h1>
+            <span className="text-[13px] text-muted">Amal Sholeh · dashboard</span>
+          </div>
+        </div>
+        <p className="text-sm leading-relaxed text-muted">
+          Dasbor iklan Meta dan penarikan data donasi. Hanya untuk pemilik.
         </p>
         {error && (
-          <p role="alert" className="rounded bg-red-50 p-3 text-sm text-red-700">
+          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-800">
             {error === "AccessDenied"
               ? "Akun Google ini tidak memiliki akses. Masuk dengan akun pemilik."
               : "Gagal masuk. Silakan coba lagi."}
@@ -28,7 +39,7 @@ export default async function LoginPage({
         >
           <button
             type="submit"
-            className="w-full rounded bg-black px-4 py-2 text-white"
+            className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-hover"
           >
             Masuk dengan Google
           </button>
