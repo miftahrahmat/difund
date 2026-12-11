@@ -1,5 +1,5 @@
 import { google, type sheets_v4 } from "googleapis";
-import { getGoogleAuth } from "../google/client";
+import { getGoogleAuth, withGoogleErrors } from "../google/client";
 
 export type CellValue = string | number;
 
@@ -45,7 +45,7 @@ export async function createGoogleSheetsGateway(): Promise<SheetsGateway> {
     return res.data;
   }
 
-  return {
+  return withGoogleErrors<SheetsGateway>({
     async listTabs(spreadsheetId) {
       const res = await api.spreadsheets.get({
         spreadsheetId,
@@ -136,5 +136,5 @@ export async function createGoogleSheetsGateway(): Promise<SheetsGateway> {
         },
       ]);
     },
-  };
+  });
 }

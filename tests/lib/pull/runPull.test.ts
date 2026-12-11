@@ -7,6 +7,7 @@ vi.mock("../../../src/lib/report/monthTab", () => ({
 
 import { previewPull, runPull, type PullDeps } from "../../../src/lib/pull/runPull";
 import { MetaApiError } from "../../../src/lib/meta/insights";
+import { GoogleNotConnectedError } from "../../../src/lib/google/client";
 import { diffCount, writeRows } from "../../../src/lib/report/monthTab";
 import type { DailyRow } from "../../../src/lib/report/rows";
 import type { Kampanye, Program } from "../../../src/lib/config/types";
@@ -122,6 +123,29 @@ describe("runPull terjadwal", () => {
     expect(res).toHaveLength(2);
     expect(spy).toHaveBeenCalled();
     spy.mockRestore();
+  });
+});
+
+describe("runPull: Google terputus", () => {
+  it("melempar GoogleNotConnectedError bila konfigurasi tak terbaca karena token Google", async () => {
+    const t = makeDeps({});
+    (t.deps.repo as unknown as { listPrograms: () => Promise<unknown> }).listPrograms = async () => {
+      throw new GoogleNotConnectedError();
+    };
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(runPull({ mode: "terjadwal" }, t.deps)).rejects.toBeInstanceOf(GoogleNotConnectedError);
+    expect(t.appendLog).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  it("previewPull juga melempar GoogleNotConnectedError", async () => {
+    const t = makeDeps({});
+    (t.deps.repo as unknown as { listPrograms: () => Promise<unknown> }).listPrograms = async () => {
+      throw new GoogleNotConnectedError();
+    };
+    await expect(
+      previewPull({ mode: "manual", programIds: ["A"], since: "2026-12-01", until: "2026-12-01" }, t.deps),
+    ).rejects.toBeInstanceOf(GoogleNotConnectedError);
   });
 });
 

@@ -1,5 +1,6 @@
 import type { ConfigRepo } from "../config/repo";
 import type { LogEntry, Program } from "../config/types";
+import { GoogleNotConnectedError } from "../google/client";
 import { eachDate, monthTabName, yesterdayJakarta, type ISODate } from "../dates";
 import type { fetchActiveCampaignIds, fetchDailyMeta, fetchReach } from "../meta/insights";
 import type { fetchDailyWeb } from "../metabase/card";
@@ -164,6 +165,12 @@ export async function runPull(req: PullRequest, deps: PullDeps): Promise<Program
       }
     }
   } catch (err) {
+    // Token Google kedaluwarsa/dicabut: Log juga tidak bisa ditulis. Lempar supaya
+    // API membalas 409 dan dashboard menampilkan banner login ulang.
+    if (err instanceof GoogleNotConnectedError) {
+      console.error(`Tarikan ${req.mode} dibatalkan: ${err.message}`);
+      throw err;
+    }
     // Kegagalan membaca konfigurasi: tidak ada program yang bisa diproses.
     results.push(fail("-", err));
   }
@@ -195,6 +202,7 @@ export async function previewPull(
   try {
     programs = await deps.repo.listPrograms();
   } catch (err) {
+    if (err instanceof GoogleNotConnectedError) throw err;
     return req.programIds.map((programId) => ({ programId, changedCells: 0, error: errMsg(err) }));
   }
   for (const id of req.programIds) {

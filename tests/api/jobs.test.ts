@@ -60,6 +60,11 @@ describe("POST /api/jobs/harian", () => {
       "Akun Google belum tersambung. Login ulang di dashboard.",
     );
   });
+  it("409 bila token Google kedaluwarsa saat job berjalan (invalid_grant)", async () => {
+    vi.mocked(runPull).mockRejectedValueOnce(new GoogleNotConnectedError("kedaluwarsa"));
+    const res = await POST(req(`Bearer ${SECRET}`));
+    expect(res.status).toBe(409);
+  });
   it("500 tanpa stack untuk error lain", async () => {
     vi.mocked(runPull).mockRejectedValueOnce(new Error("meledak"));
     const res = await POST(req(`Bearer ${SECRET}`));

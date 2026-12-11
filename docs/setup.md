@@ -12,7 +12,10 @@ Panduan ini untuk pemilik yang bukan pengembang. Ikuti urutannya. Siapkan dulu: 
 
 1. Buka <https://console.cloud.google.com>, buat proyek baru (atau pakai yang ada).
 2. **APIs & Services → Library**: aktifkan **Google Sheets API** dan **Google Drive API**.
-3. **APIs & Services → OAuth consent screen**: pilih *External*, isi nama aplikasi dan email. Tambahkan akun Google Anda sebagai *Test user*.
+3. **APIs & Services → OAuth consent screen** (di konsol baru: **Google Auth Platform → Audience**). Isi nama aplikasi dan email, lalu pilih jenis pengguna:
+   - **Akun Google Workspace** (email kantor dengan domain lembaga): pilih **Internal**. Selesai, tidak perlu verifikasi.
+   - **Akun Gmail biasa**: pilih **External**, lalu tekan **Publish app** sampai statusnya **In production**. Tidak perlu mengirim aplikasi untuk verifikasi Google; saat login nanti muncul peringatan *"Google hasn't verified this app"*. Itu wajar untuk aplikasi pribadi: klik **Advanced → Go to ... (unsafe)** lalu lanjutkan.
+   - **Penting:** jangan biarkan status **Testing**. Pada status Testing, Google mencabut izin login setiap **7 hari**. Akibatnya tarikan otomatis pukul 06:00 gagal dan dashboard meminta *login ulang* (pesan `invalid_grant`). Kalau ini terjadi, ubah status seperti di atas, lalu keluar dan login lagi di dashboard.
 4. **APIs & Services → Credentials → Create credentials → OAuth client ID**, tipe **Web application**.
 5. Pada **Authorized redirect URIs** isi: `https://{domain}/api/auth/callback/google` (ganti `{domain}` dengan domain Anda).
 6. Simpan. Salin **Client ID** ke `AUTH_GOOGLE_ID` dan **Client secret** ke `AUTH_GOOGLE_SECRET` (langkah 5).
@@ -115,7 +118,7 @@ Angkanya harus sama. Kalau berbeda, periksa tipe aksi hasil, zona waktu akun ikl
 
 ## 9. Pemecahan masalah
 
-- **"Akun Google belum tersambung"**: sesi Google belum tersimpan atau sudah dicabut. Keluar dari dashboard lalu login lagi dengan akun pemilik.
+- **"Akun Google belum tersambung"** atau **"Izin Google kedaluwarsa atau dicabut (invalid_grant)"**: sesi Google belum tersimpan, sudah dicabut, atau kedaluwarsa. Keluar dari dashboard lalu login lagi dengan akun pemilik. Kalau terulang kira-kira tiap 7 hari, aplikasi OAuth masih berstatus *Testing*: ikuti langkah 1.3.
 - **"API key Metabase ditolak"**: key salah, dihapus, atau grupnya tidak boleh membaca question. Buat key baru di Metabase, isi `METABASE_API_KEY`, lalu `docker compose --env-file .env -f deploy/docker-compose.yml up -d`.
 - **Kesalahan Meta, kode 190** (token tidak valid/kedaluwarsa): buat token System User baru (langkah 4), isi `META_ACCESS_TOKEN`, jalankan ulang compose seperti di atas.
 - **Tab "... tidak sesuai format"**: lihat bagian 3.
