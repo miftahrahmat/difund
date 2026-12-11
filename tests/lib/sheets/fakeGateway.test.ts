@@ -105,4 +105,13 @@ describe("FakeSheetsGateway", () => {
     await gw.deleteRows(SS, id, 2, 2);
     expect(gw.snapshot(SS, "T")).toEqual([["1"], ["4"]]);
   });
+
+  it("renameTab dan deleteTab", async () => {
+    const gw = make();
+    const [{ sheetId }] = await gw.listTabs(SS);
+    await gw.renameTab(SS, sheetId, "Baru");
+    expect((await gw.listTabs(SS)).map((t) => t.title)).toEqual(["Baru"]);
+    await gw.deleteTab(SS, sheetId);
+    expect(await gw.listTabs(SS)).toEqual([]);
+  });
 });

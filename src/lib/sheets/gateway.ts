@@ -13,6 +13,8 @@ export interface SheetsGateway {
   appendRows(spreadsheetId: string, tab: string, rows: CellValue[][]): Promise<void>;
   addTab(spreadsheetId: string, title: string): Promise<number>;
   duplicateTab(spreadsheetId: string, sourceSheetId: number, newTitle: string): Promise<number>;
+  renameTab(spreadsheetId: string, sheetId: number, newTitle: string): Promise<void>;
+  deleteTab(spreadsheetId: string, sheetId: number): Promise<void>;
   insertRowsCopyingAbove(
     spreadsheetId: string,
     sheetId: number,
@@ -93,6 +95,16 @@ export async function createGoogleSheetsGateway(): Promise<SheetsGateway> {
         { duplicateSheet: { sourceSheetId, newSheetName: newTitle } },
       ]);
       return data.replies?.[0]?.duplicateSheet?.properties?.sheetId ?? 0;
+    },
+
+    async renameTab(spreadsheetId, sheetId, newTitle) {
+      await batch(spreadsheetId, [
+        { updateSheetProperties: { properties: { sheetId, title: newTitle }, fields: "title" } },
+      ]);
+    },
+
+    async deleteTab(spreadsheetId, sheetId) {
+      await batch(spreadsheetId, [{ deleteSheet: { sheetId } }]);
     },
 
     async insertRowsCopyingAbove(spreadsheetId, sheetId, beforeRow1Based, count) {

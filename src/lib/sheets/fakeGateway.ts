@@ -140,6 +140,21 @@ export class FakeSheetsGateway implements SheetsGateway {
     return this.seedTab(spreadsheetId, newTitle, src.rows);
   }
 
+  async renameTab(spreadsheetId: string, sheetId: number, newTitle: string): Promise<void> {
+    const tab = this.byId(spreadsheetId, sheetId);
+    if (this.tabs(spreadsheetId).some((t) => t.title === newTitle)) {
+      throw new Error(`Tab sudah ada: ${newTitle}`);
+    }
+    tab.title = newTitle;
+  }
+
+  async deleteTab(spreadsheetId: string, sheetId: number): Promise<void> {
+    const tabs = this.tabs(spreadsheetId);
+    const i = tabs.findIndex((t) => t.sheetId === sheetId);
+    if (i < 0) throw new Error(`Sheet tidak ditemukan: ${sheetId}`);
+    tabs.splice(i, 1);
+  }
+
   async insertRowsCopyingAbove(
     spreadsheetId: string,
     sheetId: number,

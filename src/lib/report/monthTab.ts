@@ -9,7 +9,7 @@ import {
 import type { CellValue, SheetsGateway } from "../sheets/gateway";
 import type { DailyRow } from "./rows";
 
-function quoteTab(tab: string): string {
+export function quoteTab(tab: string): string {
   return `'${tab.replace(/'/g, "''")}'`;
 }
 
@@ -59,7 +59,13 @@ export async function ensureMonthTab(
 
   await assertTotalRow(gw, spreadsheetId, source.title, source.date);
 
-  const newId = await gw.duplicateTab(spreadsheetId, source.sheetId, name);
+  // Bangun tab di bawah judul sementara dan ganti nama ke judul final HANYA di akhir.
+  // Kalau ada langkah yang gagal, tidak ada tab berjudul final yang setengah jadi
+  // (yang nanti dianggap sudah ada dan menyisakan angka bulan lalu).
+  const tempName = `${name} (menyiapkan)`;
+  const stale = tabs.find((t) => t.title === tempName);
+  if (stale) await gw.deleteTab(spreadsheetId, stale.sheetId);
+  const newId = await gw.duplicateTab(spreadsheetId, source.sheetId, tempName);
 
   const have = daysInMonth(source.date);
   const want = daysInMonth(anyDateInMonth);
@@ -75,7 +81,7 @@ export async function ensureMonthTab(
     await gw.deleteRows(spreadsheetId, newId, lastDateRow - k + 1, k);
   }
 
-  const q = quoteTab(name);
+  const q = quoteTab(tempName);
   const zeros = (cols: number): CellValue[][] =>
     Array.from({ length: want }, () => Array<CellValue>(cols).fill(0));
   await gw.writeRanges(spreadsheetId, [
@@ -87,6 +93,7 @@ export async function ensureMonthTab(
     { range: `${q}!O3:Q${want + 2}`, values: zeros(3) },
     { range: `${q}!B${want + 3}`, values: [[0]] },
   ]);
+  await gw.renameTab(spreadsheetId, newId, name);
 }
 
 const EPS = 1e-9;
