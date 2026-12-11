@@ -1,6 +1,8 @@
 /**
- * Isi halaman Ruang kerja di bawah PageHeader: gedung (mulai lg), ringkasan (di bawah lg),
+ * Isi halaman Ruang kerja di bawah PageHeader: gedung (mulai xl), ringkasan (di bawah xl),
  * papan lengkap, dan aktivitas terbaru. Semua teks data dirender sebagai teks React.
+ * Batasnya xl (1280px) karena sidebar memakan ~330px; di bawah itu teks gelembung terlalu kecil.
+ * Penyegaran berkala (`Segarkan`) dipasang di halaman, bukan di sini.
  */
 import Link from "next/link";
 import { KOLOM_GEDUNG, LABEL_RUANG, type Gedung } from "../../lib/gedung/susun";
@@ -8,12 +10,11 @@ import { waktuLabel } from "../../lib/laporan/tampil";
 import { labelPelaku, labelStatus } from "../tugas/Timeline";
 import { card } from "../ui";
 import { AdeganGedung } from "./AdeganGedung";
-import { Segarkan } from "./Segarkan";
 
 function Ringkasan({ gedung }: { gedung: Gedung }) {
   const { mejaKamu } = gedung;
   return (
-    <section aria-labelledby="h-ringkasan" className="flex flex-col gap-3 lg:hidden">
+    <section aria-labelledby="h-ringkasan" className="flex flex-col gap-3 xl:hidden">
       <div className="flex flex-col gap-0.5">
         <h2 id="h-ringkasan" className="text-lg font-semibold">Ringkasan</h2>
         <p className="text-sm text-muted">{gedung.ringkas}</p>
@@ -109,13 +110,12 @@ function Aktivitas({ aktivitas }: { aktivitas: Gedung["aktivitas"] }) {
 export function RuangKerjaView({ gedung }: { gedung: Gedung }) {
   return (
     <div className="flex flex-col gap-8">
-      <section aria-label="Gedung Difund" className="hidden overflow-hidden rounded-2xl border border-line lg:block">
+      <section aria-label="Gedung Difund" className="hidden overflow-hidden rounded-2xl border border-line xl:block">
         <AdeganGedung gedung={gedung} />
       </section>
       <Ringkasan gedung={gedung} />
       <Papan papan={gedung.papan} />
       <Aktivitas aktivitas={gedung.aktivitas} />
-      <Segarkan />
     </div>
   );
 }

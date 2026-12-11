@@ -4,6 +4,8 @@
  * Adegan 3D Gedung Difund dengan data: agen di ruang sesuai `ruang`, pemilik di ruang tamu,
  * papan kecil di ruang rapat, kartu judul, dan label lantai.
  * Karakter dan papan adalah tautan; pemandangan sendiri aria-hidden (di `Latar.tsx`).
+ * Gelembung agen yang bekerja dan tumpukan kertas pemilik juga bisa diklik, tetapi sebagai tautan
+ * kedua (tabIndex −1, aria-hidden): target keyboard dan pembaca layar tetap satu per tokoh.
  */
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
@@ -36,7 +38,8 @@ function Cincin() {
     />
   );
 }
-const TAUTAN_3D = "group/c outline-none";
+/** `pointer-events-auto`: akar 3D di `Panggung` memakai `pointer-events: none`. */
+const TAUTAN_3D = "group/c pointer-events-auto outline-none";
 
 /** Tinggi nyata bungkus gelembung (bungkus setinggi 0 diurutkan salah oleh Chromium). */
 const TINGGI_BUNGKUS = 160;
@@ -124,6 +127,13 @@ function Agen({ a }: { a: KeadaanAgen }) {
   const pose = poseDi(a.peran, a.ruang);
   const { w, h } = UKURAN_POSE[pose];
   const letak = diBalkon ? letakBalkon(titik) : GELEMBUNG_KERJA[a.peran];
+  const bisaDiklik = !diBalkon && a.tautan !== null;
+  const isi = (
+    <Gelembung nama={a.label} sub="Agen" warna={WARNA_PERAN[a.peran]} lebar={letak.lebar} ekor={titik.x - letak.x}>
+      {/* Maks 6 baris supaya gelembung tidak tumbuh melewati bungkusnya sampai ke langit-langit. */}
+      <span className="line-clamp-6 [overflow-wrap:anywhere]">{a.gelembung}</span>
+    </Gelembung>
+  );
   // Bungkus sendiri per agen supaya `peer` hanya mengenai gelembung agen ini.
   return (
     <div style={{ ...mutlak, transformStyle: "preserve-3d" }}>
@@ -144,15 +154,19 @@ function Agen({ a }: { a: KeadaanAgen }) {
           </span>
         )}
       </Link>
+      {/* Gelembung balkon tetap pointer-events-none: kalau bisa di-hover, gelembungnya berkedip. */}
       <BungkusGelembung
         letak={letak}
         className={diBalkon ? "invisible peer-hover:visible peer-focus-visible:visible" : ""}
+        bisaDiklik={bisaDiklik}
       >
-        <div aria-hidden="true">
-          <Gelembung nama={a.label} sub="Agen" warna={WARNA_PERAN[a.peran]} lebar={letak.lebar} ekor={titik.x - letak.x}>
-            <span className="[overflow-wrap:anywhere]">{a.gelembung}</span>
-          </Gelembung>
-        </div>
+        {bisaDiklik && a.tautan ? (
+          <Link href={a.tautan} tabIndex={-1} aria-hidden="true" className="block no-underline">
+            {isi}
+          </Link>
+        ) : (
+          <div aria-hidden="true">{isi}</div>
+        )}
       </BungkusGelembung>
     </div>
   );
@@ -162,11 +176,17 @@ function Pemilik({ meja }: { meja: Gedung["mejaKamu"] }) {
   const t = POSISI_PEMILIK;
   const { w, h } = UKURAN_POSE.duduk;
   const lembar = Math.min(meja.jumlah, 8);
+  const menunggu = meja.jumlah > 0;
+  // Saat ada yang menunggu, target keyboard dan teks yang dibacakan ada di gelembung (tombol
+  // "Lihat dan setujui"), jadi karakter tidak ikut difokus atau dibacakan. Saat kosong, karakter
+  // yang membawa teksnya dan gelembungnya disembunyikan dari pembaca layar.
   return (
     <>
       <Link
         href={meja.tautan}
-        aria-label={`Kamu, ruang tamu: ${meja.teks}`}
+        {...(menunggu
+          ? { tabIndex: -1, "aria-hidden": true }
+          : { "aria-label": `Kamu, ruang tamu: ${meja.teks}` })}
         className={TAUTAN_3D}
         style={{ ...mutlak, width: w, height: h, transformOrigin: "50% 100%", transform: transformKarakter(t, "duduk") }}
       >
@@ -174,8 +194,11 @@ function Pemilik({ meja }: { meja: Gedung["mejaKamu"] }) {
         <Cincin />
       </Link>
       {lembar > 0 && (
-        <div
+        <Link
+          href={meja.tautan}
+          tabIndex={-1}
           aria-hidden="true"
+          className="pointer-events-auto"
           style={{
             ...mutlak,
             width: 34,
@@ -188,19 +211,21 @@ function Pemilik({ meja }: { meja: Gedung["mejaKamu"] }) {
         />
       )}
       <BungkusGelembung letak={GELEMBUNG_PEMILIK} bisaDiklik>
-        <Gelembung nama="Kamu" sub="Pemilik" warna={WARNA_PERAN.pemilik} lebar={GELEMBUNG_PEMILIK.lebar} ekor={t.x - GELEMBUNG_PEMILIK.x}>
-          <span className="[overflow-wrap:anywhere]">{meja.teks}</span>
-          {meja.jumlah > 0 && (
-            <div className="mt-2 flex">
-              <Link
-                href={meja.tautan}
-                className={`rounded-full bg-ink px-2.5 py-1 font-semibold text-white no-underline hover:bg-zinc-700 hover:text-white ${CINCIN}`}
-              >
-                Lihat dan setujui
-              </Link>
-            </div>
-          )}
-        </Gelembung>
+        <div aria-hidden={menunggu ? undefined : true}>
+          <Gelembung nama="Kamu" sub="Pemilik" warna={WARNA_PERAN.pemilik} lebar={GELEMBUNG_PEMILIK.lebar} ekor={t.x - GELEMBUNG_PEMILIK.x}>
+            <span className="[overflow-wrap:anywhere]">{meja.teks}</span>
+            {menunggu && (
+              <div className="mt-2 flex">
+                <Link
+                  href={meja.tautan}
+                  className={`rounded-full bg-ink px-2.5 py-1 font-semibold text-white no-underline hover:bg-zinc-700 hover:text-white ${CINCIN}`}
+                >
+                  Lihat dan setujui
+                </Link>
+              </div>
+            )}
+          </Gelembung>
+        </div>
       </BungkusGelembung>
     </>
   );

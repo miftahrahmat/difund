@@ -9,6 +9,10 @@
  *               Isi dengan `<Latar3D />` diikuti karakter dan gelembung, mis.
  *               `isi3d={<><Latar3D />{karakter}</>}`.
  * 3. `isi2d`  — 2D di atas semuanya, koordinat panggung (kartu judul, label lantai).
+ *
+ * Akar 3D memakai `pointer-events: none`: kotaknya sendiri ada di z 0, di depan semua isi ber-z negatif,
+ * dan di Chromium menelan semua klik. Elemen di `isi3d` yang harus bisa diklik memasang
+ * `pointer-events: auto` sendiri (mis. kelas `pointer-events-auto`).
  */
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
@@ -64,6 +68,7 @@ export function Panggung({ latar, isi3d, isi2d }: { latar: ReactNode; isi3d: Rea
               height: 758,
               transformStyle: "preserve-3d",
               transform: "rotateY(-14deg) rotateX(-3deg)",
+              pointerEvents: "none",
             }}
           >
             {isi3d}

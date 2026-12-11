@@ -3,6 +3,7 @@ import { susunGedung } from "../../../lib/gedung/susun";
 import { LoadError } from "../../../components/loadError";
 import { PageHeader } from "../../../components/ui";
 import { RuangKerjaView } from "../../../components/gedung/RuangKerjaView";
+import { Segarkan } from "../../../components/gedung/Segarkan";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,7 @@ export default async function RuangKerja() {
       <div className="flex flex-col gap-6">
         <PageHeader title={JUDUL} intro={INTRO} />
         <RuangKerjaView gedung={gedung} />
+        <Segarkan />
       </div>
     );
   } catch (e) {
@@ -33,6 +35,8 @@ export default async function RuangKerja() {
       <div className="flex flex-col gap-6">
         <PageHeader title={JUDUL} intro={INTRO} />
         <LoadError error={e} />
+        {/* Tetap menyegarkan supaya galat sementara (kuota, jaringan) pulih sendiri. */}
+        <Segarkan />
       </div>
     );
   }

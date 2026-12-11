@@ -56,6 +56,80 @@ describe("susunGedung", () => {
     expect(potong("a".repeat(60))).toBe("a".repeat(60));
   });
 
+  it("judul panjang terpotong: tanpa titik ganda setelah …, dan dengan (+N lagi)", () => {
+    const panjang = "a".repeat(61);
+    const terpotong = "a".repeat(59) + "…";
+    const rev = susunGedung({ ...kosong, tugas: [t("a", { judul: panjang, status: "revisi" })] }, now);
+    expect(agen(rev, "copywriter").gelembung).toBe(`Merevisi: ${terpotong} Lanjut ±13.00.`);
+    const ant = susunGedung({ ...kosong, tugas: [t("a", { judul: panjang })] }, now);
+    expect(agen(ant, "copywriter").gelembung).toBe(`Antre: ${terpotong} Mulai ±13.00.`);
+    const ker = susunGedung(
+      { ...kosong, tugas: [t("a", { judul: panjang, status: "dikerjakan" }), t("b"), t("c", { status: "revisi" })] },
+      now,
+    );
+    expect(agen(ker, "copywriter").gelembung).toBe(`Mengerjakan: ${terpotong} (+2 lagi)`);
+    const revLagi = susunGedung({ ...kosong, tugas: [t("a", { judul: panjang, status: "revisi" }), t("b")] }, now);
+    expect(agen(revLagi, "copywriter").gelembung).toBe(`Merevisi: ${terpotong} Lanjut ±13.00. (+1 lagi)`);
+    // Judul pendek yang kebetulan berakhir "…" tidak dipotong, tetapi juga tidak diberi titik lagi.
+    const elipsis = susunGedung({ ...kosong, tugas: [t("a", { judul: "Tunggu dulu…" })] }, now);
+    expect(agen(elipsis, "copywriter").gelembung).toBe("Antre: Tunggu dulu… Mulai ±13.00.");
+  });
+
+  it("prioritas sama: tugas yang paling baru diubah menang", () => {
+    const g = susunGedung(
+      {
+        ...kosong,
+        tugas: [
+          t("lama", { diubah: "2026-12-10T01:00:00Z" }),
+          t("baru", { diubah: "2026-12-11T02:00:00Z" }),
+          t("tengah", { diubah: "2026-12-11T00:00:00Z" }),
+        ],
+      },
+      now,
+    );
+    expect(agen(g, "copywriter")).toMatchObject({ gelembung: "Antre: Judul baru. Mulai ±13.00. (+2 lagi)", tautan: "/tugas/baru" });
+  });
+
+  it("tugas aktif mengalahkan laporan draf (analis) dan usulan (strategi)", () => {
+    const g = susunGedung(
+      {
+        ...kosong,
+        laporan: [l("d1")],
+        keputusan: [k("k1")],
+        tugas: [
+          t("ta", { peran: "analis", jenis: "umum", status: "dikerjakan" }),
+          t("ts", { peran: "strategi", jenis: "brief" }),
+        ],
+      },
+      now,
+    );
+    expect(agen(g, "analis")).toMatchObject({ ruang: "meja", gelembung: "Mengerjakan: Judul ta", tautan: "/tugas/ta" });
+    expect(agen(g, "strategi")).toMatchObject({ ruang: "rapat", gelembung: "Antre: Judul ts. Mulai ±13.00.", tautan: "/tugas/ts" });
+  });
+
+  it("papan memakai judul lengkap; gelembung tetap dipotong", () => {
+    const panjang = "b".repeat(80);
+    const g = susunGedung(
+      {
+        ...kosong,
+        laporan: [l("d1", { judul: panjang }), l("s1", { judul: panjang, status: "siap dibahas" })],
+        keputusan: [k("k1", { teks: panjang })],
+        tugas: [
+          t("b1", { judul: panjang, jenis: "brief", peran: "strategi" }),
+          t("c1", { judul: panjang }),
+          t("m1", { judul: panjang, status: "menunggu persetujuan", peran: "desainer" }),
+        ],
+      },
+      now,
+    );
+    for (const kol of ["Analisis", "Rapat", "Brief", "Produksi", "Setuju"] as const) {
+      expect(g.papan[kol].length).toBeGreaterThan(0);
+      for (const c of g.papan[kol]) expect(c.judul).toBe(panjang);
+    }
+    expect(agen(g, "copywriter").gelembung).toBe(`Antre: ${"b".repeat(59)}… Mulai ±13.00.`);
+    expect(agen(g, "analis").gelembung).toBe(`Menyusun laporan: ${"b".repeat(59)}…`);
+  });
+
   it("strategi: usulan, banyak usulan, laporan siap dibahas", () => {
     const g1 = susunGedung({ ...kosong, keputusan: [k("k1")] }, now);
     expect(agen(g1, "strategi")).toMatchObject({

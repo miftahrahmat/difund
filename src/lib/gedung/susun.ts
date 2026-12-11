@@ -43,6 +43,7 @@ export type KeadaanAgen = {
 export const KOLOM_GEDUNG = ["Analisis", "Rapat", "Brief", "Produksi", "Setuju", "Tayang"] as const;
 export type KolomGedung = (typeof KOLOM_GEDUNG)[number];
 
+/** `judul` lengkap; papan kecil di gedung memotongnya sendiri (line-clamp). */
 export type KartuPapan = { id: string; judul: string; label: string; tautan: string };
 export type MejaKamu = { usulan: number; tugas: number; jumlah: number; teks: string; tautan: string };
 export type LabelLantai = { judul: string; isi: string };
@@ -93,10 +94,12 @@ function susunAgen(peran: Peran, d: Data, p: string): KeadaanAgen {
   const utama = [...aktifList].sort((a, b) => (PRIORITAS[b.status] ?? 0) - (PRIORITAS[a.status] ?? 0) || terbaru(a, b))[0];
   if (utama) {
     const judul = potong(utama.judul);
+    // Judul yang berakhir "…" (terpotong) tidak diberi titik lagi.
+    const titik = judul.endsWith("…") ? "" : ".";
     let g: string;
     if (utama.status === "dikerjakan") g = `Mengerjakan: ${judul}`;
-    else if (utama.status === "revisi") g = `Merevisi: ${judul}. Lanjut ${p}.`;
-    else g = `Antre: ${judul}. Mulai ${p}.`;
+    else if (utama.status === "revisi") g = `Merevisi: ${judul}${titik} Lanjut ${p}.`;
+    else g = `Antre: ${judul}${titik} Mulai ${p}.`;
     if (aktifList.length > 1) g += ` (+${aktifList.length - 1} lagi)`;
     return { ...dasar, ruang: RUANG_KERJA[peran], gelembung: g, tautan: tautanTugas(utama.id) };
   }
@@ -138,7 +141,7 @@ function susunAgen(peran: Peran, d: Data, p: string): KeadaanAgen {
 function susunPapanGedung(d: Data): Record<KolomGedung, KartuPapan[]> {
   const kartuTugas = (x: Tugas): KartuPapan => ({
     id: x.id,
-    judul: potong(x.judul),
+    judul: x.judul,
     label: LABEL_PERAN[x.peran],
     tautan: tautanTugas(x.id),
   });
@@ -148,14 +151,14 @@ function susunPapanGedung(d: Data): Record<KolomGedung, KartuPapan[]> {
 
   const analisis = d.laporan
     .filter((x) => x.status === "draf")
-    .map((x) => ({ diubah: x.diubah, kartu: { id: x.id, judul: potong(x.judul), label: "Laporan draf", tautan: tautanLaporan(x.id) } }));
+    .map((x) => ({ diubah: x.diubah, kartu: { id: x.id, judul: x.judul, label: "Laporan draf", tautan: tautanLaporan(x.id) } }));
   const rapat = [
     ...d.laporan
       .filter((x) => x.status === "siap dibahas")
-      .map((x) => ({ diubah: x.diubah, kartu: { id: x.id, judul: potong(x.judul), label: "Laporan siap dibahas", tautan: tautanLaporan(x.id) } })),
+      .map((x) => ({ diubah: x.diubah, kartu: { id: x.id, judul: x.judul, label: "Laporan siap dibahas", tautan: tautanLaporan(x.id) } })),
     ...d.keputusan
       .filter((x) => x.status === "usulan")
-      .map((x) => ({ diubah: x.diubah, kartu: { id: x.id, judul: potong(x.teks), label: "Usulan keputusan", tautan: tautanKeputusan(x.id) } })),
+      .map((x) => ({ diubah: x.diubah, kartu: { id: x.id, judul: x.teks, label: "Usulan keputusan", tautan: tautanKeputusan(x.id) } })),
   ];
   const kartu = (a: { diubah: string; kartu: KartuPapan }[]) => a.sort(terbaru).map((x) => x.kartu);
 

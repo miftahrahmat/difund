@@ -42,7 +42,7 @@
   | Sidebar | "Ruang kerja", ikon `Building2` (lucide), di MAIN setelah "Tugas & rapat" |
   | Interval segarkan | 30 000 ms, hanya saat `document.visibilityState === "visible"`; segarkan sekali saat tab kembali terlihat |
   | Panggung | 1440×960 px, skala = lebar kontainer ÷ 1440, tinggi = 960 × skala |
-  | Gedung tampil | mulai breakpoint `lg` (1024 px). Di bawahnya, gedung diganti daftar Ringkasan |
+  | Gedung tampil | mulai breakpoint `xl` (1280 px), karena sidebar admin memakan ~330 px dan di bawah itu teks gelembung terlalu kecil untuk dibaca. Di bawahnya, gedung diganti daftar Ringkasan |
   | Transisi pindah ruang | `transform` 1200 ms `ease-in-out`; tanpa transisi saat `prefers-reduced-motion` |
   | Potong judul | maks 60 karakter. Lebih dari itu: 59 karakter pertama (trimEnd) + "…" |
   | Aktivitas terbaru | 12 entri |
@@ -71,7 +71,7 @@
 
 ## Review Focus
 
-1. **Judul tugas sangat panjang, atau satu agen punya banyak tugas.** Gelembung tetap satu baris judul terpotong ditambah "(+N lagi)", dan tidak meluap keluar panggung. Itu juga berlaku di lebar 1024. → tes potong dan "+N lagi" di Task 1, cek tangkapan layar di Task 3.
+1. **Judul tugas sangat panjang, atau satu agen punya banyak tugas.** Gelembung tetap satu baris judul terpotong ditambah "(+N lagi)", dan tidak meluap keluar panggung. Itu juga berlaku di lebar 1280. → tes potong dan "+N lagi" di Task 1, cek tangkapan layar di Task 3.
 2. **Semua agen menganggur.** Enam karakter di balkon tidak saling tumpang tindih, dan label namanya terbaca. → tes jarak posisi balkon di Task 3, ditambah tangkapan layar.
 3. **Data kosong** (tab belum dibuat). Hasilnya: semua agen di balkon, papan "Kosong", Aktivitas "Belum ada aktivitas.", meja kamu "Tidak ada yang menunggu kamu.", tanpa galat. → tes di Task 1, dan tangkapan layar data kosong di Task 3.
 4. **Tab browser disembunyikan lama.** Tidak ada `router.refresh()` selama tersembunyi, supaya kuota Sheets tidak terbuang. Saat tab kembali terlihat, segarkan sekali. → pengecekan manual di Task 3, dengan logika di `harusSegarkan` yang dites.
@@ -289,20 +289,20 @@ git commit -m "feat(gedung): pemandangan gedung, karakter, dan gelembung"
   export function harusSegarkan(terlihat: boolean, sejakTerakhirMs: number, intervalMs: number): boolean;  // terlihat && sejak ≥ interval
   // AdeganGedung.tsx ("use client"): adegan 3D dengan data
   export function AdeganGedung(props: { gedung: Gedung }): JSX.Element;
-  // RuangKerjaView.tsx: seluruh isi halaman di bawah PageHeader (gedung, ringkasan, papan, aktivitas, Segarkan)
+  // RuangKerjaView.tsx: isi halaman di bawah PageHeader (gedung, ringkasan, papan, aktivitas); Segarkan dipasang di page.tsx
   export function RuangKerjaView(props: { gedung: Gedung }): JSX.Element;
   // Segarkan.tsx ("use client")
   export function Segarkan(): null;
   ```
 
 **Isi halaman** (`PageHeader` "Ruang kerja" + intro dari Global Constraints):
-1. **Gedung** (`hidden lg:block`):
+1. **Gedung** (`hidden xl:block`):
    - Di dalam `Panggung`, tiap agen digambar di `POSISI[peran].kerja` atau `.balkon` sesuai `ruang`. Karakternya dibungkus tautan dengan transform `translate3d(...) rotateY(14deg)` dan `transform-origin: 50% 100%`, seperti karakter mockup.
    - Agen yang bekerja selalu bergelembung. Agen di balkon menampilkan label nama kecil, dan gelembungnya muncul saat `:hover` atau `:focus-visible`.
    - Pemilik duduk di ruang tamu dengan gelembung `Kamu · Pemilik`. Isinya `mejaKamu.teks`, ditambah tombol "Lihat dan setujui" ke `mejaKamu.tautan` kalau `jumlah > 0`. Di meja ada tumpukan kertas sebanyak `min(jumlah, 8)` lembar.
    - Papan kecil di ruang rapat berisi 6 kolom `KOLOM_GEDUNG`. Tiap kolom berisi jumlah dan paling banyak 2 catatan berjudul terpotong, dan seluruh papan menautkan ke `#papan`.
    - Kartu kiri atas berisi "Gedung Difund" dan `ringkas`. Label lantai di kanan berisi `lantai.l3/l2/l1`.
-2. **Ringkasan** (`lg:hidden`): satu baris per agen dan pemilik, berisi nama, ruang (`LABEL_RUANG`), gelembung, dan tautan kalau ada.
+2. **Ringkasan** (`xl:hidden`): satu baris per agen dan pemilik, berisi nama, ruang (`LABEL_RUANG`), gelembung, dan tautan kalau ada.
 3. **Papan** (`id="papan"`): 6 kolom penuh dengan kartu `KartuPapan`, yaitu judul dan label, sebagai tautan. Kolom kosong bertuliskan "Kosong". Kolom Tayang memakai catatan "Mulai di langkah pemasangan Meta." Di layar kecil, kolom ditumpuk ke bawah.
 4. **Aktivitas terbaru:**
    - Format tiap entri: `waktuLabel(waktu)` · `labelPelaku(pelaku)` · judul (tautan) · `labelStatus(dari)` → `labelStatus(ke)`. Kalau `dari` kosong, tulis "dibuat: `labelStatus(ke)`".
@@ -312,7 +312,7 @@ git commit -m "feat(gedung): pemandangan gedung, karakter, dan gelembung"
    - Interval 1 detik memeriksa `harusSegarkan(document.visibilityState === "visible", sejak, 30000)`, lalu memanggil `router.refresh()`.
    - Saat `visibilitychange` menjadi terlihat dan sudah ≥ 30 detik, segarkan sekali.
    - Komponen ini tidak merender apa pun.
-- Galat memuat: `PageHeader` + `LoadError`, seperti `/tugas`.
+- Galat memuat: `PageHeader` + `LoadError`, seperti `/tugas`, ditambah `<Segarkan />` supaya galat sementara pulih sendiri.
 - Halaman: `export const dynamic = "force-dynamic"`. Kelima daftar dibaca dengan `Promise.all`.
 
 - [ ] **Step 1: Tulis tes yang gagal**
