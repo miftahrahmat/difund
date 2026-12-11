@@ -1,7 +1,7 @@
 # Desain: Dashboard Difund
 
 Tanggal: 11 Desember 2026
-Status: draf, menunggu persetujuan pemilik
+Status: menunggu persetujuan pemilik
 
 ## 1. Maksud dan alasan
 
@@ -182,12 +182,13 @@ Versi pertama tidak memakai konektor custom. Claude di claude.ai membaca dan men
 
 ### 6.8 Teknologi (keputusan pembuat desain, bukan pemilik)
 
-- Next.js di Vercel. Penarikan terjadwal memakai Vercel Cron.
+- Next.js (Node.js) di **VPS milik pemilik**, dijalankan dengan Docker Compose dan reverse proxy (misalnya Caddy) untuk HTTPS. Penarikan terjadwal dan laporan mingguan memakai penjadwal di dalam container (atau cron sistem yang memanggil endpoint internal), dengan zona waktu Asia/Jakarta. Chromium untuk render PDF/PNG ikut di image Docker, jadi VPS sebaiknya punya RAM minimal 2 GB.
 - Google Sheets/Drive API **atas nama akun Google pemilik** (OAuth dengan akses offline, refresh token disimpan terenkripsi), bukan service account. Alasannya: service account tidak punya ruang Drive sendiri, dan kebijakan berbagi Google Workspace sering memblokir berbagi file ke akun luar. Dengan cara ini file baru (tab bulan, Docs laporan, folder) dimiliki pemilik.
 - Meta: system user token dari Business Manager dengan izin `ads_read` dan `ads_management`.
 - Metabase: API key.
 - Login dashboard admin: Google login yang dibatasi ke akun pemilik. Landing page permintaan bersifat publik, tetapi tautan status memakai token acak.
-- Semua token/kunci disimpan sebagai environment variable di Vercel, tidak pernah di Sheets atau repo.
+- Semua token/kunci disimpan sebagai environment variable / file `.env` di VPS (tidak di-commit), tidak pernah di Sheets atau repo.
+- Kegagalan job terjadwal dicatat di Log penarikan dan tampil di halaman depan, supaya tidak gagal diam-diam.
 
 ### 6.9 Urutan pembangunan (usulan pembuat desain)
 
