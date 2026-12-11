@@ -74,6 +74,11 @@ const prog = (spreadsheetId: string): Program => ({
   metabaseCardIds: [1],
   metabaseProgramParam: "",
   aktif: true,
+  namaMitra: "",
+  logoFileId: "",
+  budgetIklan: null,
+  tanggalMulaiIklan: "",
+  folderKontenId: "",
 });
 
 describe("loadProgramMonth / combineDays", () => {

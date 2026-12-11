@@ -24,4 +24,13 @@ describe("authConfig.callbacks.authorized", () => {
     expect(call("/api/tarik", { email: "o@x.id" })).toBe(true);
     expect(call("/", { email: "o@x.id" })).toBe(true);
   });
+
+  it("scope Google persis: spreadsheets + drive.readonly + drive.file", () => {
+    const g = authConfig.providers[0] as unknown as {
+      options?: { authorization?: { params?: { scope?: string } } };
+    };
+    expect(g.options?.authorization?.params?.scope).toBe(
+      "openid email profile https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file",
+    );
+  });
 });

@@ -1,0 +1,33 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { getEnv } from "../env";
+
+const JAM = 3600;
+
+function kunci(): Buffer {
+  return createHmac("sha256", Buffer.from(getEnv().TOKEN_ENC_KEY, "hex")).update("berkas-v1").digest();
+}
+
+function tanda(fileId: string, exp: string): Buffer {
+  return createHmac("sha256", kunci()).update(`${fileId}.${exp}`).digest();
+}
+
+/**
+ * `now` dalam milidetik; exp dalam detik. Kedaluwarsa dibulatkan ke batas jam
+ * (berlaku 1 sampai 2 jam) supaya tautan stabil dalam satu jam dan bisa di-cache peramban.
+ */
+export function buatTautanBerkas(fileId: string, now: number = Date.now()): string {
+  const exp = String((Math.floor(now / 1000 / JAM) + 2) * JAM);
+  const sig = tanda(fileId, exp).toString("hex");
+  return `${getEnv().DIFUND_URL}/api/berkas/${encodeURIComponent(fileId)}?exp=${exp}&sig=${sig}`;
+}
+
+export function periksaTanda(fileId: string, exp: string, sig: string, now: number = Date.now()): boolean {
+  if (!/^\d+$/.test(exp) || Number(exp) < Math.floor(now / 1000)) return false;
+  if (!/^[0-9a-f]{64}$/i.test(sig)) return false;
+  return timingSafeEqual(tanda(fileId, exp), Buffer.from(sig, "hex"));
+}
+
+/** Logo Amalsholeh (aset statis Difund); tidak perlu tanda karena publik. */
+export function tautanLogoAmalsholeh(): string {
+  return `${getEnv().DIFUND_URL}/aset/logo-amalsholeh.png`;
+}

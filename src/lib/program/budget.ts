@@ -1,0 +1,28 @@
+import type { ISODate } from "../dates";
+import { monthTabs, readMonth } from "../report/readMonth";
+import type { SheetsGateway } from "../sheets/gateway";
+
+export type Budget = { total: number; terpakai: number; sisa: number; sejak: ISODate; sampai: ISODate | null };
+
+type Hari = { date: ISODate; biaya: number };
+
+export function hitungBudget(total: number | null, mulai: ISODate | "", hari: Hari[]): Budget | null {
+  if (total === null || mulai === "") return null;
+  let jumlah = 0;
+  let sampai: ISODate | null = null;
+  for (const h of hari) {
+    if (h.date < mulai) continue;
+    jumlah += h.biaya;
+    if (h.biaya > 0 && (sampai === null || h.date > sampai)) sampai = h.date;
+  }
+  const terpakai = Math.round(jumlah);
+  return { total, terpakai, sisa: total - terpakai, sejak: mulai, sampai };
+}
+
+/** Biaya harian dari tab bulan yang bulannya >= bulan `mulai`. */
+export async function bacaBiayaSejak(gw: SheetsGateway, spreadsheetId: string, mulai: ISODate): Promise<Hari[]> {
+  const awal = `${mulai.slice(0, 8)}01`;
+  const tabs = monthTabs(await gw.listTabs(spreadsheetId)).filter((t) => t.month >= awal);
+  const bulan = await Promise.all(tabs.map((t) => readMonth(gw, spreadsheetId, t)));
+  return bulan.flatMap((m) => m.days.map((d) => ({ date: d.date, biaya: d.biaya })));
+}

@@ -1,6 +1,13 @@
+import type { ISODate } from "../dates";
 import type { Kampanye, Program } from "./types";
 
 type Result = { ok: true; program: Program } | { ok: false; error: string };
+
+export function isValidDate(s: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const d = new Date(`${s}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+}
 
 const field = (fd: FormData, key: string): string => {
   const v = fd.get(key);
@@ -11,6 +18,18 @@ function extractSpreadsheetId(raw: string): string | null {
   const m = /\/spreadsheets\/d\/([A-Za-z0-9_-]+)/.exec(raw);
   if (m) return m[1];
   return /^[A-Za-z0-9_-]+$/.test(raw) ? raw : null;
+}
+
+export function extractDriveFolderId(raw: string): string | null {
+  const m = /\/folders\/([A-Za-z0-9_-]+)/.exec(raw) ?? /[?&]id=([A-Za-z0-9_-]+)/.exec(raw);
+  if (m) return m[1];
+  return /^[A-Za-z0-9_-]{10,}$/.test(raw) ? raw : null;
+}
+
+export function parseRupiah(raw: string): number | null | "salah" {
+  const s = raw.replace(/rp/gi, "").replace(/[\s.]/g, "");
+  if (s === "") return null;
+  return /^\d+$/.test(s) ? Number(s) : "salah";
 }
 
 export function parseProgramForm(fd: FormData): Result {
@@ -39,6 +58,22 @@ export function parseProgramForm(fd: FormData): Result {
     return { ok: false, error: "ID question Metabase harus berupa angka positif, pisahkan dengan koma" };
   }
 
+  const budgetIklan = parseRupiah(field(fd, "budget_iklan"));
+  if (budgetIklan === "salah") return { ok: false, error: "Budget iklan harus berupa angka rupiah" };
+
+  const tanggalMulaiIklan = field(fd, "tanggal_mulai_iklan");
+  if (tanggalMulaiIklan && !isValidDate(tanggalMulaiIklan)) {
+    return { ok: false, error: "Tanggal mulai iklan tidak valid" };
+  }
+
+  const linkKonten = field(fd, "link_konten");
+  let folderKontenId = "";
+  if (linkKonten) {
+    const id = extractDriveFolderId(linkKonten);
+    if (!id) return { ok: false, error: "Link konten tidak dikenali. Tempel tautan folder Google Drive" };
+    folderKontenId = id;
+  }
+
   return {
     ok: true,
     program: {
@@ -50,6 +85,12 @@ export function parseProgramForm(fd: FormData): Result {
       metabaseCardIds: parts.map(Number),
       metabaseProgramParam: field(fd, "metabase_program_param"),
       aktif: fd.get("aktif") === "on",
+      namaMitra: field(fd, "nama_mitra"),
+      // Logo hanya diubah lewat unggah logo; saveProgram mempertahankan nilai lama.
+      logoFileId: "",
+      budgetIklan,
+      tanggalMulaiIklan: tanggalMulaiIklan as ISODate | "",
+      folderKontenId,
     },
   };
 }

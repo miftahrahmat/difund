@@ -1,4 +1,6 @@
 import type { CellValue, SheetsGateway } from "../sheets/gateway";
+import { isValidDate, parseRupiah } from "./forms";
+import type { ISODate } from "../dates";
 import type { Kampanye, LogEntry, Program } from "./types";
 
 const PROGRAM_HEADER = [
@@ -10,6 +12,11 @@ const PROGRAM_HEADER = [
   "metabase_card_ids",
   "metabase_program_param",
   "aktif",
+  "nama_mitra",
+  "logo_file_id",
+  "budget_iklan",
+  "tanggal_mulai_iklan",
+  "folder_konten_id",
 ];
 const KAMPANYE_HEADER = ["program_id", "meta_campaign_id", "nama"];
 const LOG_HEADER = [
@@ -41,6 +48,17 @@ function parseAktif(v: CellValue | undefined): boolean {
   return s === "true" || s === "1" || s === "ya";
 }
 
+function parseBudget(v: CellValue | undefined): number | null {
+  if (typeof v === "number") return Number.isFinite(v) && v >= 0 ? Math.round(v) : null;
+  const r = parseRupiah(str(v));
+  return typeof r === "number" ? r : null;
+}
+
+/** Hanya YYYY-MM-DD yang sah; angka serial sheet atau teks lain dianggap kosong. */
+function tanggalIso(s: string): ISODate | "" {
+  return isValidDate(s) ? (s as ISODate) : "";
+}
+
 function parseProgram(row: CellValue[]): Program | null {
   const id = str(row[0]);
   if (!id) return null;
@@ -55,6 +73,11 @@ function parseProgram(row: CellValue[]): Program | null {
     metabaseCardIds: cardIds,
     metabaseProgramParam: str(row[6]),
     aktif: parseAktif(row[7]),
+    namaMitra: str(row[8]),
+    logoFileId: str(row[9]),
+    budgetIklan: parseBudget(row[10]),
+    tanggalMulaiIklan: tanggalIso(str(row[11])),
+    folderKontenId: str(row[12]),
   };
 }
 
@@ -68,6 +91,11 @@ function programToRow(p: Program): CellValue[] {
     p.metabaseCardIds.join(","),
     p.metabaseProgramParam,
     p.aktif ? "TRUE" : "FALSE",
+    p.namaMitra,
+    p.logoFileId,
+    p.budgetIklan ?? "",
+    p.tanggalMulaiIklan,
+    p.folderKontenId,
   ];
 }
 
@@ -80,17 +108,34 @@ export class ConfigRepo {
   async ensureTabs(): Promise<void> {
     const existing = new Set((await this.gw.listTabs(this.configSpreadsheetId)).map((t) => t.title));
     for (const [title, header] of Object.entries(HEADERS)) {
-      if (existing.has(title)) continue;
+      const range = `${title}!A1:${String.fromCharCode(64 + header.length)}1`;
+      if (existing.has(title)) {
+        // Tab lama dengan header lebih pendek dilebarkan; baris data tidak disentuh.
+        const current = await this.gw.read(this.configSpreadsheetId, range);
+        if ((current[0]?.length ?? 0) < header.length) {
+          await this.gw.writeRanges(this.configSpreadsheetId, [{ range, values: [header] }]);
+        }
+        continue;
+      }
       await this.gw.addTab(this.configSpreadsheetId, title);
-      await this.gw.writeRanges(this.configSpreadsheetId, [
-        { range: `${title}!A1:${String.fromCharCode(64 + header.length)}1`, values: [header] },
-      ]);
+      await this.gw.writeRanges(this.configSpreadsheetId, [{ range, values: [header] }]);
     }
   }
 
   async listPrograms(): Promise<Program[]> {
-    const rows = await this.gw.read(this.configSpreadsheetId, "Program!A2:H");
+    const rows = await this.gw.read(this.configSpreadsheetId, "Program!A2:M");
     return rows.map(parseProgram).filter((p): p is Program => p !== null);
+  }
+
+  async getProgram(id: string): Promise<Program | null> {
+    return (await this.listPrograms()).find((p) => p.id === id) ?? null;
+  }
+
+  /** ID file logo dari baris mentah, tanpa menunggu baris lolos validasi. */
+  async getLogoFileId(id: string): Promise<string> {
+    const rows = await this.gw.read(this.configSpreadsheetId, "Program!A2:M");
+    const row = rows.find((r) => str(r[0]) === id);
+    return row ? str(row[9]) : "";
   }
 
   /** Semua ID di kolom A tab Program, termasuk baris yang tidak lolos validasi. */
@@ -100,7 +145,7 @@ export class ConfigRepo {
   }
 
   async upsertProgram(p: Program): Promise<void> {
-    const rows = await this.gw.read(this.configSpreadsheetId, "Program!A2:H");
+    const rows = await this.gw.read(this.configSpreadsheetId, "Program!A2:M");
     const idx = rows.findIndex((r) => str(r[0]) === p.id);
     if (idx === -1) {
       await this.gw.appendRows(this.configSpreadsheetId, "Program", [programToRow(p)]);
@@ -108,7 +153,7 @@ export class ConfigRepo {
     }
     const n = idx + 2;
     await this.gw.writeRanges(this.configSpreadsheetId, [
-      { range: `Program!A${n}:H${n}`, values: [programToRow(p)] },
+      { range: `Program!A${n}:M${n}`, values: [programToRow(p)] },
     ]);
   }
 

@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import { parseKontenAgen } from "../../../src/lib/konten/schema";
+
+type Rec = ReturnType<typeof ok>;
+const ok = () => ({
+  gambar: [{ urlEkspor: "https://export-download.canva.com/a.png", ukuran: "1080x1080", tautanDesain: "https://www.canva.com/design/x" }],
+  teks: { utama: "Teks", judul: "Judul", cta: "Donasi" },
+  fotoDipakai: ["a.jpg"],
+});
+
+describe("parseKontenAgen", () => {
+  it("menerima input sah dan memberi default", () => {
+    const r = parseKontenAgen({ ...ok(), fotoDipakai: undefined });
+    expect(r).toMatchObject({ ok: true, data: { fotoDipakai: [], teks: { deskripsi: "" } } });
+  });
+  it("tautanDesain opsional", () => {
+    const b = ok();
+    b.gambar[0].tautanDesain = "";
+    expect(parseKontenAgen(b).ok).toBe(true);
+  });
+  it.each([
+    ["tautanDesain bukan canva", (b: Rec) => (b.gambar[0].tautanDesain = "https://evil.com/x")],
+    ["gambar kosong", (b: Rec) => (b.gambar = [])],
+    ["gambar 5", (b: Rec) => (b.gambar = Array(5).fill(b.gambar[0]))],
+    ["ukuran salah", (b: Rec) => (b.gambar[0].ukuran = "1080x1350")],
+    ["utama kosong", (b: Rec) => (b.teks.utama = "")],
+    ["judul 256", (b: Rec) => (b.teks.judul = "a".repeat(256))],
+    ["cta 41", (b: Rec) => (b.teks.cta = "a".repeat(41))],
+    ["foto 11", (b: Rec) => (b.fotoDipakai = Array(11).fill("a"))],
+    ["foto item 201", (b: Rec) => (b.fotoDipakai = ["a".repeat(201)])],
+  ])("menolak %s", (_n, mut) => {
+    const b = ok();
+    mut(b);
+    expect(parseKontenAgen(b).ok).toBe(false);
+  });
+  it("menolak email atau telepon di teks", () => {
+    const b = ok();
+    b.teks.utama = "hubungi a@b.com";
+    expect(parseKontenAgen(b)).toEqual({ ok: false, error: "Isi tidak boleh memuat email atau nomor telepon" });
+  });
+});

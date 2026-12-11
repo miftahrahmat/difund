@@ -21,6 +21,11 @@ const prog = (id: string, over: Partial<Program> = {}): Program => ({
   metabaseCardIds: [701],
   metabaseProgramParam: id,
   aktif: true,
+  namaMitra: "",
+  logoFileId: "",
+  budgetIklan: null,
+  tanggalMulaiIklan: "",
+  folderKontenId: "",
   ...over,
 });
 

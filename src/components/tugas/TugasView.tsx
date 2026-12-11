@@ -5,6 +5,9 @@ import { labelStatusKeputusan, labelStatusTugas } from "../../lib/tugas/status";
 import { paragraf, waktuLabel } from "../../lib/laporan/tampil";
 import { Chip, PageHeader, btnPrimary, card } from "../ui";
 import { NADA } from "./KeputusanView";
+import type { VersiPaket } from "../../lib/konten/paket";
+import { ErrorBox } from "../ErrorBox";
+import { PaketKonten } from "./PaketKonten";
 import { PersetujuanForm } from "./PersetujuanForm";
 import { labelPelaku, labelStatus } from "./Timeline";
 
@@ -19,7 +22,7 @@ const NADA_TUGAS: Record<TugasStatus, string> = {
   dibatalkan: "dilewati",
 };
 
-const JENIS_META = ["konten gambar", "iklan baru", "jeda iklan", "ubah anggaran"];
+const JENIS_META = ["iklan baru", "jeda iklan", "ubah anggaran"];
 
 const nama = (n: Record<string, string>, id: string) => n[id] ?? id;
 
@@ -151,6 +154,9 @@ export function TugasDetailView({
   sub,
   riwayat,
   putaran,
+  paket,
+  galatPaket,
+  briefAsal,
 }: {
   tugas: Tugas;
   namaProgram: string;
@@ -159,6 +165,11 @@ export function TugasDetailView({
   sub: Tugas[];
   riwayat: Riwayat[];
   putaran: string;
+  /** Hanya untuk tugas `konten gambar`; undefined = tidak ditampilkan. */
+  paket?: VersiPaket[];
+  galatPaket?: string;
+  /** Brief untuk tugas `konten gambar`: sub-tugas brief saudara, atau induk. */
+  briefAsal?: { judul: string; isi: string } | null;
 }) {
   const hasil = paragraf(t.hasil);
   return (
@@ -218,6 +229,15 @@ export function TugasDetailView({
           </ul>
         </section>
       )}
+
+      {t.jenis === "konten gambar" && (galatPaket ? (
+        <section aria-labelledby="h-paket" className="flex flex-col gap-3">
+          <h2 id="h-paket" className="text-lg font-semibold">Paket konten</h2>
+          <ErrorBox>{galatPaket}</ErrorBox>
+        </section>
+      ) : paket ? (
+        <PaketKonten versi={paket} brief={briefAsal ?? null} />
+      ) : null)}
 
       <section aria-labelledby="h-setuju" className="flex flex-col gap-3">
         <h2 id="h-setuju" className="text-lg font-semibold">Persetujuan</h2>

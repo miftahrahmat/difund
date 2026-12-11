@@ -2,6 +2,8 @@ import { createConfigRepo } from "../../../lib/config/createRepo";
 import type { Kampanye, Program } from "../../../lib/config/types";
 import { LoadError } from "../../../components/loadError";
 import { ProgramForm } from "../../../components/ProgramForm";
+import { LogoForm } from "../../../components/LogoForm";
+import { buatTautanBerkas } from "../../../lib/drive/tautan";
 import { KampanyeForm } from "../../../components/KampanyeForm";
 import { Chip, PageHeader, card, td, th } from "../../../components/ui";
 
@@ -27,6 +29,8 @@ export default async function Pengaturan() {
     );
   }
   const { programs, kampanye } = data;
+  const logoUrl: Record<string, string> = {};
+  for (const p of programs) if (p.logoFileId) logoUrl[p.id] = buatTautanBerkas(p.logoFileId);
 
   return (
     <div className="flex max-w-[1000px] flex-col gap-5">
@@ -88,6 +92,7 @@ export default async function Pengaturan() {
           </summary>
           <div className="flex flex-col gap-6 border-t border-line p-5">
             <ProgramForm program={p} />
+            <LogoForm programId={p.id} logoUrl={logoUrl[p.id] ?? null} />
             <KampanyeForm
               programId={p.id}
               initial={kampanye

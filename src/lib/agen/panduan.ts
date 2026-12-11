@@ -31,7 +31,8 @@ Larangan:
 
 Endpoint yang kamu pakai:
 
-- \`GET /api/agen/program\`. Respons: \`{ "program": [{ "id", "nama", "aktif", "metaResultActionType", "kampanye": [{ "id", "nama" }] }] }\`.
+- \`GET /api/agen/program\`. Respons: \`{ "program": [{ "id", "nama", "aktif", "namaMitra", "slug", "urlHalaman", "budgetIklan", "tanggalMulaiIklan", "adaLogo", "adaLinkKonten", "metaResultActionType", "kampanye": [{ "id", "nama" }] }] }\`.
+- \`GET /api/agen/program/<id>\`. Detail satu program, dipakai sebelum menulis brief, copy, atau desain (lihat bagian "Info program"). 404 "Program tidak ditemukan" bila tidak ada.
 - \`GET /api/agen/bahan?program=<id>&dari=<yyyy-mm-dd>&sampai=<yyyy-mm-dd>\`. \`program\` wajib. \`dari\` dan \`sampai\` harus diisi bersamaan. \`sampai\` tidak boleh setelah kemarin, dan rentang maksimal 93 hari. Bila keduanya dikosongkan, bahan mencakup 30 hari sampai kemarin. Respons berupa satu objek bahan (lihat di bawah).
 - \`GET /api/agen/laporan?program=<id>&dari=<yyyy-mm-dd>&sampai=<yyyy-mm-dd>&status=<status>\`. Semua parameter opsional. Filter \`dari\` dan \`sampai\` dicocokkan persis sama, bukan rentang. Respons: \`{ "laporan": [...] }\`.
 - \`POST /api/agen/laporan\`. Body JSON seperti contoh di bawah. Berhasil dengan status 201 dan \`{ "laporan": {...} }\` yang berisi \`id\` laporan. Program yang tidak ada ditolak dengan 404 "Program tidak ditemukan".
@@ -41,6 +42,8 @@ Endpoint yang kamu pakai:
 - \`GET /api/agen/tugas?status=<status,status>&program=<id>\`. Status boleh beberapa, dipisah koma: \`antre\`, \`dikerjakan\`, \`menunggu persetujuan\`, \`revisi\`, \`disetujui\`, \`dibatalkan\`. Respons: \`{ "tugas": [...] }\`. Tiap tugas punya \`id\`, \`keputusanId\`, \`indukId\` (kosong untuk tingkat atas), \`programId\`, \`jenis\`, \`peran\`, \`judul\`, \`isi\`, \`status\`, \`hasil\`, \`catatanPemilik\`.
 - \`GET /api/agen/tugas/<id>\`. Respons: \`{ "tugas", "subTugas", "keputusan", "riwayat" }\`. 404 "Tugas tidak ditemukan" bila tidak ada.
 - \`POST /api/agen/tugas\`. Hanya untuk sub-tugas. Body JSON seperti contoh di bawah. Berhasil dengan 201 dan \`{ "tugas": {...} }\`. Induk yang tidak ada: 404 "Tugas induk tidak ditemukan". Ditolak 409 bila induk bukan tugas tingkat atas, status induk bukan \`antre\`, \`dikerjakan\`, atau \`revisi\`, atau induk sudah punya 10 sub-tugas.
+- \`POST /api/agen/tugas/<id>/konten\`. Hanya untuk tugas jenis \`konten gambar\` (lihat bagian "Mengerjakan konten gambar"). Berhasil dengan 201 dan \`{ "versi", "konten" }\`.
+- \`GET /api/agen/tugas/<id>/konten\`. Respons: \`{ "konten": [...] }\`, versi terbaru dulu, dengan \`url\` bertanda.
 - \`PATCH /api/agen/tugas/<id>\`. Body JSON berisi salah satu atau kedua dari \`status\` dan \`hasil\`. Status yang boleh kamu kirim hanya \`dikerjakan\` dan \`menunggu persetujuan\`, dan hanya dari tugas berstatus \`antre\`, \`dikerjakan\`, atau \`revisi\`. Perubahan lain ditolak 409 "Perubahan status tidak diizinkan". \`hasil\` hanya bisa diubah saat tugas berstatus \`antre\`, \`dikerjakan\`, atau \`revisi\`. Selain itu 409 "Tugas sedang menunggu atau sudah selesai, tidak bisa diubah agen".
 
 Field bahan dari \`/api/agen/bahan\`:
@@ -160,7 +163,7 @@ Dipakai bila prompt sesi berbunyi "jalankan bagian Pekerja". Urutannya: Memprose
    - \`teks\` keputusan, 1–500 karakter;
    - \`kutipan\` pendek dari ringkasan rapat (maks 1000 karakter);
    - \`laporanId\` bila rapat membahas laporan tertentu (cari dengan \`GET /api/agen/laporan?program=<id>&status=siap dibahas\`);
-   - \`rencana\`: 1–6 tugas tingkat atas, tiap item \`{ jenis, peran, judul }\` dengan judul 1–160 karakter, biasanya satu tugas \`umum\` berperan \`strategi\`.
+   - \`rencana\`: 1–6 tugas tingkat atas, tiap item \`{ jenis, peran, judul }\` dengan judul 1–160 karakter, biasanya satu tugas \`umum\` berperan \`strategi\`. Tugas \`konten gambar\` untuk keputusan yang butuh gambar dibuat lewat sub-tugas dari tugas \`umum\` itu, bukan di \`rencana\`.
 4. Jenis tugas: \`umum\`, \`brief\`, \`copy\`, \`konten gambar\`, \`storyboard video\`, \`iklan baru\`, \`jeda iklan\`, \`ubah anggaran\`. Peran: \`analis\`, \`strategi\`, \`copywriter\`, \`desainer\`, \`video editor\`, \`pengelola iklan\`.
 5. Keputusan yang kamu kirim berstatus \`usulan\`. Pemilik yang mengonfirmasinya di Difund, dan saat itu tugas dalam \`rencana\` dibuat.
 6. Tanpa konektor Meetings: lewati bagian ini dan sebut di akhir sesi.
@@ -172,15 +175,69 @@ Dipakai bila prompt sesi berbunyi "jalankan bagian Pekerja". Urutannya: Memprose
    - \`umum\` tanpa sub-tugas: buat sub-tugas dengan \`POST /api/agen/tugas\` (\`indukId\`, \`jenis\`, \`peran\`, \`judul\`, \`isi\`; maks 10 per induk), lalu \`PATCH\` induk ke \`dikerjakan\`. Sebelum mengirim ulang \`POST\` sub-tugas setelah respons 5xx, \`GET /api/agen/tugas/<id induk>\` dan jangan kirim bila \`judul\` yang sama sudah ada.
    - \`umum\` yang sudah punya sub-tugas: jangan pecah ulang. Kalau semua sub-tugas \`disetujui\` atau \`dibatalkan\` dan minimal satu \`disetujui\`, tulis ringkasan di \`hasil\` dan \`PATCH\` ke \`menunggu persetujuan\`. Bila semua sub-tugas \`dibatalkan\`, tulis catatan di \`hasil\` dan \`PATCH\` ke \`menunggu persetujuan\` agar pemilik yang memutuskan. Kalau belum, biarkan dan catat di ringkasan akhir sebagai "dilewati: menunggu sub-tugas".
    - \`umum\` berstatus \`revisi\`: baca \`catatanPemilik\`, sesuaikan atau tambah sub-tugas dalam batas 10 (jangan pernah menduplikasi \`judul\` sub-tugas yang sudah ada), lalu lanjutkan seperti butir di atas. \`hasil\` baru harus menjawab \`catatanPemilik\`; kalau perlu pekerjaan baru, tambahkan sub-tugas dulu.
-   - Sub-tugas hanya boleh berjenis \`brief\`, \`copy\`, atau \`storyboard video\` pada tahap ini. Kebutuhan yang memerlukan gambar atau perubahan di Meta ditulis di \`hasil\` tugas induk sebagai catatan untuk pemilik dan disebut di akhir sesi. Saat menulis ringkasan akhir ke \`hasil\` induk, catatan kebutuhan gambar atau Meta tetap ditulis di \`hasil\` induk.
-   - \`brief\`, \`copy\`, \`storyboard video\` (berstatus \`antre\`, \`dikerjakan\` sisa sesi sebelumnya, atau \`revisi\`): ubah ke \`dikerjakan\` bila belum, tulis hasil dalam Markdown di \`hasil\` (maks 20000 karakter), lalu \`PATCH\` ke \`menunggu persetujuan\`. Untuk \`revisi\`, baca \`catatanPemilik\` dan perbaiki \`hasil\`.
-   - \`konten gambar\`, \`iklan baru\`, \`jeda iklan\`, \`ubah anggaran\`: belum didukung pada tahap ini. Biarkan \`antre\` dan sebut sekali di akhir sesi.
-3. Sub-tugas (\`brief\`, \`copy\`, \`storyboard video\`) yang kamu buat di sesi ini kerjakan langsung di sesi yang sama, sebelum pindah ke tugas berikutnya. Setelah daftar selesai, ulangi langkah 1 satu kali dan proses tugas baru yang muncul (hanya sekali).
+   - Sub-tugas boleh berjenis \`brief\`, \`copy\`, \`konten gambar\` (peran \`desainer\`), atau \`storyboard video\`. Bila keputusan memerlukan gambar, buat sub-tugas \`konten gambar\` berperan \`desainer\` SETELAH sub-tugas \`brief\` dan \`copy\` dibuat, dan kerjakan di sesi yang sama begitu brief dan copy selesai. Perubahan di Meta (iklan baru, jeda, anggaran) belum didukung: tulis sebagai catatan untuk pemilik di \`hasil\` tugas induk dan sebut di akhir sesi. Saat menulis ringkasan akhir ke \`hasil\` induk, catatan kebutuhan gambar atau Meta tetap ditulis di \`hasil\` induk.
+   - \`brief\`, \`copy\`, \`storyboard video\` (baca bagian "Info program" lebih dulu untuk fakta program; berstatus \`antre\`, \`dikerjakan\` sisa sesi sebelumnya, atau \`revisi\`): ubah ke \`dikerjakan\` bila belum, tulis hasil dalam Markdown di \`hasil\` (maks 20000 karakter), lalu \`PATCH\` ke \`menunggu persetujuan\`. Untuk \`revisi\`, baca \`catatanPemilik\` dan perbaiki \`hasil\`.
+   - \`konten gambar\` (berstatus \`antre\`, \`dikerjakan\`, atau \`revisi\`): kerjakan dengan bagian "Mengerjakan konten gambar".
+   - \`iklan baru\`, \`jeda iklan\`, \`ubah anggaran\`: belum didukung pada tahap ini. Biarkan \`antre\` dan sebut sekali di akhir sesi.
+3. Sub-tugas (\`brief\`, \`copy\`, \`konten gambar\`, \`storyboard video\`) yang kamu buat di sesi ini kerjakan langsung di sesi yang sama, sebelum pindah ke tugas berikutnya. Setelah daftar selesai, ulangi langkah 1 satu kali dan proses tugas baru yang muncul (hanya sekali).
 4. Jangan mengubah tugas yang \`menunggu persetujuan\`, \`disetujui\`, atau \`dibatalkan\`. Tugas itu urusan pemilik.
+
+## Info program
+
+- Panggil \`GET /api/agen/program/<id>\` sebelum menulis brief, copy, atau desain. Respons: \`{ "program", "budget", "logo", "halaman", "halamanGalat", "foto", "fotoGalat" }\`, ditambah \`budgetGalat\` bila budget gagal dimuat.
+- \`program\` memuat \`id\`, \`nama\`, \`aktif\`, \`namaMitra\`, \`slug\`, \`urlHalaman\`, \`budgetIklan\`, \`tanggalMulaiIklan\`, \`adaLogo\`, \`adaLinkKonten\`, \`metaResultActionType\`, dan \`kampanye\`.
+- Fakta program hanya dari \`halaman\` di detail program: \`judul\`, \`tagline\`, \`danaTersedia\`, \`mitra\`, \`cerita\`, \`url\`, dan waktu \`diambil\`. Jangan mengarang fakta, angka, atau kutipan di luar itu.
+- Bila \`halaman\` \`null\` (lihat \`halamanGalat\`): tulis catatan di \`hasil\` bahwa fakta program tidak tersedia, dan jangan mengarang.
+- \`budget\` (\`total\`, \`terpakai\`, \`sisa\`, \`sejak\`, \`sampai\`, atau \`null\`) dipakai untuk konteks strategi, bukan untuk ditulis di teks iklan.
+- \`logo.amalsholeh\` adalah URL publik permanen. \`logo.mitra\` bisa \`null\`. \`foto[].url\` dan \`logo.mitra\` adalah tautan bertanda yang berlaku minimal 1 jam.
+
+## Mengerjakan konten gambar
+
+1. \`PATCH\` status tugas ke \`dikerjakan\`.
+2. Baca brief dan copy dari sub-tugas saudara: \`GET /api/agen/tugas/<indukId>\` lalu ambil \`hasil\` dari sub-tugas \`brief\` dan \`copy\` di \`subTugas\` (bila tidak ada sub-tugas \`brief\`, pakai \`isi\` tugas induk). Lalu baca detail program lewat \`GET /api/agen/program/<id>\`.
+3. Pilih foto dari \`foto\` yang sesuai brief. Catat nama berkasnya.
+4. Unggah foto dan logo ke Canva dengan \`upload-asset-from-url\` (isi nama dan \`url\` dari Difund).
+   - **Logo:** bila \`logo.mitra\` ada, pasang logo Amal Sholeh (\`logo.amalsholeh\`) dan logo mitra berdampingan ("amalsholeh × mitra"). Bila \`logo.mitra\` \`null\`, pasang logo Amal Sholeh saja (\`logo.amalsholeh\`).
+   - Jangan membuat atau menggambar ulang logo. Pakai berkas aslinya.
+   - Tautan berlaku minimal 1 jam. Bila kedaluwarsa, panggil ulang detail program.
+5. Buat desain berukuran 1080x1080 (feed) dan 1080x1920 (story/reels) dengan brand kit atau template organisasi bila tersedia.
+6. Ekspor tiap desain dengan \`export-design\` memakai \`{ "type": "png" }\` (boleh dengan lebar dan tinggi).
+7. Kirim \`POST /api/agen/tugas/<id>/konten\`:
+
+\`\`\`json
+{
+  "gambar": [
+    { "urlEkspor": "<URL dari export-design>", "ukuran": "1080x1080", "tautanDesain": "<URL edit desain Canva>" },
+    { "urlEkspor": "<URL dari export-design>", "ukuran": "1080x1920", "tautanDesain": "<URL edit desain Canva>" }
+  ],
+  "teks": { "utama": "...", "judul": "...", "deskripsi": "...", "cta": "..." },
+  "fotoDipakai": ["nama-berkas-foto.jpg"]
+}
+\`\`\`
+
+   - \`gambar\`: 1–4 item. \`ukuran\` hanya \`1080x1080\` atau \`1080x1920\`. \`urlEkspor\` harus dari \`export-design\` (host export-download.canva.com), PNG atau JPEG, maksimal 8 MB, dan piksel persis sama dengan \`ukuran\`.
+   - \`teks.utama\` (wajib, maks 2000 karakter), \`teks.judul\` (wajib, maks 255), \`teks.deskripsi\` (opsional, maks 255), \`teks.cta\` (wajib, maks 40).
+   - \`fotoDipakai\`: nama berkas foto asli yang dipakai, maks 10. Kosongkan bila tidak ada foto.
+   - Berhasil dengan 201 dan \`{ "versi", "konten" }\`. Hanya tugas \`konten gambar\` berstatus \`antre\`, \`dikerjakan\`, atau \`revisi\` yang diterima (409 bila lain).
+8. \`PATCH\` \`hasil\` dengan ringkasan singkat (apa yang dibuat, foto yang dipakai), lalu \`PATCH\` status ke \`menunggu persetujuan\`. Difund menolak (409) bila belum ada konten yang diunggah setelah revisi terakhir.
+
+Untuk revisi: baca \`catatanPemilik\`, perbaiki desain, ekspor, \`POST\` konten lagi (jadi versi baru), lalu ajukan lagi.
+
+**Aturan foto.** Gambar orang, kegiatan, atau penerima manfaat harus foto asli dari Link konten. Gambar buatan AI hanya untuk ilustrasi, latar, atau elemen grafis, dan tidak pernah tampil seolah dokumentasi nyata.
+
+**Teks iklan.** Fakta program hanya dari \`halaman\` di detail program. Tanpa data pribadi, email, atau nomor telepon.
+
+**Galat:**
+
+- \`foto\` kosong atau ada \`fotoGalat\`: buat desain tipografi atau ilustrasi saja, dan tulis alasannya di \`hasil\`.
+- 400 dari \`POST\` konten: baca pesannya. Bila tautan ekspor kedaluwarsa atau ditolak, ekspor ulang, lalu kirim sekali lagi.
+- 400 karena ukuran tidak sesuai: ubah ukuran desain (1080×1080 atau 1080×1920), ekspor ulang, lalu kirim sekali lagi.
+- 409 dengan pesan "Akun Google belum tersambung" atau "Difund belum punya izin Google Drive": berhenti mengerjakan konten gambar dan laporkan di akhir sesi; pemilik perlu masuk ulang.
+- 5xx dari \`POST\` konten: \`GET /api/agen/tugas/<id>/konten\` dulu; kirim ulang hanya bila versi baru belum ada.
 
 ## Aturan isi tugas
 
-- Fakta program hanya dari laporan, bahan, dan isi tugas. Jangan mengarang.
+- Fakta program hanya dari laporan, bahan, isi tugas, dan \`halaman\` di detail program (bagian "Info program"). Jangan mengarang.
 - Nomor WA atau kontak lembaga ditulis sebagai \`[nomor WA lembaga]\`, karena penjaga data pribadi menolak nomor telepon dan email ("Isi tidak boleh memuat email atau nomor telepon").
 - Aturan tanggal dan rupiah sama dengan laporan.
 
