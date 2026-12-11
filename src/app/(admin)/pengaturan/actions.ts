@@ -6,6 +6,9 @@ import { isOwner } from "../../../lib/auth/isOwner";
 import { safeMessage } from "../../../lib/safeMessage";
 import { getEnv } from "../../../lib/env";
 import { createConfigRepo } from "../../../lib/config/createRepo";
+import { createGoogleDriveGateway } from "../../../lib/drive/gateway";
+import { folderDifund } from "../../../lib/drive/folder";
+import { jenisGambar } from "../../../lib/drive/gambar";
 import { parseKampanyeText, parseProgramForm } from "../../../lib/config/forms";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
@@ -54,6 +57,33 @@ export async function saveKampanye(programId: string, raw: string): Promise<Acti
   try {
     const repo = await createConfigRepo();
     await repo.setKampanye(programId, parseKampanyeText(programId, raw));
+    revalidatePath("/pengaturan");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: message(e) };
+  }
+}
+
+const MAKS_LOGO = 2 * 1024 * 1024;
+const EKSTENSI = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" } as const;
+
+export async function unggahLogo(fd: FormData): Promise<ActionResult> {
+  if (!(await owned())) return { ok: false, error: "Belum login" };
+  const programId = String(fd.get("programId") ?? "");
+  const berkas = fd.get("logo");
+  try {
+    const repo = await createConfigRepo();
+    const program = await repo.getProgram(programId);
+    if (!program) return { ok: false, error: "Program tidak ditemukan" };
+    if (!(berkas instanceof File) || berkas.size === 0) return { ok: false, error: "Logo harus PNG, JPEG, atau WebP" };
+    if (berkas.size > MAKS_LOGO) return { ok: false, error: "Logo maksimal 2 MB" };
+    const data = Buffer.from(await berkas.arrayBuffer());
+    const jenis = jenisGambar(data);
+    if (!jenis) return { ok: false, error: "Logo harus PNG, JPEG, atau WebP" };
+    const gw = await createGoogleDriveGateway();
+    const indukId = await folderDifund(gw, ["Logo"]);
+    const { id } = await gw.unggah({ nama: `${program.id}-logo.${EKSTENSI[jenis]}`, mimeType: jenis, data, indukId });
+    await repo.upsertProgram({ ...program, logoFileId: id });
     revalidatePath("/pengaturan");
     return { ok: true };
   } catch (e) {

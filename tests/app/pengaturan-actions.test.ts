@@ -2,16 +2,22 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../src/auth", () => ({ auth: vi.fn() }));
 vi.mock("../../src/lib/config/createRepo", () => ({ createConfigRepo: vi.fn() }));
+vi.mock("../../src/lib/drive/gateway", async (orig) => ({
+  ...(await orig<typeof import("../../src/lib/drive/gateway")>()),
+  createGoogleDriveGateway: vi.fn(),
+}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
-import { saveKampanye, saveProgram } from "../../src/app/(admin)/pengaturan/actions";
+import { saveKampanye, saveProgram, unggahLogo } from "../../src/app/(admin)/pengaturan/actions";
 import { auth } from "../../src/auth";
 import { createConfigRepo } from "../../src/lib/config/createRepo";
 import { revalidatePath } from "next/cache";
+import { createGoogleDriveGateway, IzinDriveKurang } from "../../src/lib/drive/gateway";
+import { resetFolderCacheForTests } from "../../src/lib/drive/folder";
 import { resetEnvCacheForTests } from "../../src/lib/env";
 
 const authMock = auth as unknown as ReturnType<typeof vi.fn>;
-const repo = { getLogoFileId: vi.fn(async () => ""), upsertProgram: vi.fn(), setKampanye: vi.fn(), programIds: vi.fn(async () => [] as string[]) };
+const repo = { getProgram: vi.fn(), getLogoFileId: vi.fn(async () => ""), upsertProgram: vi.fn(), setKampanye: vi.fn(), programIds: vi.fn(async () => [] as string[]) };
 const valid = {
   id: "sudan",
   nama: "Sudan",
@@ -128,5 +134,61 @@ describe("saveKampanye validasi", () => {
   it("menyamarkan token di pesan error repo", async () => {
     repo.setKampanye.mockRejectedValueOnce(new Error("gagal Bearer abc123"));
     expect(await saveKampanye("sudan", "1")).toEqual({ ok: false, error: "gagal [disembunyikan]" });
+  });
+});
+
+describe("unggahLogo", () => {
+  const program = { id: "sudan", nama: "Sudan", logoFileId: "", namaMitra: "Mitra" };
+  const gw = { cariAtauBuatFolder: vi.fn(async (n: string) => `folder-${n}`), unggah: vi.fn(async () => ({ id: "1Baru" })) };
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+  const logoFd = (data: Uint8Array | string, name = "x.png", programId = "sudan") => {
+    const f = new FormData();
+    f.set("programId", programId);
+    f.set("logo", new File([data as BlobPart], name));
+    return f;
+  };
+  beforeEach(() => {
+    resetFolderCacheForTests();
+    gw.cariAtauBuatFolder.mockClear();
+    gw.unggah.mockClear().mockResolvedValue({ id: "1Baru" });
+    repo.getProgram.mockReset().mockResolvedValue(program);
+    (createGoogleDriveGateway as ReturnType<typeof vi.fn>).mockResolvedValue(gw);
+  });
+
+  it("menolak jika bukan pemilik", async () => {
+    authMock.mockResolvedValue(null);
+    expect(await unggahLogo(logoFd(png))).toEqual({ ok: false, error: "Belum login" });
+  });
+  it("menolak program tak dikenal", async () => {
+    repo.getProgram.mockResolvedValue(null);
+    expect(await unggahLogo(logoFd(png))).toEqual({ ok: false, error: "Program tidak ditemukan" });
+  });
+  it("menolak berkas teks", async () => {
+    expect(await unggahLogo(logoFd("halo dunia"))).toEqual({ ok: false, error: "Logo harus PNG, JPEG, atau WebP" });
+    expect(gw.unggah).not.toHaveBeenCalled();
+  });
+  it("menolak berkas tanpa isi atau bukan berkas", async () => {
+    const f = new FormData();
+    f.set("programId", "sudan");
+    expect(await unggahLogo(f)).toEqual({ ok: false, error: "Logo harus PNG, JPEG, atau WebP" });
+  });
+  it("menolak berkas lebih dari 2 MB", async () => {
+    const big = new Uint8Array(2 * 1024 * 1024 + 1);
+    big.set(png);
+    expect(await unggahLogo(logoFd(big))).toEqual({ ok: false, error: "Logo maksimal 2 MB" });
+    expect(gw.unggah).not.toHaveBeenCalled();
+  });
+  it("mengunggah PNG sah ke Difund/Logo dan menyimpan logoFileId", async () => {
+    expect(await unggahLogo(logoFd(png, "apa-saja.jpg"))).toEqual({ ok: true });
+    expect(gw.unggah).toHaveBeenCalledWith(
+      expect.objectContaining({ nama: "sudan-logo.png", mimeType: "image/png", indukId: "folder-Logo" }),
+    );
+    expect(repo.upsertProgram).toHaveBeenCalledWith({ ...program, logoFileId: "1Baru" });
+    expect(revalidatePath).toHaveBeenCalledWith("/pengaturan");
+  });
+  it("meneruskan pesan IzinDriveKurang", async () => {
+    gw.unggah.mockRejectedValueOnce(new IzinDriveKurang());
+    expect(await unggahLogo(logoFd(png))).toEqual({ ok: false, error: new IzinDriveKurang().message });
+    expect(repo.upsertProgram).not.toHaveBeenCalled();
   });
 });
