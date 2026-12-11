@@ -34,6 +34,7 @@ const row = {
   raihan_donasi: "500000",
 };
 const tagParam = (tag: string, type: string, extra: Record<string, unknown> = {}) => ({
+  id: `id-${tag}`,
   type,
   target: ["variable", ["template-tag", tag]],
   ...extra,
@@ -74,8 +75,8 @@ describe("fetchDailyWeb", () => {
     expect((init.headers as Record<string, string>)["x-api-key"]).toBe(KEY);
     const params = JSON.parse(new URLSearchParams(init.body as string).get("parameters")!);
     expect(params).toEqual([
-      { type: "date/single", target: ["variable", ["template-tag", "tanggal_mulai"]], value: "2026-12-01" },
-      { type: "date/single", target: ["variable", ["template-tag", "tanggal_selesai"]], value: "2026-12-02" },
+      { id: "id-tanggal_mulai", type: "date/single", target: ["variable", ["template-tag", "tanggal_mulai"]], value: "2026-12-01" },
+      { id: "id-tanggal_selesai", type: "date/single", target: ["variable", ["template-tag", "tanggal_selesai"]], value: "2026-12-02" },
     ]);
   });
 
@@ -85,6 +86,7 @@ describe("fetchDailyWeb", () => {
     const init = queryCall(f)[1];
     const params = JSON.parse(new URLSearchParams(init.body as string).get("parameters")!);
     expect(params[2]).toEqual({
+      id: "id-program",
       type: "string/=",
       target: ["variable", ["template-tag", "program"]],
       value: "Zakat",
