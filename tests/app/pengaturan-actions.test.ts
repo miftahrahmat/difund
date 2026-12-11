@@ -11,7 +11,7 @@ import { revalidatePath } from "next/cache";
 import { resetEnvCacheForTests } from "../../src/lib/env";
 
 const authMock = auth as unknown as ReturnType<typeof vi.fn>;
-const repo = { upsertProgram: vi.fn(), setKampanye: vi.fn() };
+const repo = { upsertProgram: vi.fn(), setKampanye: vi.fn(), programIds: vi.fn(async () => [] as string[]) };
 const valid = {
   id: "sudan",
   nama: "Sudan",
@@ -21,6 +21,7 @@ const valid = {
   metabase_card_ids: "56",
   metabase_program_param: "",
   aktif: "on",
+  mode: "tambah",
 };
 const fd = (o: Record<string, string>) => {
   const f = new FormData();
@@ -43,6 +44,7 @@ beforeEach(() => {
     CRON_SECRET: "c",
   });
   resetEnvCacheForTests();
+  repo.programIds.mockReset().mockResolvedValue([]);
   authMock.mockResolvedValue({ user: { email: "o@x.id" } });
   (createConfigRepo as ReturnType<typeof vi.fn>).mockResolvedValue(repo);
 });
@@ -67,6 +69,23 @@ describe("saveProgram", () => {
       expect.objectContaining({ id: "sudan", spreadsheetId: "1Mmj_abc", metaAdAccountId: "123", metabaseCardIds: [56], aktif: true }),
     );
     expect(revalidatePath).toHaveBeenCalledWith("/pengaturan");
+  });
+  it("mode tambah menolak ID yang sudah dipakai tanpa menimpa", async () => {
+    repo.programIds.mockResolvedValueOnce(["lain", "sudan"]);
+    expect(await saveProgram(fd(valid))).toEqual({ ok: false, error: "ID program sudah dipakai" });
+    expect(repo.upsertProgram).not.toHaveBeenCalled();
+  });
+  it("tanpa field mode diperlakukan sebagai tambah (aman)", async () => {
+    repo.programIds.mockResolvedValueOnce(["sudan"]);
+    const { mode, ...noMode } = valid;
+    void mode;
+    expect(await saveProgram(fd(noMode))).toEqual({ ok: false, error: "ID program sudah dipakai" });
+    expect(repo.upsertProgram).not.toHaveBeenCalled();
+  });
+  it("mode ubah memperbarui program yang sudah ada", async () => {
+    repo.programIds.mockResolvedValue(["sudan"]);
+    expect(await saveProgram(fd({ ...valid, mode: "ubah" }))).toEqual({ ok: true });
+    expect(repo.upsertProgram).toHaveBeenCalledWith(expect.objectContaining({ id: "sudan" }));
   });
   it("meneruskan error repo", async () => {
     repo.upsertProgram.mockRejectedValueOnce(new Error("Sheets down"));

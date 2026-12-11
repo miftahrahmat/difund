@@ -34,6 +34,7 @@ Setiap program punya spreadsheet laporan sendiri. Syaratnya:
 
 - Sudah berisi **minimal satu tab bulan** dalam format yang ada, misalnya `November 2026`. Aplikasi menyalin tab bulan terbaru untuk membuat bulan berikutnya.
 - Tata letak tab: baris 1 judul kolom, baris 2 keterangan, baris tanggal mulai baris 3 (tanggal 1 di baris 3, tanggal `d` di baris `d + 2`), dan tulisan **TOTAL** di kolom A pada baris `jumlah hari + 3` (November 30 hari, jadi TOTAL di baris 33).
+- Judul kolom di baris 1 dicek sebelum menulis (huruf besar/kecil diabaikan, cukup memuat kata ini): B "Jangkauan", C "Tayangan", D "Klik", E "Isi form", F "Result", G "Transaksi", H "Donatur", O dan P "Raihan", Q "Biaya". Kalau ada kolom yang disisipkan atau digeser, aplikasi menolak menulis dan menyebut kolomnya, misalnya `Tab "November 2026" tidak sesuai format: judul kolom G harus memuat "transaksi" (sekarang "...")`.
 - Aplikasi hanya menulis kolom B sampai H dan O sampai Q di baris tanggal, serta sel B di baris TOTAL. Kolom I sampai N tidak disentuh.
 - Kalau tab tidak sesuai format, aplikasi **menolak menulis** dan menampilkan pesan seperti: `Tab "November 2026" tidak sesuai format: baris TOTAL tidak ditemukan di baris 33`. Perbaiki tab itu, lalu tarik ulang.
 - Tab sementara bernama `<Bulan> <Tahun> (menyiapkan)` (misalnya `Desember 2026 (menyiapkan)`) berarti pembuatan tab bulan baru gagal di tengah jalan. Aman dihapus; aplikasi akan membuatnya lagi.
@@ -91,11 +92,12 @@ Cara mencari yang benar: di Ads Manager, buka kolom **Results** dan lihat defini
    - Variabel: `tanggal_mulai` dan `tanggal_selesai` bertipe **Date**, `program` bertipe **Text** (opsional, hanya dipakai bila "Parameter program Metabase" diisi).
    - Hasil memuat **tepat** kolom: `tanggal`, `isi_form`, `transaksi`, `donatur_baru`, `raihan_donasi`, satu baris per tanggal.
    - **Hanya angka agregat. Jangan ada data pribadi donatur** (nama, email, telepon).
-3. Contoh kerangka (sesuaikan nama tabel dan kolom dengan basis data Anda):
+3. Kolom `tanggal` harus berformat `YYYY-MM-DD` (boleh diikuti jam, misalnya `2026-12-01T00:00:00+07:00`). Format lain seperti `01/12/2026` ditolak dengan pesan `kolom 'tanggal' harus berformat YYYY-MM-DD`.
+4. **Tanggal harus dihitung dalam WIB (Asia/Jakarta)**, sama seperti laporan dan akun iklan. Kalau basis data menyimpan waktu dalam UTC, donasi pukul 00:00–06:59 WIB akan masuk ke tanggal sebelumnya bila tidak dikonversi. Contoh kerangka untuk PostgreSQL dengan kolom `timestamptz` (sesuaikan nama tabel dan kolom dengan basis data Anda):
 
 ```sql
 SELECT
-  DATE(d.created_at)                               AS tanggal,
+  DATE(d.created_at AT TIME ZONE 'Asia/Jakarta')  AS tanggal,
   COUNT(*)                                         AS isi_form,
   COUNT(*) FILTER (WHERE d.status = 'paid')        AS transaksi,
   COUNT(DISTINCT d.donor_id) FILTER (
@@ -103,13 +105,15 @@ SELECT
   )                                                AS donatur_baru,
   COALESCE(SUM(d.amount) FILTER (WHERE d.status = 'paid'), 0) AS raihan_donasi
 FROM donasi d
-WHERE DATE(d.created_at) BETWEEN {{tanggal_mulai}} AND {{tanggal_selesai}}
+WHERE DATE(d.created_at AT TIME ZONE 'Asia/Jakarta') BETWEEN {{tanggal_mulai}} AND {{tanggal_selesai}}
   [[AND program = {{program}}]]
-GROUP BY DATE(d.created_at)
+GROUP BY DATE(d.created_at AT TIME ZONE 'Asia/Jakarta')
 ORDER BY tanggal;
 ```
 
-4. Simpan question, lalu catat angka ID-nya dari alamat (`/question/56-...` berarti ID 56). Satu program boleh punya beberapa question; hasilnya dijumlahkan per tanggal.
+   Cara konversi berbeda per jenis basis data: kolom `timestamp` tanpa zona yang berisi waktu UTC di PostgreSQL memakai `(d.created_at AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Jakarta'`; MySQL memakai `DATE(CONVERT_TZ(d.created_at, '+00:00', '+07:00'))`. Kalau basis data sudah menyimpan waktu WIB, cukup `DATE(d.created_at)`.
+
+5. Simpan question, lalu catat angka ID-nya dari alamat (`/question/56-...` berarti ID 56). Satu program boleh punya beberapa question; hasilnya dijumlahkan per tanggal.
 
 ## 6. Mengisi `.env`
 
@@ -143,12 +147,17 @@ Sebelum mengandalkan laporan otomatis, bandingkan hasil tarikan dengan Ads Manag
 
 Angkanya harus sama. Kalau berbeda, periksa tipe aksi hasil, zona waktu akun iklan, dan daftar kampanye di Pengaturan.
 
+Ulangi pencocokan **keesokan paginya** untuk baris yang diisi **tarikan otomatis 06:00** (bukan tarikan manual), supaya jalur otomatis juga terbukti benar. Kolom Isi form, Transaksi, Donatur Baru, dan Raihan Donasi (website) dicocokkan dengan Metabase untuk tanggal yang sama dalam WIB.
+
+**Zona waktu akun iklan.** Laporan memakai tanggal WIB. Meta menghitung "satu hari" menurut zona waktu akun iklan (Ads Manager → Pengaturan akun iklan). Kalau zona waktunya bukan Asia/Jakarta, tarikan tetap berjalan, tetapi pesannya diberi akhiran `(Perhatian: zona waktu akun iklan ..., bukan Asia/Jakarta)` dan muncul di **Perlu perhatian** di Beranda. Angka per tanggal dari Meta dan dari Metabase lalu bisa bergeser beberapa jam, jadi bandingkan dengan hati-hati.
+
 ## 9. Pemecahan masalah
 
 - **"Akun Google belum tersambung"** atau **"Izin Google kedaluwarsa atau dicabut (invalid_grant)"**: sesi Google belum tersimpan, sudah dicabut, atau kedaluwarsa. Keluar dari dashboard lalu login lagi dengan akun pemilik. Kalau terulang kira-kira tiap 7 hari, aplikasi OAuth masih berstatus *Testing*: ikuti langkah 1.3.
 - **"API key Metabase ditolak"**: key salah, dihapus, atau grupnya tidak boleh membaca question. Buat key baru di Metabase, isi `METABASE_API_KEY`, lalu `docker compose --env-file .env -f deploy/docker-compose.yml up -d`.
 - **Kesalahan Meta, kode 190** (token tidak valid/kedaluwarsa): buat token System User baru (langkah 4), isi `META_ACCESS_TOKEN`, jalankan ulang compose seperti di atas.
 - **Tab "... tidak sesuai format"** atau **"... masih berisi angka tetap di sel ..."**: lihat bagian 3.
+- **"Tarikan otomatis hari ini belum tercatat"** (Beranda, setelah 06:30 WIB): layanan `cron` tidak memanggil aplikasi atau panggilannya gagal sebelum sempat mencatat Log. Lihat `docker compose --env-file .env -f deploy/docker-compose.yml logs cron`, pastikan ketiga layanan berjalan (`... ps`), lalu jalankan tarikan kemarin lewat **Tarik data**.
 - **Di mana melihat kegagalan**: halaman **Beranda**, bagian **Perlu perhatian**, dan tab **Log** di spreadsheet konfigurasi (waktu, jenis, program, rentang tanggal, status, pesan).
 - Log layanan: `docker compose --env-file .env -f deploy/docker-compose.yml logs -f app` (ganti `app` dengan `cron` atau `caddy`).
 

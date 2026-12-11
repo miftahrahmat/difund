@@ -11,8 +11,28 @@ const RATIOS = [FORMULA, "=j", "=k", "=l", "=m", "=n"];
 const totalFormulas = (days: number): string[] =>
   "CDEFGHIJKLMNOPQ".split("").map((c) => `=SUM(${c}3:${c}${days + 2})`);
 
+const HEADER = [
+  "Tanggal",
+  "Jangkauan",
+  "Tayangan",
+  "Link diklik",
+  "Isi form",
+  "Result",
+  "Transaksi",
+  "Donatur Baru",
+  "Konversi (Tayang→Klik)",
+  "Konversi (Klik→Form)",
+  "Konversi (Form→Donasi)",
+  "Cost per Klik",
+  "Cost per Lead",
+  "Cost per Donor",
+  "Raihan Donasi (conversion value Meta)",
+  "Raihan Donasi (website)",
+  "Biaya Iklan",
+];
+
 function monthRows(days: number, total = "TOTAL"): (string | number)[][] {
-  const rows: (string | number)[][] = [["Laporan"], ["Keterangan"]];
+  const rows: (string | number)[][] = [[...HEADER], ["Keterangan"]];
   for (let d = 1; d <= days; d++) {
     rows.push([d, 1, 1, 1, 1, 1, 1, 1, ...RATIOS, 9, 9, 9]);
   }
@@ -146,6 +166,46 @@ describe("tab dengan angka tetap di kolom rumus", () => {
     );
     expect(gw.snapshot(SID, "November 2026")).toEqual(novBefore);
     expect(gw.snapshot(SID, "Desember 2026")).toEqual(decBefore);
+  });
+});
+
+describe("judul kolom baris 1", () => {
+  it("menolak sumber yang judul kolomnya tidak cocok, menyebut tab dan kolom, tanpa membuat tab", async () => {
+    const rows = monthRows(30);
+    rows[0][6] = "Donasi masuk"; // G seharusnya memuat "transaksi"
+    gw.seedTab(SID, "November 2026", rows);
+    await expect(ensureMonthTab(gw, SID, "2026-12-10")).rejects.toThrow(
+      'Tab "November 2026" tidak sesuai format: judul kolom G harus memuat "transaksi" (sekarang "Donasi masuk")',
+    );
+    expect((await gw.listTabs(SID)).map((t) => t.title)).toEqual(["November 2026"]);
+  });
+
+  it("judul kosong juga ditolak", async () => {
+    const rows = monthRows(30);
+    rows[0] = rows[0].slice(0, 16); // Q kosong
+    gw.seedTab(SID, "November 2026", rows);
+    await expect(ensureMonthTab(gw, SID, "2026-12-10")).rejects.toThrow(
+      'judul kolom Q harus memuat "biaya" (sekarang "")',
+    );
+  });
+
+  it("pencocokan mengabaikan huruf besar dan spasi, dan cukup 'memuat'", async () => {
+    const rows = monthRows(30);
+    rows[0][1] = "  JANGKAUAN harian ";
+    rows[0][4] = "Jumlah ISI FORM";
+    gw.seedTab(SID, "November 2026", rows);
+    await expect(ensureMonthTab(gw, SID, "2026-12-10")).resolves.toBeUndefined();
+  });
+
+  it("menolak menulis ke tab tujuan yang judul kolomnya bergeser, tanpa menulis apa pun", async () => {
+    const dec = monthRows(31);
+    dec[0].splice(2, 0, "Kolom baru"); // semua judul setelah B bergeser
+    gw.seedTab(SID, "Desember 2026", dec);
+    const novBefore = gw.snapshot(SID, "November 2026");
+    await expect(writeRows(gw, SID, rowsNov29toDec2)).rejects.toThrow(
+      'Tab "Desember 2026" tidak sesuai format: judul kolom C harus memuat "tayangan"',
+    );
+    expect(gw.snapshot(SID, "November 2026")).toEqual(novBefore);
   });
 });
 

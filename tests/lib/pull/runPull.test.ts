@@ -41,6 +41,7 @@ function makeDeps(opts: {
   const appendLog = vi.fn(async () => {});
   const fetchDailyMeta = vi.fn(async () => []);
   const fetchReach = vi.fn(async () => 123);
+  const fetchAccountTimezone = vi.fn<(id: string) => Promise<string>>(async () => "Asia/Jakarta");
   const fetchActiveCampaignIds = vi.fn(async (a: { adAccountId: string }) => active[a.adAccountId.replace("acc-", "")] ?? []);
   const fetchDailyWeb = vi.fn(async (a: { cardId: number; since: string }) => [
     { date: a.since, isiForm: a.cardId === 701 ? 1 : 10, transaksi: 0, donaturBaru: 0, raihanDonasi: 0 },
@@ -52,11 +53,11 @@ function makeDeps(opts: {
       appendLog,
     },
     gw: {},
-    meta: { fetchDailyMeta, fetchReach, fetchActiveCampaignIds },
+    meta: { fetchDailyMeta, fetchReach, fetchActiveCampaignIds, fetchAccountTimezone },
     web: { fetchDailyWeb },
     now: () => new Date(opts.now ?? "2026-12-11T00:00:00Z"),
   } as unknown as PullDeps;
-  return { deps, appendLog, fetchDailyMeta, fetchReach, fetchActiveCampaignIds, fetchDailyWeb };
+  return { deps, appendLog, fetchDailyMeta, fetchReach, fetchActiveCampaignIds, fetchDailyWeb, fetchAccountTimezone };
 }
 
 const writeCalls = () =>
@@ -115,6 +116,22 @@ describe("runPull terjadwal", () => {
     expect(entries[0]).toMatchObject({ programId: "A", jenis: "terjadwal", waktu: "2026-12-11T00:00:00.000Z", tanggalMulai: "2026-12-10" });
   });
 
+  it("tanpa program aktif tetap mencatat satu entri Log", async () => {
+    const t = makeDeps({ programs: [prog("C", { aktif: false })] });
+    const res = await runPull({ mode: "terjadwal" }, t.deps);
+    expect(res).toEqual([
+      { programId: "-", status: "dilewati", pesan: "Tidak ada program aktif", rowsWritten: 0 },
+    ]);
+    const entries = (t.appendLog.mock.calls as unknown as unknown[][])[0][0] as { programId: string; jenis: string }[];
+    expect(entries).toEqual([expect.objectContaining({ programId: "-", jenis: "terjadwal", status: "dilewati" })]);
+  });
+
+  it("manual tanpa program tidak menambah entri '-'", async () => {
+    const t = makeDeps({});
+    const res = await runPull({ mode: "manual", programIds: [], since: "2026-12-01", until: "2026-12-01" }, t.deps);
+    expect(res).toEqual([]);
+  });
+
   it("appendLog gagal tidak menghilangkan hasil", async () => {
     const t = makeDeps({});
     t.appendLog.mockRejectedValueOnce(new Error("boom"));
@@ -123,6 +140,28 @@ describe("runPull terjadwal", () => {
     expect(res).toHaveLength(2);
     expect(spy).toHaveBeenCalled();
     spy.mockRestore();
+  });
+});
+
+describe("runPull: zona waktu akun iklan", () => {
+  it("bukan Asia/Jakarta: tetap ditulis, pesan diberi peringatan", async () => {
+    const t = makeDeps({});
+    t.fetchAccountTimezone.mockResolvedValue("America/Los_Angeles");
+    const res = await runPull({ mode: "manual", programIds: ["A"], since: "2026-12-01", until: "2026-12-01" }, t.deps);
+    expect(res[0]).toMatchObject({
+      status: "berhasil",
+      pesan: "1 hari ditulis (Perhatian: zona waktu akun iklan America/Los_Angeles, bukan Asia/Jakarta)",
+      rowsWritten: 1,
+    });
+    expect(t.fetchAccountTimezone).toHaveBeenCalledWith("acc-A");
+    expect(writeRows).toHaveBeenCalledTimes(1);
+  });
+
+  it("gagal membaca zona waktu tidak menggagalkan program", async () => {
+    const t = makeDeps({});
+    t.fetchAccountTimezone.mockRejectedValue(new Error("x"));
+    const res = await runPull({ mode: "manual", programIds: ["A"], since: "2026-12-01", until: "2026-12-01" }, t.deps);
+    expect(res[0]).toMatchObject({ status: "berhasil", pesan: "1 hari ditulis" });
   });
 });
 

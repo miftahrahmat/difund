@@ -23,6 +23,15 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const deps = await createPullDeps();
     const results = await runPull({ mode: "terjadwal" }, deps);
+    // Konfigurasi tidak terbaca: tidak ada yang diproses. Balas 500 supaya
+    // `curl -f` di container cron gagal dan tercatat di log-nya.
+    const only = results.length === 1 ? results[0] : undefined;
+    if (only?.programId === "-" && only.status === "gagal") {
+      return NextResponse.json(
+        { error: `Terjadi kesalahan: ${only.pesan}`, results },
+        { status: 500 },
+      );
+    }
     return NextResponse.json({ results });
   } catch (err) {
     return errorResponse(err);

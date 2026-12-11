@@ -1,6 +1,11 @@
 import { createConfigRepo } from "../config/createRepo";
 import { createGoogleSheetsGateway } from "../sheets/gateway";
-import { fetchActiveCampaignIds, fetchDailyMeta, fetchReach } from "../meta/insights";
+import {
+  fetchAccountTimezone,
+  fetchActiveCampaignIds,
+  fetchDailyMeta,
+  fetchReach,
+} from "../meta/insights";
 import { fetchDailyWeb } from "../metabase/card";
 import type { PullDeps } from "./runPull";
 
@@ -10,7 +15,7 @@ export async function createPullDeps(): Promise<PullDeps> {
   return {
     repo,
     gw,
-    meta: { fetchDailyMeta, fetchReach, fetchActiveCampaignIds },
+    meta: { fetchDailyMeta, fetchReach, fetchActiveCampaignIds, fetchAccountTimezone },
     web: { fetchDailyWeb },
     now: () => new Date(),
   };

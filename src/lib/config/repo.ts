@@ -93,6 +93,12 @@ export class ConfigRepo {
     return rows.map(parseProgram).filter((p): p is Program => p !== null);
   }
 
+  /** Semua ID di kolom A tab Program, termasuk baris yang tidak lolos validasi. */
+  async programIds(): Promise<string[]> {
+    const rows = await this.gw.read(this.configSpreadsheetId, "Program!A2:A");
+    return rows.map((r) => str(r[0])).filter((id) => id !== "");
+  }
+
   async upsertProgram(p: Program): Promise<void> {
     const rows = await this.gw.read(this.configSpreadsheetId, "Program!A2:H");
     const idx = rows.findIndex((r) => str(r[0]) === p.id);

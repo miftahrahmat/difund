@@ -2,7 +2,12 @@ import type { ConfigRepo } from "../config/repo";
 import type { LogEntry, Program } from "../config/types";
 import { GoogleNotConnectedError } from "../google/client";
 import { eachDate, monthTabName, yesterdayJakarta, type ISODate } from "../dates";
-import type { fetchActiveCampaignIds, fetchDailyMeta, fetchReach } from "../meta/insights";
+import type {
+  fetchAccountTimezone,
+  fetchActiveCampaignIds,
+  fetchDailyMeta,
+  fetchReach,
+} from "../meta/insights";
 import type { fetchDailyWeb } from "../metabase/card";
 import { diffCount, writeRows } from "../report/monthTab";
 import { buildRows, type DailyRow } from "../report/rows";
@@ -15,6 +20,7 @@ export type PullDeps = {
     fetchDailyMeta: typeof fetchDailyMeta;
     fetchReach: typeof fetchReach;
     fetchActiveCampaignIds: typeof fetchActiveCampaignIds;
+    fetchAccountTimezone: typeof fetchAccountTimezone;
   };
   web: { fetchDailyWeb: typeof fetchDailyWeb };
   now: () => Date;
@@ -106,6 +112,19 @@ async function monthlyReach(
   return out;
 }
 
+const JAKARTA = "Asia/Jakarta";
+
+/** Peringatan (bukan penghalang) bila akun iklan tidak memakai zona waktu WIB. */
+async function timezoneWarning(program: Program, deps: PullDeps): Promise<string> {
+  let tz: string;
+  try {
+    tz = await deps.meta.fetchAccountTimezone(program.metaAdAccountId);
+  } catch {
+    return "";
+  }
+  return tz && tz !== JAKARTA ? ` (Perhatian: zona waktu akun iklan ${tz}, bukan ${JAKARTA})` : "";
+}
+
 async function pullOne(
   program: Program,
   since: ISODate,
@@ -116,10 +135,11 @@ async function pullOne(
   const { dates, rows } = await fetchRows(program, campaignIds, since, until, deps);
   const reach = await monthlyReach(program, campaignIds, dates, deps);
   await writeRows(deps.gw, program.spreadsheetId, rows, reach);
+  const warning = await timezoneWarning(program, deps);
   return {
     programId: program.id,
     status: "berhasil",
-    pesan: `${rows.length} hari ditulis`,
+    pesan: `${rows.length} hari ditulis${warning}`,
     rowsWritten: rows.length,
   };
 }
@@ -173,6 +193,12 @@ export async function runPull(req: PullRequest, deps: PullDeps): Promise<Program
     }
     // Kegagalan membaca konfigurasi: tidak ada program yang bisa diproses.
     results.push(fail("-", err));
+  }
+
+  // Tarikan terjadwal selalu meninggalkan jejak di Log, supaya Beranda bisa
+  // membedakan "tidak ada yang diproses" dari "tidak berjalan sama sekali".
+  if (req.mode === "terjadwal" && results.length === 0) {
+    results.push(skip("-", "Tidak ada program aktif"));
   }
 
   const waktu = deps.now().toISOString();

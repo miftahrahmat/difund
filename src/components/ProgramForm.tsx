@@ -30,6 +30,7 @@ export function ProgramForm({ program }: { program?: Program }) {
       }}
       className="grid gap-3 sm:grid-cols-2"
     >
+      <input type="hidden" name="mode" value={editing ? "ubah" : "tambah"} />
       <label className="text-sm">
         ID program
         <input name="id" defaultValue={program?.id} readOnly={editing} required placeholder="mis. sudan" className={`${input} ${editing ? "bg-gray-100" : ""}`} />

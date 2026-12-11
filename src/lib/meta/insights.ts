@@ -155,6 +155,17 @@ export async function fetchReach(
   return rows.length > 0 ? num(rows[0].reach) : 0;
 }
 
+/** Zona waktu akun iklan (mis. "Asia/Jakarta"); string kosong bila tidak dikirim Meta. */
+export async function fetchAccountTimezone(
+  adAccountId: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<string> {
+  const q = new URLSearchParams({ fields: "timezone_name" });
+  const url = `https://graph.facebook.com/${getEnv().META_API_VERSION}/act_${adAccountId}?${q}`;
+  const body = (await getJson(url, fetchImpl)) as { timezone_name?: unknown } | null;
+  return typeof body?.timezone_name === "string" ? body.timezone_name : "";
+}
+
 export async function fetchActiveCampaignIds(
   args: { adAccountId: string; campaignIds: string[]; date: ISODate },
   fetchImpl: typeof fetch = fetch,

@@ -1,4 +1,5 @@
 # Tarikan harian pukul 06:00 WIB (TZ container = Asia/Jakarta).
 # Rahasia dibaca curl dari berkas header (dibuat cron-entrypoint.sh), bukan dari baris perintah,
 # supaya tidak muncul di log crond.
-0 6 * * * curl -fsS -X POST -H @/run/difund/auth-header --max-time 600 http://app:3000/api/jobs/harian
+# --retry: ulangi bila app belum siap (mis. baru restart) atau membalas 5xx; menulis ulang aman (idempoten).
+0 6 * * * curl -fsS -X POST -H @/run/difund/auth-header --max-time 600 --retry 3 --retry-connrefused --retry-delay 30 http://app:3000/api/jobs/harian

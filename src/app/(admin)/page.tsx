@@ -1,6 +1,7 @@
 import { createConfigRepo } from "../../lib/config/createRepo";
 import type { LogEntry, Program } from "../../lib/config/types";
 import { LoadError } from "../../components/loadError";
+import { attentionLogs, scheduledRunMissing } from "./attention";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +19,7 @@ function fmtWaktu(iso: string): string {
 
 async function load(): Promise<{ programs: Program[]; logs: LogEntry[] }> {
   const repo = await createConfigRepo();
-  const [programs, logs] = await Promise.all([repo.listPrograms(), repo.recentLogs(50)]);
+  const [programs, logs] = await Promise.all([repo.listPrograms(), repo.recentLogs(200)]);
   return { programs, logs };
 }
 
@@ -34,12 +35,14 @@ export default async function Beranda() {
     );
   }
   const { programs, logs } = data;
-  const nama = (id: string) => programs.find((p) => p.id === id)?.nama ?? id;
+  const nama = (id: string) =>
+    id === "-" ? "Semua program" : (programs.find((p) => p.id === id)?.nama ?? id);
   // recentLogs terurut dari terbaru; ambil entri pertama per program.
   const lastPer = new Map<string, LogEntry>();
   for (const l of logs) if (!lastPer.has(l.programId)) lastPer.set(l.programId, l);
-  const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
-  const gagal = logs.filter((l) => l.status === "gagal" && new Date(l.waktu).getTime() >= weekAgo);
+  const now = new Date();
+  const perhatian = attentionLogs(logs, now);
+  const missed = scheduledRunMissing(logs, now);
 
   return (
     <Shell>
@@ -64,11 +67,19 @@ export default async function Beranda() {
 
       <section className="rounded border border-red-200 bg-red-50 p-4">
         <h2 className="mb-3 font-semibold text-red-800">Perlu perhatian</h2>
-        {gagal.length === 0 ? (
+        {perhatian.length === 0 && !missed ? (
           <p className="text-sm text-red-700">Tidak ada kegagalan dalam 7 hari terakhir.</p>
         ) : (
           <ul className="space-y-2 text-sm text-red-800">
-            {gagal.map((l, i) => (
+            {missed && (
+              <li className="font-medium">
+                Tarikan otomatis hari ini belum tercatat
+                <div className="font-normal text-red-700">
+                  Periksa layanan cron: docker compose --env-file .env -f deploy/docker-compose.yml logs cron
+                </div>
+              </li>
+            )}
+            {perhatian.map((l, i) => (
               <li key={i}>
                 <span className="font-medium">{nama(l.programId)}</span> · {fmtWaktu(l.waktu)} · {l.tanggalMulai} s/d{" "}
                 {l.tanggalSelesai}

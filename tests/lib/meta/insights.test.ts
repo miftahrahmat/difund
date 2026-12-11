@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetEnvCacheForTests } from "../../../src/lib/env";
 import {
   MetaApiError,
+  fetchAccountTimezone,
   fetchActiveCampaignIds,
   fetchDailyMeta,
   fetchReach,
@@ -228,5 +229,23 @@ describe("fetchActiveCampaignIds", () => {
     const spy2 = vi.fn<typeof fetch>();
     expect(await fetchActiveCampaignIds({ ...a, campaignIds: [] }, spy2)).toEqual([]);
     expect(spy2).not.toHaveBeenCalled();
+  });
+});
+
+describe("fetchAccountTimezone", () => {
+  it("membaca timezone_name akun iklan dengan header Authorization", async () => {
+    const spy = vi.fn<typeof fetch>().mockResolvedValue(json({ id: "act_123", timezone_name: "America/Los_Angeles" }));
+    expect(await fetchAccountTimezone("123", spy)).toBe("America/Los_Angeles");
+    const [url, init] = spy.mock.calls[0];
+    const u = new URL(String(url));
+    expect(u.origin + u.pathname).toBe("https://graph.facebook.com/v23.0/act_123");
+    expect(u.searchParams.get("fields")).toBe("timezone_name");
+    expect(String(url)).not.toContain(TOKEN);
+    expect(new Headers(init?.headers).get("Authorization")).toBe(`Bearer ${TOKEN}`);
+  });
+
+  it("string kosong bila Meta tidak mengirim timezone_name", async () => {
+    const spy = vi.fn<typeof fetch>().mockResolvedValue(json({ id: "act_123" }));
+    expect(await fetchAccountTimezone("123", spy)).toBe("");
   });
 });

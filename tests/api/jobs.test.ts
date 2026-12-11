@@ -65,6 +65,22 @@ describe("POST /api/jobs/harian", () => {
     const res = await POST(req(`Bearer ${SECRET}`));
     expect(res.status).toBe(409);
   });
+  it("500 bila satu-satunya hasil adalah kegagalan membaca konfigurasi ('-')", async () => {
+    vi.mocked(runPull).mockResolvedValueOnce([
+      { programId: "-", status: "gagal", pesan: "Tab Program tidak ditemukan", rowsWritten: 0 },
+    ]);
+    const res = await POST(req(`Bearer ${SECRET}`));
+    expect(res.status).toBe(500);
+    const json = await res.json();
+    expect(json.error).toBe("Terjadi kesalahan: Tab Program tidak ditemukan");
+    expect(json.results).toHaveLength(1);
+  });
+  it("200 bila hasil '-' hanya 'dilewati' (tidak ada program aktif)", async () => {
+    vi.mocked(runPull).mockResolvedValueOnce([
+      { programId: "-", status: "dilewati", pesan: "Tidak ada program aktif", rowsWritten: 0 },
+    ]);
+    expect((await POST(req(`Bearer ${SECRET}`))).status).toBe(200);
+  });
   it("500 tanpa stack untuk error lain", async () => {
     vi.mocked(runPull).mockRejectedValueOnce(new Error("meledak"));
     const res = await POST(req(`Bearer ${SECRET}`));

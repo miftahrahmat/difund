@@ -47,6 +47,13 @@ describe("ConfigRepo", () => {
     expect(g.snapshot(CFG, "Program")).toEqual([["x"]]);
   });
 
+  it("programIds membaca semua ID di kolom A, termasuk baris yang tidak valid", async () => {
+    await repo.upsertProgram(sudan);
+    await gw.appendRows(CFG, "Program", [[" rusak ", "x", "s", "1", "lead", "bukan-angka"]]);
+    expect(await repo.listPrograms()).toHaveLength(1);
+    expect(await repo.programIds()).toEqual(["sudan", "rusak"]);
+  });
+
   it("upsertProgram menyisipkan lalu memperbarui baris yang sama", async () => {
     await repo.upsertProgram(sudan);
     await repo.upsertProgram({ ...sudan, nama: "Sudan 2" });

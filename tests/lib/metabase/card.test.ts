@@ -82,6 +82,14 @@ describe("fetchDailyWeb", () => {
     expect(rows[1].isiForm).toBe(3);
   });
 
+  it("menolak tanggal yang bukan YYYY-MM-DD (bukan diam-diam jadi nol)", async () => {
+    for (const tanggal of ["12/01/2026", "1 Desember 2026", 20261201]) {
+      const p = fetchDailyWeb(args, ok([{ ...row, tanggal }]) as unknown as typeof fetch);
+      await expect(p).rejects.toBeInstanceOf(MetabaseError);
+      await expect(p).rejects.toThrow("kolom 'tanggal' harus berformat YYYY-MM-DD");
+    }
+  });
+
   it("menolak bila kolom wajib hilang", async () => {
     const { donatur_baru, ...rest } = row;
     void donatur_baru;

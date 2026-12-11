@@ -21,8 +21,14 @@ export async function saveProgram(form: FormData): Promise<ActionResult> {
   if (!(await owned())) return { ok: false, error: "Belum login" };
   const parsed = parseProgramForm(form);
   if (!parsed.ok) return parsed;
+  // "ubah" hanya dari formulir program yang sudah ada; selain itu dianggap "tambah"
+  // supaya ID yang sudah dipakai tidak tertimpa diam-diam.
+  const mode = form.get("mode") === "ubah" ? "ubah" : "tambah";
   try {
     const repo = await createConfigRepo();
+    if (mode === "tambah" && (await repo.programIds()).includes(parsed.program.id)) {
+      return { ok: false, error: "ID program sudah dipakai" };
+    }
     await repo.upsertProgram(parsed.program);
     revalidatePath("/pengaturan");
     return { ok: true };

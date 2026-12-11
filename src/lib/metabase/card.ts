@@ -90,8 +90,12 @@ export async function fetchDailyWeb(
         throw new MetabaseError(`Metabase: kolom '${col}' tidak ada di hasil question`);
       }
     }
-    const date = String(r.tanggal ?? "").slice(0, 10);
-    if (!date) continue;
+    const rawDate = String(r.tanggal ?? "").trim();
+    if (!rawDate) continue;
+    if (!/^\d{4}-\d{2}-\d{2}/.test(rawDate)) {
+      throw new MetabaseError("Metabase: kolom 'tanggal' harus berformat YYYY-MM-DD");
+    }
+    const date = rawDate.slice(0, 10);
     const cur =
       byDate.get(date) ??
       { date, isiForm: 0, transaksi: 0, donaturBaru: 0, raihanDonasi: 0 };

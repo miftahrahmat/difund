@@ -41,8 +41,22 @@ const isFormula = (v: CellValue | undefined): boolean =>
 const isBlank = (v: CellValue | undefined): boolean =>
   v === undefined || (typeof v === "string" && v.trim() === "");
 
+/** Kata yang wajib termuat di judul kolom (baris 1) yang ditulis aplikasi. */
+const HEADER_KEYWORDS: { col: number; kw: string }[] = [
+  { col: 1, kw: "jangkauan" }, // B
+  { col: 2, kw: "tayangan" }, // C
+  { col: 3, kw: "klik" }, // D
+  { col: 4, kw: "isi form" }, // E
+  { col: 5, kw: "result" }, // F
+  { col: 6, kw: "transaksi" }, // G
+  { col: 7, kw: "donatur" }, // H
+  { col: 14, kw: "raihan" }, // O
+  { col: 15, kw: "raihan" }, // P
+  { col: 16, kw: "biaya" }, // Q
+];
+
 /**
- * Pastikan tab bisa dipakai: baris TOTAL di tempatnya, dan semua sel terisi di
+ * Pastikan tab bisa dipakai: judul kolom sesuai, baris TOTAL di tempatnya, dan semua sel terisi di
  * kolom I–N baris tanggal serta C–Q baris TOTAL berupa rumus. Tab berisi angka tetap
  * akan membawa angka bulan lalu ke tab baru, jadi aplikasi menolaknya.
  * (B di baris TOTAL dikecualikan: aplikasi menulis jangkauan bulanan di sana.)
@@ -56,6 +70,16 @@ async function assertTabLayout(
   const days = daysInMonth(anyDateInMonth);
   const total = totalRow(anyDateInMonth);
   const grid = await gw.readFormulas(spreadsheetId, `${quoteTab(tab)}!A1:Q${total}`);
+
+  const header = grid[0] ?? [];
+  for (const { col, kw } of HEADER_KEYWORDS) {
+    const actual = String(header[col] ?? "").trim();
+    if (!actual.toLowerCase().includes(kw)) {
+      throw new Error(
+        `Tab "${tab}" tidak sesuai format: judul kolom ${colLetter(col)} harus memuat "${kw}" (sekarang "${actual}")`,
+      );
+    }
+  }
 
   const cell = grid[total - 1]?.[0];
   if (typeof cell !== "string" || cell.trim().toLowerCase() !== "total") {
