@@ -13,7 +13,7 @@ Panduan ini untuk pemilik yang bukan pengembang. Ikuti urutannya. Siapkan dulu: 
 ## 1. Membuat OAuth Client Google
 
 1. Buka <https://console.cloud.google.com>, buat proyek baru (atau pakai yang ada).
-2. **APIs & Services → Library**: aktifkan **Google Sheets API** dan **Google Drive API**.
+2. **APIs & Services → Library**: aktifkan **Google Sheets API**.
 3. **APIs & Services → OAuth consent screen** (di konsol baru: **Google Auth Platform → Audience**). Isi nama aplikasi dan email, lalu pilih jenis pengguna:
    - **Akun Google Workspace** (email kantor dengan domain lembaga): pilih **Internal**. Selesai, tidak perlu verifikasi.
    - **Akun Gmail biasa**: pilih **External**, lalu tekan **Publish app** sampai statusnya **In production**. Tidak perlu mengirim aplikasi untuk verifikasi Google; saat login nanti muncul peringatan *"Google hasn't verified this app"*. Itu wajar untuk aplikasi pribadi: klik **Advanced → Go to ... (unsafe)** lalu lanjutkan.
@@ -74,7 +74,7 @@ Misalkan bulan itu punya `n` hari (November: `n = 30`). Baris tanggal adalah bar
 1. Buka <https://developers.facebook.com>, **My Apps → Create App**, pilih tipe **Business**.
 2. Di **Business Manager** (business.facebook.com) → **Business Settings → Users → System Users**, buat **System User** dengan peran **Admin**.
 3. **Add Assets**: assign akun iklan yang dipakai program, dengan akses ke akun iklan tersebut.
-4. Pilih System User itu → **Generate New Token**. Pilih aplikasi tadi, set kedaluwarsa **Never** (tanpa kedaluwarsa), centang izin `ads_read` dan `ads_management`. **Tahap 1 hanya memakai `ads_read`** (aplikasi hanya membaca, tidak mengubah iklan).
+4. Pilih System User itu → **Generate New Token**. Pilih aplikasi tadi, set kedaluwarsa **Never** (tanpa kedaluwarsa), centang izin **`ads_read` saja**. Tahap 1 hanya membaca data kampanye dan Insights, tidak mengubah iklan; izin `ads_management` baru diperlukan saat fitur setting iklan dibangun (token dibuat ulang saat itu).
 5. Salin token ke `META_ACCESS_TOKEN`. Jangan membagikannya.
 
 ### Tipe aksi hasil (`meta_result_action_type`)
@@ -134,7 +134,7 @@ docker compose --env-file .env -f deploy/docker-compose.yml up -d --build
 
 Ini menjalankan tiga layanan: `app` (dashboard), `cron` (tarikan otomatis setiap hari pukul 06:00 WIB), dan `caddy` (HTTPS otomatis). Alamat job harian (`/api/jobs/...`) sengaja tidak dibuka ke internet; hanya `cron` yang memanggilnya lewat jaringan internal Docker. Pertama kali butuh beberapa menit. Periksa dengan `docker compose --env-file .env -f deploy/docker-compose.yml ps`.
 
-1. Buka `https://{domain}`, login dengan akun Google pemilik, dan setujui akses Sheets dan Drive.
+1. Buka `https://{domain}`, login dengan akun Google pemilik, dan setujui akses Google Sheets.
 2. Buka **Pengaturan**, tambahkan program: ID program, nama, tautan spreadsheet program, ID akun iklan Meta, tipe aksi hasil, ID question Metabase, dan (opsional) parameter program. Isi juga daftar kampanye Meta untuk program itu.
 3. Buka **Tarik data**, pilih program dan tanggal **kemarin**, jalankan. Periksa hasilnya di tab bulan spreadsheet program.
 

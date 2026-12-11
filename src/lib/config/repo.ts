@@ -119,29 +119,24 @@ export class ConfigRepo {
       .filter((k) => k.programId && (programId === undefined || k.programId === programId));
   }
 
+  /**
+   * Mengganti daftar kampanye satu program. Seluruh rentang Kampanye ditulis
+   * ulang dalam SATU panggilan values.batchUpdate (atomik): bila gagal, pemetaan
+   * lama tetap utuh. Baris program lain dipertahankan, baris kosong dirapikan,
+   * dan sisa baris lama di bawahnya dikosongkan.
+   */
   async setKampanye(programId: string, items: Kampanye[]): Promise<void> {
     const rows = await this.gw.read(this.configSpreadsheetId, "Kampanye!A2:C");
-    const toDelete: number[] = [];
-    rows.forEach((r, i) => {
-      if (str(r[0]) === programId) toDelete.push(i + 2);
-    });
-    if (toDelete.length > 0) {
-      const tab = (await this.gw.listTabs(this.configSpreadsheetId)).find(
-        (t) => t.title === "Kampanye",
-      );
-      if (!tab) throw new Error("Tab Kampanye tidak ditemukan");
-      // Hapus dari bawah agar nomor baris di atasnya tidak bergeser.
-      for (const row of toDelete.reverse()) {
-        await this.gw.deleteRows(this.configSpreadsheetId, tab.sheetId, row, 1);
-      }
-    }
-    if (items.length > 0) {
-      await this.gw.appendRows(
-        this.configSpreadsheetId,
-        "Kampanye",
-        items.map((k) => [programId, k.metaCampaignId, k.nama]),
-      );
-    }
+    const kept: CellValue[][] = rows
+      .filter((r) => str(r[0]) !== "" && str(r[0]) !== programId)
+      .map((r) => [r[0] ?? "", r[1] ?? "", r[2] ?? ""]);
+    const next = [...kept, ...items.map((k) => [programId, k.metaCampaignId, k.nama])];
+    const height = Math.max(rows.length, next.length);
+    if (height === 0) return;
+    while (next.length < height) next.push(["", "", ""]);
+    await this.gw.writeRanges(this.configSpreadsheetId, [
+      { range: `Kampanye!A2:C${height + 1}`, values: next },
+    ]);
   }
 
   async appendLog(entries: LogEntry[]): Promise<void> {

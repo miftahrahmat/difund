@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeSheetsGateway } from "../../../src/lib/sheets/fakeGateway";
 import { ConfigRepo } from "../../../src/lib/config/repo";
 import type { Kampanye, LogEntry, Program } from "../../../src/lib/config/types";
@@ -101,6 +101,30 @@ describe("ConfigRepo", () => {
     expect(await repo.listKampanye()).toEqual([other, k2]);
     await repo.setKampanye("sudan", []);
     expect(await repo.listKampanye()).toEqual([other]);
+  });
+
+  it("setKampanye menulis dalam satu panggilan: gagal di tengah tidak menghapus pemetaan lama", async () => {
+    const other: Kampanye = { programId: "lain", metaCampaignId: "z", nama: "Z" };
+    await repo.setKampanye("sudan", [k1, k2]);
+    await repo.setKampanye("lain", [other]);
+    const write = vi.spyOn(gw, "writeRanges").mockRejectedValueOnce(new Error("Google 503"));
+    const del = vi.spyOn(gw, "deleteRows");
+    const append = vi.spyOn(gw, "appendRows");
+    await expect(repo.setKampanye("sudan", [k2])).rejects.toThrow("Google 503");
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(del).not.toHaveBeenCalled();
+    expect(append).not.toHaveBeenCalled();
+    expect(await repo.listKampanye()).toEqual([k1, k2, other]);
+  });
+
+  it("setKampanye merapikan baris kosong dan mengosongkan sisa baris lama", async () => {
+    await repo.setKampanye("sudan", [k1, k2]);
+    await gw.writeRanges(CFG, [{ range: "Kampanye!A4:C5", values: [["", "", ""], ["lain", "z", "Z"]] }]);
+    await repo.setKampanye("sudan", []);
+    expect(gw.snapshot(CFG, "Kampanye").slice(1).filter((r) => r.some((c) => c !== ""))).toEqual([
+      ["lain", "z", "Z"],
+    ]);
+    expect(await repo.listKampanye()).toEqual([{ programId: "lain", metaCampaignId: "z", nama: "Z" }]);
   });
 
   it("appendLog dan recentLogs terbaru dulu", async () => {

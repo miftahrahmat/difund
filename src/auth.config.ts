@@ -2,7 +2,7 @@ import type { NextAuthConfig } from "next-auth";
 import Google from "next-auth/providers/google";
 
 const SCOPE =
-  "openid email profile https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive";
+  "openid email profile https://www.googleapis.com/auth/spreadsheets";
 
 // Konfigurasi aman-Edge: tanpa fs/crypto/env. Dipakai middleware.
 export const authConfig = {
