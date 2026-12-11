@@ -1,3 +1,4 @@
 # Tarikan harian pukul 06:00 WIB (TZ container = Asia/Jakarta).
-# Placeholder rahasia diganti saat container mulai oleh cron-entrypoint.sh.
-0 6 * * * curl -fsS -X POST -H "Authorization: Bearer __CRON_SECRET__" --max-time 600 http://app:3000/api/jobs/harian
+# Rahasia dibaca curl dari berkas header (dibuat cron-entrypoint.sh), bukan dari baris perintah,
+# supaya tidak muncul di log crond.
+0 6 * * * curl -fsS -X POST -H @/run/difund/auth-header --max-time 600 http://app:3000/api/jobs/harian

@@ -1,3 +1,5 @@
+# Jalankan dari akar repo dengan --env-file .env:
+#   docker compose --env-file .env -f deploy/docker-compose.yml up -d --build
 name: difund
 
 services:
@@ -17,17 +19,15 @@ services:
       - "3000"
 
   cron:
-    image: alpine:3.20
+    build:
+      context: ..
+      dockerfile: deploy/cron.Dockerfile
     restart: unless-stopped
     depends_on:
       - app
     environment:
       TZ: Asia/Jakarta
       CRON_SECRET: ${CRON_SECRET:?CRON_SECRET belum diisi di .env}
-    volumes:
-      - ./crontab:/etc/difund/crontab:ro
-      - ./cron-entrypoint.sh:/usr/local/bin/cron-entrypoint.sh:ro
-    entrypoint: ["/bin/sh", "-c", "apk add --no-cache curl tzdata >/dev/null && exec /bin/sh /usr/local/bin/cron-entrypoint.sh"]
 
   caddy:
     image: caddy:2-alpine

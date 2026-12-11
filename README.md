@@ -17,6 +17,8 @@ Dashboard untuk lembaga nirlaba yang mengisi laporan harian Meta Ads di Google S
 - [Desain](docs/superpowers/specs/2026-12-11-difund-dashboard-design.md)
 - [Rencana tahap 1](docs/superpowers/plans/2026-12-11-tahap-1-fondasi-dan-tarik-data.md)
 
+Catatan: semua perintah `docker compose` dijalankan dari akar repo dengan `--env-file .env` (lihat panduan).
+
 ## Pengembangan
 
 ```bash

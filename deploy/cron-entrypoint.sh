@@ -1,6 +1,7 @@
 #!/bin/sh
-# Menyusun crontab dari template memakai CRON_SECRET, lalu menjalankan crond.
-# Rahasia tidak pernah dicetak ke log.
+# Menulis header Authorization ke berkas (mode 600), menyalin crontab, lalu menjalankan crond.
+# crond mencatat seluruh baris perintah tiap job, jadi rahasia tidak boleh ada di crontab;
+# curl membacanya lewat -H @berkas. Rahasia tidak pernah dicetak ke log.
 set -eu
 
 if [ -z "${CRON_SECRET:-}" ]; then
@@ -14,10 +15,18 @@ case "$CRON_SECRET" in
     ;;
 esac
 
+HEADER_DIR="${HEADER_DIR:-/run/difund}"
 TEMPLATE="${CRONTAB_TEMPLATE:-/etc/difund/crontab}"
 TARGET="${CRONTAB_TARGET:-/etc/crontabs/root}"
+
+umask 077
+mkdir -p "$HEADER_DIR"
+chmod 700 "$HEADER_DIR"
+printf 'Authorization: Bearer %s\n' "$CRON_SECRET" > "$HEADER_DIR/auth-header"
+chmod 600 "$HEADER_DIR/auth-header"
+
 mkdir -p "$(dirname "$TARGET")"
-sed "s|__CRON_SECRET__|${CRON_SECRET}|g" "$TEMPLATE" > "$TARGET"
+cp "$TEMPLATE" "$TARGET"
 chmod 600 "$TARGET"
 
 if [ "${CRON_RENDER_ONLY:-}" = "1" ]; then exit 0; fi
