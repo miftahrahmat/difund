@@ -21,8 +21,18 @@ function urai(t: string) {
 describe("tautan berkas bertanda", () => {
   it("bentuk tautan", () => {
     expect(buatTautanBerkas("abc", NOW)).toMatch(
-      /^https:\/\/indit\.amalsholeh\.com\/api\/berkas\/abc\?exp=1000003600&sig=[0-9a-f]{64}$/,
+      /^https:\/\/indit\.amalsholeh\.com\/api\/berkas\/abc\?exp=1000004400&sig=[0-9a-f]{64}$/,
     );
+  });
+  it("exp stabil dalam satu jam dan berlaku 1 sampai 2 jam", () => {
+    const awalJam = 1_000_000_000_000 - ((1_000_000_000_000 / 1000) % 3600) * 1000;
+    const a = urai(buatTautanBerkas("abc", awalJam));
+    const b = urai(buatTautanBerkas("abc", awalJam + 3_599_000));
+    expect(a).toEqual(b);
+    expect(Number(a.exp) - awalJam / 1000).toBe(7200);
+    expect(Number(b.exp) - (awalJam + 3_599_000) / 1000).toBe(3601);
+    expect(periksaTanda("abc", b.exp, b.sig, awalJam + 3_599_000 + 3_600_000)).toBe(true);
+    expect(urai(buatTautanBerkas("abc", awalJam + 3_600_000)).exp).not.toBe(a.exp);
   });
   it("DIFUND_URL kustom tanpa garis miring akhir", () => {
     process.env.DIFUND_URL = "http://localhost:3000/";
@@ -38,7 +48,7 @@ describe("tautan berkas bertanda", () => {
     const rusak = sig.slice(0, -1) + (sig.endsWith("0") ? "1" : "0");
     expect(periksaTanda("abc", exp, rusak, NOW)).toBe(false);
     expect(periksaTanda("lain", exp, sig, NOW)).toBe(false);
-    expect(periksaTanda("abc", exp, sig, NOW + 3_601_000)).toBe(false);
+    expect(periksaTanda("abc", exp, sig, NOW + 7_201_000)).toBe(false);
     expect(periksaTanda("abc", "abc", sig, NOW)).toBe(false);
     expect(periksaTanda("abc", exp, sig.slice(0, 10), NOW)).toBe(false);
     expect(periksaTanda("abc", exp, "", NOW)).toBe(false);

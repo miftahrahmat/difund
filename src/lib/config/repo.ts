@@ -1,5 +1,5 @@
 import type { CellValue, SheetsGateway } from "../sheets/gateway";
-import { parseRupiah } from "./forms";
+import { isValidDate, parseRupiah } from "./forms";
 import type { ISODate } from "../dates";
 import type { Kampanye, LogEntry, Program } from "./types";
 
@@ -54,6 +54,11 @@ function parseBudget(v: CellValue | undefined): number | null {
   return typeof r === "number" ? r : null;
 }
 
+/** Hanya YYYY-MM-DD yang sah; angka serial sheet atau teks lain dianggap kosong. */
+function tanggalIso(s: string): ISODate | "" {
+  return isValidDate(s) ? (s as ISODate) : "";
+}
+
 function parseProgram(row: CellValue[]): Program | null {
   const id = str(row[0]);
   if (!id) return null;
@@ -71,7 +76,7 @@ function parseProgram(row: CellValue[]): Program | null {
     namaMitra: str(row[8]),
     logoFileId: str(row[9]),
     budgetIklan: parseBudget(row[10]),
-    tanggalMulaiIklan: str(row[11]) as ISODate | "",
+    tanggalMulaiIklan: tanggalIso(str(row[11])),
     folderKontenId: str(row[12]),
   };
 }

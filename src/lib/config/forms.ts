@@ -3,7 +3,7 @@ import type { Kampanye, Program } from "./types";
 
 type Result = { ok: true; program: Program } | { ok: false; error: string };
 
-function isValidDate(s: string): boolean {
+export function isValidDate(s: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
   const d = new Date(`${s}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;

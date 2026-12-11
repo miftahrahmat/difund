@@ -60,10 +60,16 @@ function paragraf(fragmen: string): string[] {
 }
 
 function ceritaDariCerita(html: string): string {
-  const ps = paragraf(html);
+  const h = /<h[1-6]\b[^>]*>\s*Tentang Program\s*<\/h[1-6]>/i.exec(html);
+  if (!h) return "";
+  const ps = paragraf(html.slice(h.index + h[0].length));
   const akhir = ps.findIndex((p) => /^Disclaimer\b/i.test(p));
-  const sebelum = akhir >= 0 ? ps.slice(0, akhir) : ps;
-  return sebelum.filter((p) => !/^[=\-_\s]+$/.test(p)).join("\n");
+  // Tanpa penanda Disclaimer batas cerita tidak pasti (bisa memuat daftar donatur): pakai halaman utama.
+  if (akhir < 0) return "";
+  return ps
+    .slice(0, akhir)
+    .filter((p) => !/^[=\-_\s]+$/.test(p))
+    .join("\n");
 }
 
 function ceritaDariUtama(html: string): string {
@@ -127,7 +133,7 @@ export async function bacaHalamanProgram(
   if (tersimpan && tersimpan.sampai > t) return tersimpan.hasil;
 
   const ambil = (u: string) =>
-    f(u, { headers: { "User-Agent": "Difund/1.0" }, signal: AbortSignal.timeout(10_000) });
+    f(u, { headers: { "User-Agent": "Difund/1.0" }, redirect: "manual", signal: AbortSignal.timeout(10_000) });
 
   let hasil: Hasil;
   try {
@@ -141,9 +147,14 @@ export async function bacaHalamanProgram(
         "Halaman program tidak ditemukan di amalsholeh.com (404). Periksa slug program di Pengaturan.",
       );
     }
+    if (ru.status >= 300 && ru.status < 400) {
+      throw new GalatHalaman(
+        "Halaman program dialihkan oleh amalsholeh.com (kemungkinan slug berubah). Periksa slug program di Pengaturan.",
+      );
+    }
     if (!ru.ok) throw new Error(`HTTP ${ru.status}`);
     const htmlUtama = await ru.text();
-    const htmlCerita = rc && rc.ok ? await rc.text().catch(() => null) : null;
+    const htmlCerita = rc && rc.status === 200 ? await rc.text().catch(() => null) : null;
     hasil = {
       halaman: { ...uraiHalaman(htmlUtama, htmlCerita, url), diambil: new Date(t).toISOString() },
       galat: "",

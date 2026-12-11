@@ -170,6 +170,39 @@ describe("bacaHalamanProgram", () => {
     expect(r.halaman?.cerita).toContain("Alhamdulillah program ini berjalan.");
   });
 
+  it("halaman utama dialihkan (302) menjadi galat dan fetch memakai redirect manual", async () => {
+    const f = vi.fn(async (u: string | URL | Request, init?: RequestInit) => {
+      void init;
+      return String(u).endsWith("/story") ? resp(cerita) : resp("", 302);
+    });
+    const r = await bacaHalamanProgram("lama", { fetchImpl: f as unknown as typeof fetch });
+    expect(r).toEqual({
+      halaman: null,
+      galat: "Halaman program dialihkan oleh amalsholeh.com (kemungkinan slug berubah). Periksa slug program di Pengaturan.",
+    });
+    for (const c of f.mock.calls) expect((c[1] as RequestInit).redirect).toBe("manual");
+  });
+
+  it("/story dialihkan (302) memakai cerita halaman utama", async () => {
+    const f = vi.fn(async (u: string | URL | Request) =>
+      String(u).endsWith("/story") ? resp("", 302) : resp(utama()),
+    );
+    const r = await bacaHalamanProgram("s3", { fetchImpl: f as unknown as typeof fetch });
+    expect(r.galat).toBe("");
+    expect(r.halaman?.cerita).toBe("Kapan terakhir kali kita bersedekah?\nAlhamdulillah program ini berjalan.");
+  });
+
+  it("/story 200 tanpa Disclaimer memakai halaman utama dan tanpa donatur", async () => {
+    const tanpa = `<html><body><h2>Tentang Program</h2><p>Cerita</p><h3>Donatur</h3><p>Hamba Allah</p><p>${DOA}</p></body></html>`;
+    const f = vi.fn(async (u: string | URL | Request) =>
+      String(u).endsWith("/story") ? resp(tanpa) : resp(utama()),
+    );
+    const r = await bacaHalamanProgram("s4", { fetchImpl: f as unknown as typeof fetch });
+    expect(r.halaman?.cerita).toBe("Kapan terakhir kali kita bersedekah?\nAlhamdulillah program ini berjalan.");
+    expect(JSON.stringify(r)).not.toContain("Hamba Allah");
+    expect(JSON.stringify(r)).not.toContain("Promosi Doktoral");
+  });
+
   it("slug tidak valid tanpa fetch", async () => {
     const f = vi.fn();
     const r = await bacaHalamanProgram("../x", { fetchImpl: f as unknown as typeof fetch });

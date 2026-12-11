@@ -48,6 +48,12 @@ export async function GET(request: Request, ctx: { params: Promise<{ id: string 
         try {
           const drive = await createGoogleDriveGateway();
           const berkas = await drive.daftarGambar(p.folderKontenId, MAKS_FOTO);
+          if (berkas.length === 0) {
+            return {
+              foto: [],
+              fotoGalat: "Folder Link konten tidak berisi foto JPG, PNG, atau WebP (subfolder tidak dibaca).",
+            };
+          }
           return {
             foto: berkas.map((b) => ({ id: b.id, nama: b.nama, url: buatTautanBerkas(b.id), diubah: b.diubah })),
             fotoGalat: "",

@@ -115,6 +115,12 @@ describe("GET /api/agen/program/[id]", () => {
     expect(j.foto).toEqual([]);
     expect(j.fotoGalat).not.toBe("");
   });
+  it("folder tanpa gambar: fotoGalat menjelaskan", async () => {
+    daftarGambar.mockResolvedValue([]);
+    const j = await (await DETAIL(req(), ctx("A"))).json();
+    expect(j.foto).toEqual([]);
+    expect(j.fotoGalat).toBe("Folder Link konten tidak berisi foto JPG, PNG, atau WebP (subfolder tidak dibaca).");
+  });
   it("tanpa logo: mitra null", async () => {
     repo.getProgram.mockResolvedValue({ ...program, logoFileId: "" });
     expect((await (await DETAIL(req(), ctx("A"))).json()).logo.mitra).toBeNull();

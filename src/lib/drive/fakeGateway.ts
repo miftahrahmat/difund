@@ -1,4 +1,4 @@
-import type { BerkasDrive, DriveGateway } from "./gateway";
+import { BerkasTidakDitemukan, MAKS_UNDUH, MIME_GAMBAR, type BerkasDrive, type DriveGateway } from "./gateway";
 
 type Isi = { meta: BerkasDrive; data: Buffer; induk: string };
 
@@ -27,12 +27,14 @@ export function createFakeDriveGateway() {
     },
     async unduh(fileId) {
       const b = berkas.get(fileId);
-      if (!b) throw new Error("Berkas Google Drive tidak ditemukan atau tidak bisa diakses");
+      if (!b || !(MIME_GAMBAR as readonly string[]).includes(b.meta.mimeType) || b.meta.ukuran > MAKS_UNDUH) {
+        throw new BerkasTidakDitemukan();
+      }
       return { data: b.data, mimeType: b.meta.mimeType, nama: b.meta.nama };
     },
     async daftarGambar(folderId, maks) {
       return [...berkas.values()]
-        .filter((b) => b.induk === folderId && b.meta.mimeType.startsWith("image/"))
+        .filter((b) => b.induk === folderId && (MIME_GAMBAR as readonly string[]).includes(b.meta.mimeType))
         .map((b) => b.meta)
         .sort((a, b) => b.diubah.localeCompare(a.diubah))
         .slice(0, maks);

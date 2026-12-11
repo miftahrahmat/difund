@@ -83,6 +83,16 @@ describe("ConfigRepo", () => {
     });
   });
 
+  it("tanggal_mulai_iklan hanya ISO sah; serial atau teks lain menjadi kosong", async () => {
+    for (const [i, v] of [[1, 46327], [2, "01/11/2026"], [3, "2026-02-30"], [4, "2026-11-01"]] as const) {
+      await gw.appendRows(CFG, "Program", [
+        [`p${i}`, "P", "s", "1", "lead", "56", "", "TRUE", "", "", "", v, ""],
+      ]);
+    }
+    const hasil = Object.fromEntries((await repo.listPrograms()).map((p) => [p.id, p.tanggalMulaiIklan]));
+    expect(hasil).toMatchObject({ p1: "", p2: "", p3: "", p4: "2026-11-01" });
+  });
+
   it("upsertProgram menulis A-M, budget null jadi kosong", async () => {
     await repo.upsertProgram(sudan);
     const spy = vi.spyOn(gw, "writeRanges");

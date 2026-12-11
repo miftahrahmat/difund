@@ -14,7 +14,7 @@ export interface DriveGateway {
   cariAtauBuatFolder(nama: string, indukId: string): Promise<string>;
   unggah(b: { nama: string; mimeType: string; data: Buffer; indukId: string }): Promise<{ id: string }>;
   unduh(fileId: string): Promise<{ data: Buffer; mimeType: string; nama: string }>;
-  /** Hanya mimeType image/*, bukan yang di tempat sampah, terbaru dulu. */
+  /** Hanya JPEG, PNG, dan WebP, bukan yang di tempat sampah, terbaru dulu. */
   daftarGambar(folderId: string, maks: number): Promise<BerkasDrive[]>;
 }
 
@@ -61,6 +61,20 @@ export function petakanGalatDrive(err: unknown): unknown {
 
 const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
 
+export const MIME_GAMBAR = ["image/jpeg", "image/png", "image/webp"] as const;
+export const MAKS_UNDUH = 10 * 1024 * 1024;
+const SEMUA_DRIVE = { supportsAllDrives: true } as const;
+
+/** Hanya folder buatan Difund yang dipakai ulang (ditandai appProperties difund=1). */
+export function kueriFolderDifund(nama: string, indukId: string): string {
+  return `name = '${esc(nama)}' and '${esc(indukId)}' in parents and mimeType = 'application/vnd.google-apps.folder' and appProperties has { key='difund' and value='1' } and trashed = false`;
+}
+
+export function kueriGambar(folderId: string): string {
+  const mime = MIME_GAMBAR.map((m) => `mimeType = '${m}'`).join(" or ");
+  return `'${esc(folderId)}' in parents and (${mime}) and trashed = false`;
+}
+
 export async function createGoogleDriveGateway(): Promise<DriveGateway> {
   const auth = await getGoogleAuth();
   const api = google.drive({ version: "v3", auth });
@@ -68,10 +82,12 @@ export async function createGoogleDriveGateway(): Promise<DriveGateway> {
   const gw: DriveGateway = {
     async cariAtauBuatFolder(nama, indukId) {
       const res = await api.files.list({
-        q: `name = '${esc(nama)}' and '${esc(indukId)}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`,
+        q: kueriFolderDifund(nama, indukId),
         fields: "files(id)",
         spaces: "drive",
         pageSize: 1,
+        ...SEMUA_DRIVE,
+        includeItemsFromAllDrives: true,
       });
       const ada = res.data.files?.[0]?.id;
       if (ada) return ada;
@@ -80,8 +96,10 @@ export async function createGoogleDriveGateway(): Promise<DriveGateway> {
           name: nama,
           mimeType: "application/vnd.google-apps.folder",
           parents: [indukId],
+          appProperties: { difund: "1" },
         },
         fields: "id",
+        ...SEMUA_DRIVE,
       });
       if (!baru.data.id) throw new Error("Google Drive tidak mengembalikan ID folder baru");
       return baru.data.id;
@@ -93,31 +111,39 @@ export async function createGoogleDriveGateway(): Promise<DriveGateway> {
         requestBody: { name: nama, parents: [indukId] },
         media: { mimeType, body: Readable.from(data) },
         fields: "id",
+        ...SEMUA_DRIVE,
       });
       if (!res.data.id) throw new Error("Google Drive tidak mengembalikan ID berkas baru");
       return { id: res.data.id };
     },
 
     async unduh(fileId) {
-      const meta = await api.files.get({ fileId, fields: "name,mimeType" });
+      const meta = await api.files.get({ fileId, fields: "name,mimeType,size", ...SEMUA_DRIVE });
+      const mimeType = meta.data.mimeType ?? "";
+      // Jangan mengunduh berkas non-gambar atau terlalu besar.
+      if (!(MIME_GAMBAR as readonly string[]).includes(mimeType) || Number(meta.data.size ?? 0) > MAKS_UNDUH) {
+        throw new BerkasTidakDitemukan();
+      }
       const res = await api.files.get(
-        { fileId, alt: "media" },
+        { fileId, alt: "media", ...SEMUA_DRIVE },
         { responseType: "arraybuffer" },
       );
       return {
         data: Buffer.from(res.data as unknown as ArrayBuffer),
-        mimeType: meta.data.mimeType ?? "application/octet-stream",
+        mimeType,
         nama: meta.data.name ?? "",
       };
     },
 
     async daftarGambar(folderId, maks) {
       const res = await api.files.list({
-        q: `'${esc(folderId)}' in parents and mimeType contains 'image/' and trashed = false`,
+        q: kueriGambar(folderId),
         fields: "files(id,name,mimeType,size,modifiedTime)",
         orderBy: "modifiedTime desc",
         pageSize: maks,
         spaces: "drive",
+        ...SEMUA_DRIVE,
+        includeItemsFromAllDrives: true,
       });
       return (res.data.files ?? []).map((f) => ({
         id: f.id ?? "",

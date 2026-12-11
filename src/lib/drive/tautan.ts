@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { getEnv } from "../env";
 
-const UMUR_DETIK = 3600;
+const JAM = 3600;
 
 function kunci(): Buffer {
   return createHmac("sha256", Buffer.from(getEnv().TOKEN_ENC_KEY, "hex")).update("berkas-v1").digest();
@@ -11,9 +11,12 @@ function tanda(fileId: string, exp: string): Buffer {
   return createHmac("sha256", kunci()).update(`${fileId}.${exp}`).digest();
 }
 
-/** `now` dalam milidetik; exp dalam detik. */
+/**
+ * `now` dalam milidetik; exp dalam detik. Kedaluwarsa dibulatkan ke batas jam
+ * (berlaku 1 sampai 2 jam) supaya tautan stabil dalam satu jam dan bisa di-cache peramban.
+ */
 export function buatTautanBerkas(fileId: string, now: number = Date.now()): string {
-  const exp = String(Math.floor(now / 1000) + UMUR_DETIK);
+  const exp = String((Math.floor(now / 1000 / JAM) + 2) * JAM);
   const sig = tanda(fileId, exp).toString("hex");
   return `${getEnv().DIFUND_URL}/api/berkas/${encodeURIComponent(fileId)}?exp=${exp}&sig=${sig}`;
 }
