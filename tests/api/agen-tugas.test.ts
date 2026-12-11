@@ -151,7 +151,46 @@ describe("POST /api/agen/tugas", () => {
   });
 });
 
+describe("batas kewenangan agen (POST sub-tugas)", () => {
+  it("409 di bawah induk disetujui atau dibatalkan; jumlah baris tetap", async () => {
+    const a = await buatTugas("disetujui");
+    const b = await buatTugas("dibatalkan");
+    for (const i of [a, b]) {
+      const res = await POST(send("POST", subBody(i.id)));
+      expect(res.status).toBe(409);
+    }
+    expect(await repos.tugas.list()).toHaveLength(2);
+  });
+  it("409 untuk sub-tugas ke-11; jumlah baris tetap", async () => {
+    const i = await buatTugas();
+    for (let n = 0; n < 10; n++) expect((await POST(send("POST", subBody(i.id)))).status).toBe(201);
+    const res = await POST(send("POST", subBody(i.id)));
+    expect(res.status).toBe(409);
+    expect(await repos.tugas.list()).toHaveLength(11);
+  });
+  it("status, keputusanId, dan programId palsu di body diabaikan", async () => {
+    const i = await buatTugas();
+    const res = await POST(
+      send("POST", { ...subBody(i.id), status: "disetujui", keputusanId: "kep_palsu", programId: "Z" }),
+    );
+    expect(res.status).toBe(201);
+    const { tugas } = await res.json();
+    const tersimpan = await repos.tugas.get(tugas.id);
+    expect(tersimpan).toMatchObject({ status: "antre", keputusanId: "kep_x", programId: "A", indukId: i.id });
+  });
+});
+
 describe("PATCH /api/agen/tugas/[id]", () => {
+  it("409 untuk status dikerjakan dan hasil pada tugas disetujui; baris tidak berubah", async () => {
+    const t = await buatTugas("disetujui");
+    const sebelum = gw.snapshot(CFG, "Tugas");
+    for (const body of [{ status: "dikerjakan" }, { hasil: "x" }]) {
+      const res = await PATCH(send("PATCH", body, TOKEN, `/${t.id}`), params(t.id));
+      expect(res.status).toBe(409);
+    }
+    expect(gw.snapshot(CFG, "Tugas")).toEqual(sebelum);
+    expect(await repos.riwayat.list()).toEqual([]);
+  });
   it("400 untuk status disetujui (ditolak skema); baris tidak berubah", async () => {
     const t = await buatTugas("menunggu persetujuan");
     for (const status of ["disetujui", "revisi", "dibatalkan"]) {
@@ -170,6 +209,9 @@ describe("PATCH /api/agen/tugas/[id]", () => {
     expect(await res.json()).toEqual({
       error: "Perubahan status tidak diizinkan",
     });
+    const tersimpan = await repos.tugas.get(t.id);
+    expect(tersimpan?.status).toBe("menunggu persetujuan");
+    expect(tersimpan?.hasil).toBe("");
   });
   it("oleh:'pemilik' di body tetap diperlakukan sebagai agen", async () => {
     const t = await buatTugas("menunggu persetujuan");

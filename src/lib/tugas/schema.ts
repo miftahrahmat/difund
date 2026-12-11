@@ -54,7 +54,7 @@ const editKeputusanSchema = z.object({
 
 const subTugasSchema = z.object({
   indukId: wajib(100, "Induk"),
-  jenis,
+  jenis: jenis.refine((j) => j !== "umum", { message: "Sub-tugas tidak boleh berjenis umum" }),
   peran,
   judul: wajib(160, "Judul"),
   isi: opsional(5000, "Isi"),

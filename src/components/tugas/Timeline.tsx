@@ -4,13 +4,13 @@ import type { LangkahTimeline } from "../../lib/tugas/timeline";
 import { waktuLabel } from "../../lib/laporan/tampil";
 import { card } from "../ui";
 
-function labelStatus(s: string): string {
+export function labelStatus(s: string): string {
   if ((KEPUTUSAN_STATUS as readonly string[]).includes(s)) return labelStatusKeputusan(s as KeputusanStatus);
   if ((TUGAS_STATUS as readonly string[]).includes(s)) return labelStatusTugas(s as TugasStatus);
   return s;
 }
 
-const labelPelaku = (p: string) => (p === "pemilik" ? "Pemilik" : p);
+export const labelPelaku = (p: string) => (p === "pemilik" ? "Pemilik" : p);
 
 export function Timeline({ lewat, belum }: { lewat: LangkahTimeline[]; belum: Tugas[] }) {
   return (

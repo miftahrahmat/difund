@@ -137,13 +137,64 @@ describe("konfirmasi / tolak", () => {
     expect(await r.keputusan.list()).toHaveLength(2);
   });
 
-  it("buatKeputusanPemilik → dikonfirmasi langsung, tugas dan riwayat", async () => {
+  it("buatKeputusanPemilik → dikonfirmasi langsung, tugas dan riwayat (usulan lalu dikonfirmasi)", async () => {
     const { keputusan, tugas } = await buatKeputusanPemilik(r, { ...input, rapatId: "" });
     expect(keputusan).toMatchObject({ status: "dikonfirmasi", oleh: "pemilik" });
     expect(tugas).toHaveLength(2);
     const rw = await r.riwayat.list();
-    expect(rw).toHaveLength(3);
-    expect(rw.find((x) => x.objekId === keputusan.id)).toMatchObject({ dari: "", ke: "dikonfirmasi", pelaku: "pemilik" });
+    expect(rw).toHaveLength(4);
+    expect(rw.filter((x) => x.objekId === keputusan.id).map((x) => [x.dari, x.ke, x.pelaku])).toEqual([
+      ["", "usulan", "pemilik"],
+      ["usulan", "dikonfirmasi", "pemilik"],
+    ]);
+  });
+
+  it("buatKeputusanPemilik dengan laporanId → laporan sudah dibahas", async () => {
+    const lap = await r.laporan.create({
+      programId: "sudan", dari: "2026-12-01", sampai: "2026-12-07", judul: "L", status: "siap dibahas",
+      isi: { ringkasan: "x", temuan: [], usulan: [] },
+    });
+    await buatKeputusanPemilik(r, { ...input, rapatId: "", laporanId: lap.id });
+    expect((await r.laporan.get(lap.id))!.status).toBe("sudah dibahas");
+  });
+
+  it("usulkan: teks sama dengan huruf besar atau spasi berbeda → duplikat", async () => {
+    await usulkanKeputusan(r, input);
+    await expect(
+      usulkanKeputusan(r, { ...input, teks: "  tambah   KONTEN usia 35–54 " }),
+    ).rejects.toThrow(new AlurTidakBoleh("Keputusan ini sudah ada"));
+    expect(await r.keputusan.list()).toHaveLength(1);
+  });
+
+  it("tolak keputusan yang sudah punya tugas → ditolak, status tetap usulan", async () => {
+    const k = await usulkanKeputusan(r, input);
+    const asli = gw.writeRanges.bind(gw);
+    gw.writeRanges = async (...a: Parameters<typeof asli>) => {
+      if (a[1].some((d) => d.range.includes("Keputusan"))) throw new Error("gagal tulis");
+      return asli(...a);
+    };
+    await expect(konfirmasiKeputusan(r, k.id)).rejects.toThrow("gagal tulis");
+    gw.writeRanges = asli;
+    await expect(tolakKeputusan(r, k.id)).rejects.toThrow(
+      new AlurTidakBoleh("Keputusan sudah punya tugas, konfirmasi ulang"),
+    );
+    expect((await r.keputusan.get(k.id))!.status).toBe("usulan");
+  });
+
+  it("konfirmasi ulang dengan edit rencana berbeda memakai tugas yang sudah ada untuk rencana", async () => {
+    const k = await usulkanKeputusan(r, input);
+    const asli = gw.writeRanges.bind(gw);
+    gw.writeRanges = async (...a: Parameters<typeof asli>) => {
+      if (a[1].some((d) => d.range.includes("Keputusan"))) throw new Error("gagal tulis");
+      return asli(...a);
+    };
+    await expect(konfirmasiKeputusan(r, k.id)).rejects.toThrow("gagal tulis");
+    gw.writeRanges = asli;
+    const edit = [{ jenis: "brief" as const, peran: "strategi" as const, judul: "Brief lain" }];
+    const hasil = await konfirmasiKeputusan(r, k.id, { rencana: edit });
+    expect(await jmlTugas()).toBe(2);
+    expect(hasil!.keputusan.rencana).toEqual(rencana);
+    expect((await r.keputusan.get(k.id))!.rencana).toEqual(rencana);
   });
 });
 
@@ -168,6 +219,30 @@ describe("sub-tugas", () => {
     const s = (await buatSubTugas(r, sub(p.id)))!;
     expect(s).toMatchObject({ keputusanId: "kep_x", programId: "sudan", status: "antre", indukId: p.id });
     expect((await r.riwayat.list())[0]).toMatchObject({ objek: "tugas", objekId: s.id, dari: "", ke: "antre", pelaku: "strategi" });
+  });
+});
+
+describe("batalkan induk", () => {
+  it("membatalkan sub-tugas yang belum final, riwayat pelaku pemilik dengan catatan", async () => {
+    const p = await induk("dikerjakan");
+    const a = (await buatSubTugas(r, sub(p.id)))!;
+    const b = (await buatSubTugas(r, sub(p.id)))!;
+    const c = (await buatSubTugas(r, sub(p.id)))!;
+    await r.tugas.update(b.id, { status: "disetujui" });
+    await ubahTugasAgen(r, c.id, { status: "dikerjakan" });
+    await ubahStatusTugasPemilik(r, p.id, "dibatalkan");
+    expect((await r.tugas.get(a.id))!.status).toBe("dibatalkan");
+    expect((await r.tugas.get(b.id))!.status).toBe("disetujui");
+    expect((await r.tugas.get(c.id))!.status).toBe("dibatalkan");
+    const rw = (await r.riwayat.list()).filter((x) => x.catatan === "Induk dibatalkan");
+    expect(rw.map((x) => x.objekId).sort()).toEqual([a.id, c.id].sort());
+    expect(rw.every((x) => x.ke === "dibatalkan" && x.pelaku === "pemilik")).toBe(true);
+  });
+  it("membatalkan sub-tugas tidak menyentuh yang lain", async () => {
+    const p = await induk("dikerjakan");
+    const a = (await buatSubTugas(r, sub(p.id)))!;
+    await ubahStatusTugasPemilik(r, a.id, "dibatalkan");
+    expect((await r.tugas.get(p.id))!.status).toBe("dikerjakan");
   });
 });
 

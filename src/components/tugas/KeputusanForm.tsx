@@ -39,6 +39,7 @@ const barisBaru = (r?: RencanaTugas): Baris => ({
 
 export function KeputusanForm(props: Props) {
   const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
   const [pending, start] = useTransition();
   const sibuk = useRef(false);
   const [error, setError] = useState<string | null>(null);
@@ -83,6 +84,7 @@ export function KeputusanForm(props: Props) {
 
   function konfirmasi() {
     if (props.mode !== "sunting") return;
+    if (!window.confirm("Konfirmasi keputusan ini? Tugas akan dibuat dan dikerjakan agen.")) return;
     kirim(async () => {
       const r = await konfirmasiKeputusanAction(props.id, { teks, kutipan, rencana: rencana() });
       return r.ok ? { ok: true, selesai: () => router.refresh() } : r;
@@ -100,10 +102,11 @@ export function KeputusanForm(props: Props) {
 
   return (
     <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (props.mode === "baru") simpanBaru();
-        else konfirmasi();
+      ref={formRef}
+      onSubmit={(e) => e.preventDefault()}
+      onKeyDown={(e) => {
+        // Enter di kolom isian tidak boleh menyimpan atau mengonfirmasi tanpa peringatan
+        if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") e.preventDefault();
       }}
       className="flex flex-col gap-5"
     >
@@ -220,14 +223,24 @@ export function KeputusanForm(props: Props) {
 
       {props.mode === "baru" ? (
         <div>
-          <button type="submit" disabled={pending} className={btnPrimary}>
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => formRef.current?.reportValidity() && simpanBaru()}
+            className={btnPrimary}
+          >
             {pending ? "Menyimpan…" : "Simpan keputusan"}
           </button>
         </div>
       ) : (
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <button type="submit" disabled={pending} className={btnPrimary}>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => formRef.current?.reportValidity() && konfirmasi()}
+              className={btnPrimary}
+            >
               {pending ? "Memproses…" : "Konfirmasi"}
             </button>
             <button type="button" disabled={pending} onClick={tolak} className={btnSecondary}>

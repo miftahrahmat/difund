@@ -6,6 +6,7 @@ import { paragraf, waktuLabel } from "../../lib/laporan/tampil";
 import { Chip, PageHeader, btnPrimary, card } from "../ui";
 import { NADA } from "./KeputusanView";
 import { PersetujuanForm } from "./PersetujuanForm";
+import { labelPelaku, labelStatus } from "./Timeline";
 
 const KOLOM: KolomPapan[] = ["Antre", "Dikerjakan", "Revisi", "Menunggu kamu", "Selesai"];
 
@@ -68,7 +69,7 @@ export function TugasOverviewView({
               <li key={k.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm">
                 <div className="flex min-w-0 flex-col">
                   <Link href={`/tugas/keputusan/${k.id}`} className="break-words font-medium">{k.teks}</Link>
-                  <span className="break-words text-xs text-muted">Usulan keputusan · {nama(namaProgram, k.programId)}</span>
+                  <span className="break-words text-xs text-muted">Usulan keputusan · {k.rapatJudul || "Dicatat pemilik"} · {nama(namaProgram, k.programId)}</span>
                 </div>
               </li>
             ))}
@@ -240,7 +241,7 @@ export function TugasDetailView({
                 <li key={i} className="flex min-w-0 flex-col gap-0.5">
                   <span className="text-xs text-muted">{waktuLabel(r.waktu)} WIB</span>
                   <span className="break-words">
-                    {r.dari ? `${r.dari} → ${r.ke}` : `Dibuat sebagai ${r.ke}`} · {r.pelaku === "pemilik" ? "Pemilik" : r.pelaku}
+                    {r.dari ? `${labelStatus(r.dari)} → ${labelStatus(r.ke)}` : `Dibuat sebagai ${labelStatus(r.ke)}`} · {labelPelaku(r.pelaku)}
                   </span>
                   {r.catatan && <span className="break-words text-muted">Catatan: {r.catatan}</span>}
                 </li>

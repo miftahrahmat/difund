@@ -107,6 +107,17 @@ describe("POST /api/agen/keputusan", () => {
     expect(keputusan.status).toBe("usulan");
     expect(keputusan.oleh).toBe("agen");
   });
+  it("status dan oleh palsu di body diabaikan: usulan, agen, tanpa tugas, riwayat strategi", async () => {
+    const res = await POST(post({ ...baru, status: "dikonfirmasi", oleh: "pemilik" }));
+    expect(res.status).toBe(201);
+    const { keputusan } = await res.json();
+    const tersimpan = await repos.keputusan.get(keputusan.id);
+    expect(tersimpan).toMatchObject({ status: "usulan", oleh: "agen" });
+    expect(await repos.tugas.list()).toEqual([]);
+    const rw = await repos.riwayat.list();
+    expect(rw).toHaveLength(1);
+    expect(rw[0]).toMatchObject({ dari: "", ke: "usulan", pelaku: "strategi" });
+  });
   it("400 tanpa rencana", async () => {
     const { rencana: _r, ...tanpa } = baru;
     void _r;

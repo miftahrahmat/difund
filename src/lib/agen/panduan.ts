@@ -153,7 +153,7 @@ Dipakai bila prompt sesi berbunyi "jalankan bagian Pekerja". Urutannya: Memprose
 ## Memproses rapat
 
 1. Lewat konektor Claude Meetings, cari rapat 3 hari terakhir yang judulnya memuat "iklan" (tidak peka huruf besar).
-2. Untuk tiap rapat, \`GET /api/agen/keputusan?rapat=<id rapat>\`. Kalau sudah ada keputusan untuk rapat itu, kirim hanya keputusan yang \`teks\`-nya belum ada di antara hasilnya. Respons 409 "Keputusan ini sudah ada" berarti lewati keputusan itu. Rapat tanpa keputusan yang menyangkut iklan dilewati saja.
+2. Untuk tiap rapat, \`GET /api/agen/keputusan?rapat=<id rapat>\`. Bandingkan menurut makna, bukan kata per kata, dengan SEMUA keputusan rapat itu, termasuk yang ditolak dan yang sudah dikonfirmasi. Kirim hanya keputusan yang jelas belum tercakup. Kalau ragu, jangan kirim. Respons 409 "Keputusan ini sudah ada" berarti lewati keputusan itu. Rapat tanpa keputusan yang menyangkut iklan dilewati saja.
 3. Untuk tiap keputusan rapat yang menyangkut iklan, kirim \`POST /api/agen/keputusan\`:
    - \`programId\` dari \`GET /api/agen/program\`;
    - \`rapatId\` dan \`rapatJudul\` dari rapat (maks 200 karakter);
@@ -169,13 +169,14 @@ Dipakai bila prompt sesi berbunyi "jalankan bagian Pekerja". Urutannya: Memprose
 
 1. \`GET /api/agen/tugas?status=antre,dikerjakan,revisi\`.
 2. Untuk tiap tugas, mulai dengan \`GET /api/agen/tugas/<id>\` untuk membaca \`subTugas\` dan \`catatanPemilik\`. Lalu:
-   - \`umum\` tanpa sub-tugas: buat sub-tugas dengan \`POST /api/agen/tugas\` (\`indukId\`, \`jenis\`, \`peran\`, \`judul\`, \`isi\`; maks 10 per induk), lalu \`PATCH\` induk ke \`dikerjakan\`.
-   - \`umum\` yang sudah punya sub-tugas: jangan pecah ulang. Kalau semua sub-tugas \`disetujui\` atau \`dibatalkan\` dan minimal satu \`disetujui\`, tulis ringkasan di \`hasil\` dan \`PATCH\` ke \`menunggu persetujuan\`. Kalau belum, biarkan dan catat di ringkasan akhir sebagai "dilewati: menunggu sub-tugas".
-   - \`umum\` berstatus \`revisi\`: baca \`catatanPemilik\`, sesuaikan atau tambah sub-tugas dalam batas 10 (jangan pernah menduplikasi \`judul\` sub-tugas yang sudah ada), lalu lanjutkan seperti dua butir di atas.
-   - Sub-tugas hanya boleh berjenis \`brief\`, \`copy\`, atau \`storyboard video\` pada tahap ini. Kebutuhan yang memerlukan gambar atau perubahan di Meta ditulis di \`hasil\` tugas induk sebagai catatan untuk pemilik dan disebut di akhir sesi.
+   - \`umum\` tanpa sub-tugas: buat sub-tugas dengan \`POST /api/agen/tugas\` (\`indukId\`, \`jenis\`, \`peran\`, \`judul\`, \`isi\`; maks 10 per induk), lalu \`PATCH\` induk ke \`dikerjakan\`. Sebelum mengirim ulang \`POST\` sub-tugas setelah respons 5xx, \`GET /api/agen/tugas/<id induk>\` dan jangan kirim bila \`judul\` yang sama sudah ada.
+   - \`umum\` yang sudah punya sub-tugas: jangan pecah ulang. Kalau semua sub-tugas \`disetujui\` atau \`dibatalkan\` dan minimal satu \`disetujui\`, tulis ringkasan di \`hasil\` dan \`PATCH\` ke \`menunggu persetujuan\`. Bila semua sub-tugas \`dibatalkan\`, tulis catatan di \`hasil\` dan \`PATCH\` ke \`menunggu persetujuan\` agar pemilik yang memutuskan. Kalau belum, biarkan dan catat di ringkasan akhir sebagai "dilewati: menunggu sub-tugas".
+   - \`umum\` berstatus \`revisi\`: baca \`catatanPemilik\`, sesuaikan atau tambah sub-tugas dalam batas 10 (jangan pernah menduplikasi \`judul\` sub-tugas yang sudah ada), lalu lanjutkan seperti butir di atas. \`hasil\` baru harus menjawab \`catatanPemilik\`; kalau perlu pekerjaan baru, tambahkan sub-tugas dulu.
+   - Sub-tugas hanya boleh berjenis \`brief\`, \`copy\`, atau \`storyboard video\` pada tahap ini. Kebutuhan yang memerlukan gambar atau perubahan di Meta ditulis di \`hasil\` tugas induk sebagai catatan untuk pemilik dan disebut di akhir sesi. Saat menulis ringkasan akhir ke \`hasil\` induk, catatan kebutuhan gambar atau Meta tetap ditulis di \`hasil\` induk.
    - \`brief\`, \`copy\`, \`storyboard video\` (berstatus \`antre\`, \`dikerjakan\` sisa sesi sebelumnya, atau \`revisi\`): ubah ke \`dikerjakan\` bila belum, tulis hasil dalam Markdown di \`hasil\` (maks 20000 karakter), lalu \`PATCH\` ke \`menunggu persetujuan\`. Untuk \`revisi\`, baca \`catatanPemilik\` dan perbaiki \`hasil\`.
    - \`konten gambar\`, \`iklan baru\`, \`jeda iklan\`, \`ubah anggaran\`: belum didukung pada tahap ini. Biarkan \`antre\` dan sebut sekali di akhir sesi.
-3. Jangan mengubah tugas yang \`menunggu persetujuan\`, \`disetujui\`, atau \`dibatalkan\`. Tugas itu urusan pemilik.
+3. Sub-tugas (\`brief\`, \`copy\`, \`storyboard video\`) yang kamu buat di sesi ini kerjakan langsung di sesi yang sama, sebelum pindah ke tugas berikutnya. Setelah daftar selesai, ulangi langkah 1 satu kali dan proses tugas baru yang muncul (hanya sekali).
+4. Jangan mengubah tugas yang \`menunggu persetujuan\`, \`disetujui\`, atau \`dibatalkan\`. Tugas itu urusan pemilik.
 
 ## Aturan isi tugas
 

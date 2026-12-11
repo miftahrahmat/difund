@@ -89,4 +89,20 @@ describe("PANDUAN", () => {
     expect(PANDUAN).toContain("jangan pecah ulang");
     expect(PANDUAN).toContain("dilewati: menunggu sub-tugas");
   });
+  it("sub-tugas buatan sesi dikerjakan langsung dan daftar diperiksa ulang sekali", () => {
+    expect(PANDUAN).toContain("kerjakan langsung di sesi yang sama");
+    expect(PANDUAN).toContain("ulangi langkah 1 satu kali");
+  });
+  it("membandingkan keputusan menurut makna, termasuk yang ditolak", () => {
+    expect(PANDUAN).toContain("bukan kata per kata");
+    expect(PANDUAN).toContain("termasuk yang ditolak");
+  });
+  it("memeriksa sub-tugas sebelum mengirim ulang setelah 5xx", () => {
+    expect(PANDUAN).toContain("jangan kirim bila `judul` yang sama sudah ada");
+  });
+  it("aturan umum: revisi, semua sub-tugas dibatalkan, dan catatan kebutuhan", () => {
+    expect(PANDUAN).toContain("`hasil` baru harus menjawab `catatanPemilik`");
+    expect(PANDUAN).toContain("semua sub-tugas `dibatalkan`");
+    expect(PANDUAN).toContain("catatan kebutuhan gambar atau Meta tetap ditulis di `hasil` induk");
+  });
 });

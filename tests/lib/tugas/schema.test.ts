@@ -84,6 +84,12 @@ describe("parseSubTugasAgen", () => {
       parseSubTugasAgen({ indukId: "t", jenis: "brief", peran: "strategi", judul: "B", isi: "a@b.co" }),
     ).toEqual(PRIBADI);
   });
+  it("jenis umum ditolak", () => {
+    expect(parseSubTugasAgen({ indukId: "tgs_aaaaaaaa", jenis: "umum", peran: "strategi", judul: "B" })).toEqual({
+      ok: false,
+      error: "Sub-tugas tidak boleh berjenis umum",
+    });
+  });
   it("konstanta", () => expect(MAKS_SUB_TUGAS).toBe(10));
 });
 

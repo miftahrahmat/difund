@@ -79,6 +79,8 @@ async function ubahTugas(id: string, ke: TugasStatus, catatan?: string): Promise
   return jalankan(async (r) => {
     const hasil = await ubahStatusTugasPemilik(r, id, ke, catatan);
     if (!hasil) return { ok: false, error: TIDAK_ADA };
+    // pembatalan induk ikut membatalkan sub-tugas: segarkan semua halaman /tugas
+    if (ke === "dibatalkan") revalidatePath("/tugas", "layout");
     revalidatePath("/tugas");
     revalidatePath(`/tugas/${id}`);
     if (hasil.keputusanId) revalidatePath(`/tugas/keputusan/${hasil.keputusanId}`);
