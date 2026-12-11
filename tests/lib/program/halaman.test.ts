@@ -34,6 +34,34 @@ const cerita = `<html><head><title>Tentang Sedekah Rutin Setiap Subuh - Amalshol
 <p>Disclaimer : Informasi dan opini yang tertulis adalah tanggung jawab penggalang. Laporkan</p>
 </body></html>`;
 
+describe("uraiHalaman batas blok", () => {
+  it("tanpa batas setelah Tentang Program, cerita kosong dan tanpa donatur", () => {
+    const html = `<h3 class="a">Tentang Program</h3><div><p>Isi</p>Hamba Allah ${DOA}</div>`;
+    const h = uraiHalaman(html, null, "u");
+    expect(h.cerita).toBe("");
+    expect(JSON.stringify(h)).not.toContain("Hamba Allah");
+  });
+
+  it("blok tanpa <p> menghasilkan cerita kosong", () => {
+    const html = `<h3>Tentang Program</h3><div>Hamba Allah</div><h3>Donatur</h3>`;
+    const h = uraiHalaman(html, null, "u");
+    expect(h.cerita).toBe("");
+  });
+
+  it("mitra kosong bila h3 berikutnya adalah judul seksi", () => {
+    const html = `<h3>Informasi Mitra</h3><h3 class="x">Tentang Program</h3><p>x</p>`;
+    expect(uraiHalaman(html, null, "u").mitra).toBe("");
+    const html2 = `<h3>Informasi Mitra</h3><h3>Donatur</h3>`;
+    expect(uraiHalaman(html2, null, "u").mitra).toBe("");
+  });
+
+  it("memotong pada batas code point", () => {
+    const p = `<p>${"a".repeat(5999)}\u{1F600}</p>`;
+    const c = uraiHalaman(utama(p), null, "u").cerita;
+    expect(c).toBe("a".repeat(5999));
+  });
+});
+
 describe("uraiHalaman", () => {
   it("mengurai fakta program", () => {
     const h = uraiHalaman(utama(), cerita, "https://www.amalsholeh.com/slug");

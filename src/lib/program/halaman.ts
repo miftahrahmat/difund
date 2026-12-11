@@ -69,11 +69,10 @@ function ceritaDariCerita(html: string): string {
 function ceritaDariUtama(html: string): string {
   const m = /<h3\b[^>]*>\s*Tentang Program\s*<\/h3>/i.exec(html);
   if (!m) return "";
-  let blok = html.slice(m.index + m[0].length);
+  const blok = html.slice(m.index + m[0].length);
   const batas = [blok.search(/id\s*=\s*["']btn-donate["']/i), blok.search(/<h3\b/i)].filter((i) => i >= 0);
-  if (batas.length) blok = blok.slice(0, Math.min(...batas));
-  const ps = paragraf(blok);
-  return ps.length ? ps.join("\n") : teks(blok);
+  if (!batas.length) return "";
+  return paragraf(blok.slice(0, Math.min(...batas))).join("\n");
 }
 
 export function uraiHalaman(
@@ -93,12 +92,16 @@ export function uraiHalaman(
   if (im) {
     const sisa = htmlUtama.slice(im.index + im[0].length, im.index + im[0].length + 3000);
     const h = /<h3\b[^>]*>([\s\S]*?)<\/h3>/i.exec(sisa);
-    if (h) mitra = teks(h[1]);
+    if (h) {
+      const kandidat = teks(h[1]);
+      if (!/^(Tentang Program|Fundraiser|Berita Terbaru|Donatur)$/i.test(kandidat)) mitra = kandidat;
+    }
   }
 
   let cerita = htmlCerita ? ceritaDariCerita(htmlCerita) : "";
   if (!cerita) cerita = ceritaDariUtama(htmlUtama);
   cerita = cerita.slice(0, MAKS_CERITA);
+  if (/[\uD800-\uDBFF]$/.test(cerita)) cerita = cerita.slice(0, -1);
 
   return { url, judul, tagline, danaTersedia, mitra, cerita };
 }
