@@ -131,4 +131,8 @@ describe("PANDUAN", () => {
     expect(PANDUAN).toContain('bagian "Mengerjakan konten gambar"');
     expect(PANDUAN).toContain('bagian "Info program"');
   });
+  it("galat konten gambar: 5xx cek versi dulu, 400 ukuran ekspor ulang", () => {
+    expect(PANDUAN).toContain("5xx dari `POST` konten: `GET /api/agen/tugas/<id>/konten` dulu; kirim ulang hanya bila versi baru belum ada.");
+    expect(PANDUAN).toContain("400 karena ukuran tidak sesuai: ubah ukuran desain (1080×1080 atau 1080×1920), ekspor ulang, lalu kirim sekali lagi.");
+  });
 });

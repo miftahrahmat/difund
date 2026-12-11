@@ -178,7 +178,7 @@ Dipakai bila prompt sesi berbunyi "jalankan bagian Pekerja". Urutannya: Memprose
    - Sub-tugas hanya boleh berjenis \`brief\`, \`copy\`, atau \`storyboard video\` pada tahap ini. Kebutuhan yang memerlukan gambar atau perubahan di Meta ditulis di \`hasil\` tugas induk sebagai catatan untuk pemilik dan disebut di akhir sesi. Saat menulis ringkasan akhir ke \`hasil\` induk, catatan kebutuhan gambar atau Meta tetap ditulis di \`hasil\` induk.
    - \`brief\`, \`copy\`, \`storyboard video\` (baca bagian "Info program" lebih dulu untuk fakta program; berstatus \`antre\`, \`dikerjakan\` sisa sesi sebelumnya, atau \`revisi\`): ubah ke \`dikerjakan\` bila belum, tulis hasil dalam Markdown di \`hasil\` (maks 20000 karakter), lalu \`PATCH\` ke \`menunggu persetujuan\`. Untuk \`revisi\`, baca \`catatanPemilik\` dan perbaiki \`hasil\`.
    - \`konten gambar\` (berstatus \`antre\`, \`dikerjakan\`, atau \`revisi\`): kerjakan dengan bagian "Mengerjakan konten gambar".
-  - \`iklan baru\`, \`jeda iklan\`, \`ubah anggaran\`: belum didukung pada tahap ini. Biarkan \`antre\` dan sebut sekali di akhir sesi.
+   - \`iklan baru\`, \`jeda iklan\`, \`ubah anggaran\`: belum didukung pada tahap ini. Biarkan \`antre\` dan sebut sekali di akhir sesi.
 3. Sub-tugas (\`brief\`, \`copy\`, \`storyboard video\`) yang kamu buat di sesi ini kerjakan langsung di sesi yang sama, sebelum pindah ke tugas berikutnya. Setelah daftar selesai, ulangi langkah 1 satu kali dan proses tugas baru yang muncul (hanya sekali).
 4. Jangan mengubah tugas yang \`menunggu persetujuan\`, \`disetujui\`, atau \`dibatalkan\`. Tugas itu urusan pemilik.
 
@@ -231,6 +231,8 @@ Untuk revisi: baca \`catatanPemilik\`, perbaiki desain, ekspor, \`POST\` konten 
 
 - \`foto\` kosong atau ada \`fotoGalat\`: buat desain tipografi atau ilustrasi saja, dan tulis alasannya di \`hasil\`.
 - 400 dari \`POST\` konten: baca pesannya. Bila tautan ekspor kedaluwarsa atau ditolak, ekspor ulang, lalu kirim sekali lagi.
+- 400 karena ukuran tidak sesuai: ubah ukuran desain (1080×1080 atau 1080×1920), ekspor ulang, lalu kirim sekali lagi.
+- 5xx dari \`POST\` konten: \`GET /api/agen/tugas/<id>/konten\` dulu; kirim ulang hanya bila versi baru belum ada.
 
 ## Aturan isi tugas
 
