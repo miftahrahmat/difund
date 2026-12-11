@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { ErrorBox } from "./ErrorBox";
+import { Chip, btnPrimary, btnSecondary, card, checkbox, field, fieldLabel, td, th } from "./ui";
 import { canPull, readList, selectionKey } from "../app/(admin)/tarik/selection";
 
-type ProgramOpt = { id: string; nama: string };
+type ProgramOpt = { id: string; nama: string; aktif?: boolean };
 type Preview = { programId: string; changedCells: number; error?: string };
 type Result = { programId: string; status: string; pesan: string; rowsWritten: number };
 
@@ -71,87 +72,140 @@ export function TarikForm({ programs, defaultDate }: { programs: ProgramOpt[]; d
     else setError(BAD_RESPONSE);
   }
 
-  const field = "rounded border border-gray-300 px-3 py-2 text-sm";
+  const nPreviewErrors = preview?.items.filter((p) => p.error).length ?? 0;
+  const hint =
+    selected.length === 0
+      ? "Pilih minimal satu program."
+      : !ready && busy === null
+        ? "Jalankan pratinjau dulu sebelum menarik data."
+        : "";
 
   return (
-    <div className="space-y-4">
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">Program</legend>
-        {programs.length === 0 && <p className="text-sm text-gray-600">Belum ada program. Tambahkan di Pengaturan.</p>}
-        {programs.map((p) => (
-          <label key={p.id} className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              disabled={busy !== null}
-              checked={selected.includes(p.id)}
-              onChange={(e) => {
-                setSelected(e.target.checked ? [...selected, p.id] : selected.filter((x) => x !== p.id));
-                reset();
-              }}
-            />
-            {p.nama}
+    <div className="flex flex-col gap-5">
+      <section className={`${card} flex flex-col gap-[18px] p-5`}>
+        <fieldset className="flex flex-col gap-2.5">
+          <legend className="mb-2.5 text-sm font-semibold">Program</legend>
+          {programs.length === 0 && (
+            <p className="text-sm text-muted">
+              Belum ada program. Tambahkan di <a href="/pengaturan">Pengaturan</a>.
+            </p>
+          )}
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-2">
+            {programs.map((p) => {
+              const on = selected.includes(p.id);
+              return (
+                <label
+                  key={p.id}
+                  className={`flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border px-3 text-sm ${
+                    on ? "border-accent bg-teal-50" : "border-line bg-white hover:border-field"
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    className={checkbox}
+                    disabled={busy !== null}
+                    checked={on}
+                    onChange={(e) => {
+                      setSelected(e.target.checked ? [...selected, p.id] : selected.filter((x) => x !== p.id));
+                      reset();
+                    }}
+                  />
+                  <span className="flex-1">{p.nama}</span>
+                  {!p.aktif && <span className="text-xs text-muted">nonaktif</span>}
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+
+        <div className="flex flex-wrap gap-4">
+          <label className={fieldLabel}>
+            Dari tanggal
+            <input type="date" disabled={busy !== null} value={since} max={defaultDate} onChange={(e) => { setSince(e.target.value); reset(); }} className={field} />
           </label>
-        ))}
-      </fieldset>
+          <label className={fieldLabel}>
+            Sampai tanggal
+            <input type="date" disabled={busy !== null} value={until} max={defaultDate} onChange={(e) => { setUntil(e.target.value); reset(); }} className={field} />
+          </label>
+          <p className="self-end pb-3 text-[13px] text-muted">Paling akhir kemarin, rentang paling lama 93 hari.</p>
+        </div>
 
-      <div className="flex flex-wrap gap-4">
-        <label className="text-sm">
-          Tanggal mulai
-          <input type="date" disabled={busy !== null} value={since} max={defaultDate} onChange={(e) => { setSince(e.target.value); reset(); }} className={`${field} block`} />
-        </label>
-        <label className="text-sm">
-          Tanggal selesai
-          <input type="date" disabled={busy !== null} value={until} max={defaultDate} onChange={(e) => { setUntil(e.target.value); reset(); }} className={`${field} block`} />
-        </label>
-      </div>
+        {error && <ErrorBox>{error}</ErrorBox>}
 
-      <div className="flex flex-wrap gap-3">
-        <button
-          type="button"
-          onClick={doPreview}
-          disabled={busy !== null || selected.length === 0}
-          className="rounded border border-black px-4 py-2 text-sm disabled:opacity-50"
-        >
-          {busy === "preview" ? "Menghitung..." : "Pratinjau"}
-        </button>
-        <button
-          type="button"
-          onClick={doPull}
-          disabled={!ready}
-          className="rounded bg-black px-4 py-2 text-sm text-white disabled:opacity-50"
-        >
-          {busy === "pull" ? "Menarik data..." : "Tarik sekarang"}
-        </button>
-      </div>
-
-      {error && <ErrorBox>{error}</ErrorBox>}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button type="button" onClick={doPreview} disabled={busy !== null || selected.length === 0} className={btnSecondary}>
+            {busy === "preview" ? "Menghitung..." : "Pratinjau"}
+          </button>
+          <button type="button" onClick={doPull} disabled={!ready} className={btnPrimary}>
+            {busy === "pull" ? "Menarik data..." : "Tarik sekarang"}
+          </button>
+          {hint && <span className="text-[13px] text-muted">{hint}</span>}
+        </div>
+      </section>
 
       {preview && preview.key === currentKey && (
-        <section className="space-y-2 rounded border border-gray-200 p-4 text-sm">
-          <p className="font-medium">{total} sel akan berubah</p>
-          <ul className="space-y-1">
-            {preview.items.map((p) => (
-              <li key={p.programId}>
-                {nama(p.programId)}:{" "}
-                {p.error ? <span className="text-red-700">{p.error}</span> : `${p.changedCells} sel`}
-              </li>
-            ))}
-          </ul>
+        <section className={`${card} flex flex-col gap-2.5 p-5`}>
+          <h2 className="text-base font-semibold">Pratinjau: {total} sel akan berubah</h2>
+          <p className="text-sm text-muted">
+            {nPreviewErrors > 0
+              ? "Program yang gagal dihitung akan ikut gagal saat ditarik. Perbaiki dulu atau hilangkan centangnya."
+              : "Belum ada yang ditulis. Tekan Tarik sekarang untuk menulis ke spreadsheet."}
+          </p>
+          <ResultTable
+            head={["Program", "Sel berubah", "Keterangan"]}
+            rows={preview.items.map((p) => ({
+              key: p.programId,
+              cells: [nama(p.programId), p.error ? "–" : String(p.changedCells), p.error ?? "siap ditarik"],
+              bad: !!p.error,
+            }))}
+          />
         </section>
       )}
 
       {results && (
-        <section className="space-y-2 rounded border border-gray-200 p-4 text-sm">
-          <p className="font-medium">Hasil</p>
-          <ul className="space-y-1">
-            {results.map((r) => (
-              <li key={r.programId} className={r.status === "gagal" ? "text-red-700" : ""}>
-                {nama(r.programId)}: {r.status}. {r.pesan} ({r.rowsWritten} baris)
-              </li>
-            ))}
-          </ul>
+        <section className={`${card} flex flex-col gap-2.5 p-5`}>
+          <h2 className="text-base font-semibold">Hasil tarikan</h2>
+          <ResultTable
+            head={["Program", "Status", "Keterangan"]}
+            rows={results.map((r) => ({
+              key: r.programId,
+              cells: [nama(r.programId), <Chip key="s" status={r.status} />, `${r.pesan} (${r.rowsWritten} baris)`],
+              bad: r.status === "gagal",
+            }))}
+          />
         </section>
       )}
+    </div>
+  );
+}
+
+function ResultTable({
+  head,
+  rows,
+}: {
+  head: [string, string, string];
+  rows: { key: string; cells: [React.ReactNode, React.ReactNode, React.ReactNode]; bad: boolean }[];
+}) {
+  return (
+    <div className="overflow-x-auto rounded-[10px] border border-line">
+      <table className="w-full text-sm">
+        <thead>
+          <tr>
+            <th scope="col" className={`${th} w-[40%]`}>{head[0]}</th>
+            <th scope="col" className={`${th} w-[25%]`}>{head[1]}</th>
+            <th scope="col" className={`${th} w-[35%]`}>{head[2]}</th>
+          </tr>
+        </thead>
+        <tbody className="[&_tr:last-child>*]:border-b-0">
+          {rows.map((r) => (
+            <tr key={r.key}>
+              <th scope="row" className={`${td} font-medium`}>{r.cells[0]}</th>
+              <td className={td}>{r.cells[1]}</td>
+              <td className={`${td} break-words ${r.bad ? "text-red-800" : "text-muted"}`}>{r.cells[2]}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

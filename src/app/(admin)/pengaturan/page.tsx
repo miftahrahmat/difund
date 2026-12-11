@@ -3,6 +3,7 @@ import type { Kampanye, Program } from "../../../lib/config/types";
 import { LoadError } from "../../../components/loadError";
 import { ProgramForm } from "../../../components/ProgramForm";
 import { KampanyeForm } from "../../../components/KampanyeForm";
+import { Chip, PageHeader, card, td, th } from "../../../components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -19,8 +20,8 @@ export default async function Pengaturan() {
     data = await load();
   } catch (e) {
     return (
-      <div className="max-w-4xl space-y-4">
-        <h1 className="text-2xl font-semibold">Pengaturan</h1>
+      <div className="flex max-w-[1000px] flex-col gap-5">
+        <PageHeader title="Pengaturan" />
         <LoadError error={e} />
       </div>
     );
@@ -28,47 +29,64 @@ export default async function Pengaturan() {
   const { programs, kampanye } = data;
 
   return (
-    <div className="max-w-4xl space-y-6">
-      <h1 className="text-2xl font-semibold">Pengaturan</h1>
+    <div className="flex max-w-[1000px] flex-col gap-5">
+      <PageHeader
+        title="Pengaturan"
+        intro="Pemetaan program ke akun iklan Meta, kampanye, question Metabase, dan spreadsheet laporan. Disimpan di spreadsheet konfigurasi."
+      />
 
-      <section className="overflow-x-auto rounded border border-gray-200">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-gray-50 text-gray-600">
-            <tr>
-              <th className="px-3 py-2">Program</th>
-              <th className="px-3 py-2">Akun iklan</th>
-              <th className="px-3 py-2">Status</th>
-              <th className="px-3 py-2">Spreadsheet</th>
-            </tr>
-          </thead>
-          <tbody>
-            {programs.length === 0 && (
+      <section className={`${card} overflow-hidden`}>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-zinc-50">
               <tr>
-                <td colSpan={4} className="px-3 py-3 text-gray-600">
-                  Belum ada program. Tambahkan di bawah.
-                </td>
+                <th scope="col" className={`${th} w-[30%]`}>Program</th>
+                <th scope="col" className={`${th} w-[20%]`}>Akun iklan</th>
+                <th scope="col" className={`${th} w-[16%]`}>Kampanye</th>
+                <th scope="col" className={`${th} w-[16%]`}>Status</th>
+                <th scope="col" className={`${th} w-[18%]`}>Spreadsheet</th>
               </tr>
-            )}
-            {programs.map((p) => (
-              <tr key={p.id} className="border-t border-gray-100">
-                <td className="px-3 py-2 font-medium">{p.nama}</td>
-                <td className="px-3 py-2">act_{p.metaAdAccountId}</td>
-                <td className="px-3 py-2">{p.aktif ? "Aktif" : "Nonaktif"}</td>
-                <td className="px-3 py-2">
-                  <a className="text-blue-700 underline" target="_blank" rel="noreferrer" href={`https://docs.google.com/spreadsheets/d/${p.spreadsheetId}/edit`}>
-                    Buka
-                  </a>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="[&_tr:last-child>*]:border-b-0">
+              {programs.length === 0 && (
+                <tr>
+                  <td colSpan={5} className={`${td} text-muted`}>
+                    Belum ada program. Tambahkan di bawah.
+                  </td>
+                </tr>
+              )}
+              {programs.map((p) => (
+                <tr key={p.id}>
+                  <th scope="row" className={`${td} font-medium`}>{p.nama}</th>
+                  <td className={`${td} text-muted`}>act_{p.metaAdAccountId}</td>
+                  <td className={td}>{kampanye.filter((k) => k.programId === p.id).length}</td>
+                  <td className={td}>
+                    <Chip status={p.aktif ? "aktif" : "nonaktif"}>{p.aktif ? "Aktif" : "Nonaktif"}</Chip>
+                  </td>
+                  <td className={td}>
+                    <a target="_blank" rel="noreferrer" href={`https://docs.google.com/spreadsheets/d/${p.spreadsheetId}/edit`}>
+                      Buka
+                    </a>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
 
       {programs.map((p) => (
-        <details key={p.id} className="rounded border border-gray-200 p-4">
-          <summary className="cursor-pointer font-medium">Ubah {p.nama}</summary>
-          <div className="mt-4 space-y-6">
+        <details key={p.id} className={`${card} group`}>
+          <summary className="flex min-h-14 cursor-pointer list-none flex-wrap items-center justify-between gap-3 px-5 py-3 [&::-webkit-details-marker]:hidden">
+            <h2 className="flex items-center gap-2 text-base font-semibold">
+              <svg aria-hidden="true" viewBox="0 0 20 20" className="size-4 text-muted transition-transform group-open:rotate-90">
+                <path d="M7 4l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              Ubah {p.nama}
+            </h2>
+            <span className="text-[13px] text-muted">ID program: {p.id}</span>
+          </summary>
+          <div className="flex flex-col gap-6 border-t border-line p-5">
             <ProgramForm program={p} />
             <KampanyeForm
               programId={p.id}
@@ -81,8 +99,8 @@ export default async function Pengaturan() {
         </details>
       ))}
 
-      <section className="rounded border border-gray-200 p-4">
-        <h2 className="mb-3 font-semibold">Tambah program</h2>
+      <section className={`${card} flex flex-col gap-[18px] p-5`}>
+        <h2 className="text-base font-semibold">Tambah program</h2>
         <ProgramForm />
       </section>
     </div>

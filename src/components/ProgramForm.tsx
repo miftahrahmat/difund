@@ -3,8 +3,8 @@
 import { useState, useTransition } from "react";
 import { saveProgram } from "../app/(admin)/pengaturan/actions";
 import type { Program } from "../lib/config/types";
+import { btnPrimary, checkbox, field as input, fieldLabel } from "./ui";
 
-const input = "w-full rounded border border-gray-300 px-3 py-2 text-sm";
 
 export function ProgramForm({ program }: { program?: Program }) {
   const [pending, start] = useTransition();
@@ -28,51 +28,51 @@ export function ProgramForm({ program }: { program?: Program }) {
         e.preventDefault();
         submit(new FormData(e.currentTarget), e.currentTarget);
       }}
-      className="grid gap-3 sm:grid-cols-2"
+      className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-3.5"
     >
       <input type="hidden" name="mode" value={editing ? "ubah" : "tambah"} />
-      <label className="text-sm">
+      <label className={fieldLabel}>
         ID program
-        <input name="id" defaultValue={program?.id} readOnly={editing} required placeholder="mis. sudan" className={`${input} ${editing ? "bg-gray-100" : ""}`} />
+        <input name="id" defaultValue={program?.id} readOnly={editing} required placeholder="mis. sudan" className={input} />
       </label>
-      <label className="text-sm">
+      <label className={fieldLabel}>
         Nama
         <input name="nama" defaultValue={program?.nama} required className={input} />
       </label>
-      <label className="text-sm sm:col-span-2">
+      <label className={`${fieldLabel} col-span-full`}>
         Spreadsheet program (tautan atau ID)
         <input name="spreadsheet_url" defaultValue={program?.spreadsheetId} required className={input} />
       </label>
-      <label className="text-sm">
+      <label className={fieldLabel}>
         ID akun iklan Meta
         <input name="meta_ad_account_id" defaultValue={program?.metaAdAccountId} required placeholder="act_123456 atau 123456" className={input} />
       </label>
-      <label className="text-sm">
+      <label className={fieldLabel}>
         Tipe aksi hasil Meta
         <input name="meta_result_action_type" defaultValue={program?.metaResultActionType} required className={input} />
-        <span className="mt-1 block text-xs text-gray-500">
+        <span className="text-xs font-normal text-muted">
           Contoh: offsite_conversion.fb_pixel_purchase, offsite_conversion.fb_pixel_lead,
           offsite_conversion.custom.&lt;id&gt;
         </span>
       </label>
-      <label className="text-sm">
+      <label className={fieldLabel}>
         ID question Metabase (pisahkan dengan koma)
         <input name="metabase_card_ids" defaultValue={program?.metabaseCardIds.join(", ")} required placeholder="56, 57" className={input} />
       </label>
-      <label className="text-sm">
+      <label className={fieldLabel}>
         Parameter program Metabase (opsional)
         <input name="metabase_program_param" defaultValue={program?.metabaseProgramParam} className={input} />
       </label>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="aktif" defaultChecked={program ? program.aktif : true} />
+      <label className="col-span-full flex min-h-11 items-center gap-2.5 text-sm">
+        <input type="checkbox" className={checkbox} name="aktif" defaultChecked={program ? program.aktif : true} />
         Aktif (ikut tarikan harian)
       </label>
-      <div className="flex items-center gap-3 sm:col-span-2">
-        <button type="submit" disabled={pending} className="rounded bg-black px-4 py-2 text-sm text-white disabled:opacity-50">
+      <div className="col-span-full flex flex-wrap items-center gap-3">
+        <button type="submit" disabled={pending} className={btnPrimary}>
           {pending ? "Menyimpan..." : editing ? "Simpan perubahan" : "Tambah program"}
         </button>
         {msg && (
-          <span role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-green-700" : "text-red-700"}`}>
+          <span role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-green-800" : "text-red-800"}`}>
             {msg.text}
           </span>
         )}

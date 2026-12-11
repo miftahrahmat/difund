@@ -62,6 +62,7 @@ Di Google Cloud, **Authorized redirect URI** OAuth client harus `https://indit.a
 
 Aktifkan health check:
 
+- **Host**: `127.0.0.1` (jangan `localhost`: di dalam container `localhost` mengarah ke IPv6 `::1`, sedangkan Next.js hanya mendengar IPv4, sehingga health check gagal dengan "Connection refused")
 - **Path**: `/login`
 - **Port**: `3000`
 - **Status**: `200`
