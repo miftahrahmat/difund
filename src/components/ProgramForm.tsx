@@ -34,6 +34,11 @@ export function ProgramForm({ program }: { program?: Program }) {
       <label className={fieldLabel}>
         ID program
         <input name="id" defaultValue={program?.id} readOnly={editing} required placeholder="mis. sedekah-rutin-subuh" className={input} />
+        {!editing && (
+          <span className="text-xs font-normal text-muted">
+            Huruf kecil, angka, dan tanda hubung. Tidak bisa diubah setelah disimpan.
+          </span>
+        )}
       </label>
       <label className={fieldLabel}>
         Nama program

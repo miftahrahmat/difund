@@ -118,6 +118,12 @@ describe("kolom baru program", () => {
     expect(parseRupiah("Rp 1.500")).toBe(1500);
     expect(parseRupiah("1,5")).toBe("salah");
   });
+  it("kasus tepi tanggal, rupiah, dan folder", () => {
+    expect(parseProgramForm(fd({ ...valid, tanggal_mulai_iklan: "2026-02-30" }))).toEqual({ ok: false, error: "Tanggal mulai iklan tidak valid" });
+    expect(parseRupiah("-5")).toBe("salah");
+    expect(parseRupiah("50.000.000,00")).toBe("salah");
+    expect(extractDriveFolderId("https://drive.google.com/open?id=1AbCdEfGhIjK")).toBe("1AbCdEfGhIjK");
+  });
   it("slugProgram dan urlHalamanProgram", () => {
     expect(slugProgram({ id: "a", metabaseProgramParam: "b" })).toBe("b");
     expect(slugProgram({ id: "a", metabaseProgramParam: "" })).toBe("a");

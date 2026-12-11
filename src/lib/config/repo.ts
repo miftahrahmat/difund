@@ -1,4 +1,5 @@
 import type { CellValue, SheetsGateway } from "../sheets/gateway";
+import { parseRupiah } from "./forms";
 import type { ISODate } from "../dates";
 import type { Kampanye, LogEntry, Program } from "./types";
 
@@ -48,9 +49,9 @@ function parseAktif(v: CellValue | undefined): boolean {
 }
 
 function parseBudget(v: CellValue | undefined): number | null {
-  const s = str(v);
-  if (!/^\d+$/.test(s)) return null;
-  return Number(s);
+  if (typeof v === "number") return Number.isFinite(v) && v >= 0 ? Math.round(v) : null;
+  const r = parseRupiah(str(v));
+  return typeof r === "number" ? r : null;
 }
 
 function parseProgram(row: CellValue[]): Program | null {
@@ -123,6 +124,13 @@ export class ConfigRepo {
 
   async getProgram(id: string): Promise<Program | null> {
     return (await this.listPrograms()).find((p) => p.id === id) ?? null;
+  }
+
+  /** ID file logo dari baris mentah, tanpa menunggu baris lolos validasi. */
+  async getLogoFileId(id: string): Promise<string> {
+    const rows = await this.gw.read(this.configSpreadsheetId, "Program!A2:M");
+    const row = rows.find((r) => str(r[0]) === id);
+    return row ? str(row[9]) : "";
   }
 
   /** Semua ID di kolom A tab Program, termasuk baris yang tidak lolos validasi. */

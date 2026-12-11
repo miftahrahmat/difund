@@ -32,8 +32,7 @@ export async function saveProgram(form: FormData): Promise<ActionResult> {
     let program = parsed.program;
     if (mode === "ubah") {
       // Logo hanya diubah lewat unggah logo, jadi nilai lama dipertahankan.
-      const lama = await repo.getProgram(program.id);
-      if (lama) program = { ...program, logoFileId: lama.logoFileId };
+      program = { ...program, logoFileId: await repo.getLogoFileId(program.id) };
     }
     await repo.upsertProgram(program);
     revalidatePath("/pengaturan");

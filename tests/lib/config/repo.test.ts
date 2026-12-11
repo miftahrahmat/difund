@@ -94,6 +94,21 @@ describe("ConfigRepo", () => {
     expect(gw.snapshot(CFG, "Program")[1][10]).toBe("");
   });
 
+  it("getLogoFileId membaca baris mentah meski kartu tidak valid", async () => {
+    await gw.appendRows(CFG, "Program", [
+      ["rusak", "R", "s", "1", "lead", "abc", "", "TRUE", "", " 1LoGo ", "", "", ""],
+    ]);
+    expect(await repo.listPrograms()).toEqual([]);
+    expect(await repo.getLogoFileId("rusak")).toBe("1LoGo");
+    expect(await repo.getLogoFileId("tidak-ada")).toBe("");
+  });
+
+  it("budget_iklan toleran: angka, desimal, teks Rp, dan tak terbaca", async () => {
+    const mk = (id: string, b: string | number) => [id, id, "s", "1", "lead", "56", "", "TRUE", "", "", b, "", ""];
+    await gw.appendRows(CFG, "Program", [mk("a", 50000000), mk("b", 1500.6), mk("c", "Rp 50.000.000"), mk("d", "lima juta")]);
+    expect((await repo.listPrograms()).map((p) => p.budgetIklan)).toEqual([50000000, 1501, 50000000, null]);
+  });
+
   it("getProgram mengembalikan program atau null untuk ID tak dikenal", async () => {
     await repo.upsertProgram(sudan);
     expect(await repo.getProgram("sudan")).toEqual(sudan);
