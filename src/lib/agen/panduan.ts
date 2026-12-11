@@ -153,7 +153,7 @@ Dipakai bila prompt sesi berbunyi "jalankan bagian Pekerja". Urutannya: Memprose
 ## Memproses rapat
 
 1. Lewat konektor Claude Meetings, cari rapat 3 hari terakhir yang judulnya memuat "iklan" (tidak peka huruf besar).
-2. Untuk tiap rapat, \`GET /api/agen/keputusan?rapat=<id rapat>\`. Kalau sudah ada keputusan untuk rapat itu, lewati rapat itu.
+2. Untuk tiap rapat, \`GET /api/agen/keputusan?rapat=<id rapat>\`. Kalau sudah ada keputusan untuk rapat itu, kirim hanya keputusan yang \`teks\`-nya belum ada di antara hasilnya. Respons 409 "Keputusan ini sudah ada" berarti lewati keputusan itu. Rapat tanpa keputusan yang menyangkut iklan dilewati saja.
 3. Untuk tiap keputusan rapat yang menyangkut iklan, kirim \`POST /api/agen/keputusan\`:
    - \`programId\` dari \`GET /api/agen/program\`;
    - \`rapatId\` dan \`rapatJudul\` dari rapat (maks 200 karakter);
@@ -167,12 +167,14 @@ Dipakai bila prompt sesi berbunyi "jalankan bagian Pekerja". Urutannya: Memprose
 
 ## Mengerjakan tugas
 
-1. \`GET /api/agen/tugas?status=antre,revisi\`.
-2. Untuk tiap tugas:
-   - \`umum\`: pecah menjadi sub-tugas dengan \`POST /api/agen/tugas\` (\`indukId\`, \`jenis\`, \`peran\`, \`judul\`, \`isi\`; maks 10 per induk). Ubah induk ke \`dikerjakan\` dengan \`PATCH\`. Setelah semua sub-tugas \`disetujui\` (cek dengan \`GET /api/agen/tugas/<id>\`), kirim ringkasan di \`hasil\` dan ubah ke \`menunggu persetujuan\`.
-   - \`brief\`, \`copy\`, \`storyboard video\`: ubah ke \`dikerjakan\`, tulis hasil dalam Markdown di \`hasil\` (maks 20000 karakter), lalu ubah ke \`menunggu persetujuan\`.
-   - Tugas berstatus \`revisi\`: baca \`catatanPemilik\`, perbaiki \`hasil\`, lalu kirim lagi ke \`menunggu persetujuan\`.
-   - \`konten gambar\`, \`iklan baru\`, \`jeda iklan\`, \`ubah anggaran\`: belum didukung pada tahap ini. Biarkan \`antre\` dan sebut di akhir sesi.
+1. \`GET /api/agen/tugas?status=antre,dikerjakan,revisi\`.
+2. Untuk tiap tugas, mulai dengan \`GET /api/agen/tugas/<id>\` untuk membaca \`subTugas\` dan \`catatanPemilik\`. Lalu:
+   - \`umum\` tanpa sub-tugas: buat sub-tugas dengan \`POST /api/agen/tugas\` (\`indukId\`, \`jenis\`, \`peran\`, \`judul\`, \`isi\`; maks 10 per induk), lalu \`PATCH\` induk ke \`dikerjakan\`.
+   - \`umum\` yang sudah punya sub-tugas: jangan pecah ulang. Kalau semua sub-tugas \`disetujui\` atau \`dibatalkan\` dan minimal satu \`disetujui\`, tulis ringkasan di \`hasil\` dan \`PATCH\` ke \`menunggu persetujuan\`. Kalau belum, biarkan dan catat di ringkasan akhir sebagai "dilewati: menunggu sub-tugas".
+   - \`umum\` berstatus \`revisi\`: baca \`catatanPemilik\`, sesuaikan atau tambah sub-tugas dalam batas 10 (jangan pernah menduplikasi \`judul\` sub-tugas yang sudah ada), lalu lanjutkan seperti dua butir di atas.
+   - Sub-tugas hanya boleh berjenis \`brief\`, \`copy\`, atau \`storyboard video\` pada tahap ini. Kebutuhan yang memerlukan gambar atau perubahan di Meta ditulis di \`hasil\` tugas induk sebagai catatan untuk pemilik dan disebut di akhir sesi.
+   - \`brief\`, \`copy\`, \`storyboard video\` (berstatus \`antre\`, \`dikerjakan\` sisa sesi sebelumnya, atau \`revisi\`): ubah ke \`dikerjakan\` bila belum, tulis hasil dalam Markdown di \`hasil\` (maks 20000 karakter), lalu \`PATCH\` ke \`menunggu persetujuan\`. Untuk \`revisi\`, baca \`catatanPemilik\` dan perbaiki \`hasil\`.
+   - \`konten gambar\`, \`iklan baru\`, \`jeda iklan\`, \`ubah anggaran\`: belum didukung pada tahap ini. Biarkan \`antre\` dan sebut sekali di akhir sesi.
 3. Jangan mengubah tugas yang \`menunggu persetujuan\`, \`disetujui\`, atau \`dibatalkan\`. Tugas itu urusan pemilik.
 
 ## Aturan isi tugas
@@ -190,10 +192,10 @@ Nilai di bawah hanya contoh fiktif.
   "programId": "contoh",
   "rapatId": "rapat-contoh-1",
   "rapatJudul": "Rapat iklan mingguan",
-  "teks": "Tambah konten gambar untuk segmen perempuan 35–54 tahun.",
-  "kutipan": "Disepakati menambah tiga konten gambar baru untuk segmen perempuan 35–54 tahun.",
+  "teks": "Siapkan materi iklan baru untuk segmen perempuan 35–54 tahun.",
+  "kutipan": "Disepakati menyiapkan materi iklan baru untuk segmen perempuan 35–54 tahun.",
   "rencana": [
-    { "jenis": "umum", "peran": "strategi", "judul": "Tambah 3 konten gambar usia 35–54" }
+    { "jenis": "umum", "peran": "strategi", "judul": "Siapkan materi untuk segmen usia 35–54" }
   ]
 }
 \`\`\`
@@ -207,7 +209,7 @@ Nilai di bawah hanya contoh fiktif.
   "indukId": "tgs_contoh01",
   "jenis": "copy",
   "peran": "copywriter",
-  "judul": "Teks iklan konten gambar pertama",
+  "judul": "Teks iklan untuk segmen perempuan 35–54",
   "isi": "Tulis tiga varian teks pembuka untuk segmen perempuan 35–54 tahun."
 }
 \`\`\`

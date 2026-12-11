@@ -77,4 +77,16 @@ describe("PANDUAN", () => {
   it("melarang agen menyetujui", () => {
     expect(PANDUAN).toContain("Hanya pemilik yang mengonfirmasi keputusan");
   });
+  it("pekerja mengambil antre, dikerjakan, dan revisi", () => {
+    expect(PANDUAN).toContain("status=antre,dikerjakan,revisi");
+  });
+  it("membatasi jenis sub-tugas dan contohnya patuh", () => {
+    expect(PANDUAN).toContain("Sub-tugas hanya boleh berjenis `brief`, `copy`, atau `storyboard video`");
+    const c = blokJson("## Contoh body sub-tugas");
+    expect(["brief", "copy", "storyboard video"]).toContain(c.jenis);
+  });
+  it("tidak memecah ulang induk umum yang sudah punya sub-tugas", () => {
+    expect(PANDUAN).toContain("jangan pecah ulang");
+    expect(PANDUAN).toContain("dilewati: menunggu sub-tugas");
+  });
 });
