@@ -1,0 +1,132 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../../src/lib/config/createRepo", () => ({ createSheetsContext: vi.fn() }));
+vi.mock("../../src/lib/drive/gateway", async (orig) => ({
+  ...(await orig<typeof import("../../src/lib/drive/gateway")>()),
+  createGoogleDriveGateway: vi.fn(),
+}));
+vi.mock("../../src/lib/program/halaman", () => ({ bacaHalamanProgram: vi.fn() }));
+
+import { GET as DETAIL } from "../../src/app/api/agen/program/[id]/route";
+import { GET as LIST } from "../../src/app/api/agen/program/route";
+import { createSheetsContext } from "../../src/lib/config/createRepo";
+import { IzinDriveKurang, createGoogleDriveGateway } from "../../src/lib/drive/gateway";
+import { resetEnvCacheForTests } from "../../src/lib/env";
+import { bacaHalamanProgram } from "../../src/lib/program/halaman";
+import { FakeSheetsGateway } from "../../src/lib/sheets/fakeGateway";
+
+const TOKEN = "t".repeat(40);
+const req = (t: string | null = TOKEN) =>
+  new Request("http://x/api/agen/program/A", { headers: t ? { authorization: `Bearer ${t}` } : {} });
+const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
+
+const program = {
+  id: "A", nama: "Prog A", spreadsheetId: "s", metaAdAccountId: "1", metaResultActionType: "x",
+  metabaseCardIds: [1], metabaseProgramParam: "slug-a", aktif: true, namaMitra: "Mitra",
+  logoFileId: "logo1", budgetIklan: 1000 as number | null, tanggalMulaiIklan: "2026-11-01",
+  folderKontenId: "fold1",
+};
+let gw: FakeSheetsGateway;
+let repo: { getProgram: ReturnType<typeof vi.fn>; listPrograms: ReturnType<typeof vi.fn>; listKampanye: ReturnType<typeof vi.fn> };
+const daftarGambar = vi.fn();
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  Object.assign(process.env, {
+    OWNER_EMAIL: "o@x.id", AUTH_SECRET: "s", AUTH_GOOGLE_ID: "i", AUTH_GOOGLE_SECRET: "g",
+    TOKEN_ENC_KEY: "a".repeat(64), CONFIG_SPREADSHEET_ID: "cfg", META_ACCESS_TOKEN: "m",
+    METABASE_URL: "http://mb", METABASE_API_KEY: "k", CRON_SECRET: "c", AGENT_TOKEN: TOKEN,
+  });
+  delete process.env.DIFUND_URL;
+  resetEnvCacheForTests();
+  gw = new FakeSheetsGateway();
+  const r = Array<string | number>(17).fill(0);
+  r[0] = 1;
+  r[16] = 300;
+  gw.seedTab("s", "November 2026", [["Tanggal"], ["ket"], r]);
+  repo = {
+    getProgram: vi.fn(async (id: string) => (id === "A" ? program : null)),
+    listPrograms: vi.fn().mockResolvedValue([program]),
+    listKampanye: vi.fn().mockResolvedValue([{ programId: "A", metaCampaignId: "c1", nama: "K1" }]),
+  };
+  vi.mocked(createSheetsContext).mockResolvedValue({ gw, repo } as never);
+  daftarGambar.mockResolvedValue([{ id: "f1", nama: "a.jpg", mimeType: "image/jpeg", ukuran: 1, diubah: "2026-12-01T00:00:00Z" }]);
+  vi.mocked(createGoogleDriveGateway).mockResolvedValue({ daftarGambar } as never);
+  vi.mocked(bacaHalamanProgram).mockResolvedValue({ halaman: { judul: "J" } as never, galat: "" });
+});
+afterEach(() => {
+  delete process.env.AGENT_TOKEN;
+  resetEnvCacheForTests();
+});
+
+describe("GET /api/agen/program", () => {
+  it("menambah field baru", async () => {
+    const res = await LIST(req());
+    const { program: list } = await res.json();
+    expect(list[0]).toMatchObject({
+      namaMitra: "Mitra", slug: "slug-a", urlHalaman: "https://www.amalsholeh.com/slug-a",
+      budgetIklan: 1000, tanggalMulaiIklan: "2026-11-01", adaLogo: true, adaLinkKonten: true,
+    });
+  });
+});
+
+describe("GET /api/agen/program/[id]", () => {
+  it("401 tanpa token", async () => {
+    expect((await DETAIL(req(null), ctx("A"))).status).toBe(401);
+  });
+  it("404 program tak dikenal", async () => {
+    const res = await DETAIL(req(), ctx("Z"));
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "Program tidak ditemukan" });
+  });
+  it("lengkap", async () => {
+    const res = await DETAIL(req(), ctx("A"));
+    expect(res.status).toBe(200);
+    const j = await res.json();
+    expect(j.program.kampanye).toEqual([{ id: "c1", nama: "K1" }]);
+    expect(j.budget).toEqual({ total: 1000, terpakai: 300, sisa: 700, sejak: "2026-11-01", sampai: "2026-11-01" });
+    expect(j.foto[0].url.startsWith("https://indit.amalsholeh.com/api/berkas/")).toBe(true);
+    expect(j.fotoGalat).toBe("");
+    expect(j.halaman).toEqual({ judul: "J" });
+    expect(j.logo.amalsholeh).toBe("https://indit.amalsholeh.com/aset/logo-amalsholeh.png");
+    expect(j.logo.mitra).toContain("/api/berkas/logo1?");
+    expect(daftarGambar).toHaveBeenCalledWith("fold1", 60);
+  });
+  it("Drive kurang izin: 200, foto kosong, logo.mitra tetap tautan", async () => {
+    daftarGambar.mockRejectedValue(new IzinDriveKurang());
+    const j = await (await DETAIL(req(), ctx("A"))).json();
+    expect(j.foto).toEqual([]);
+    expect(j.fotoGalat).toContain("izin Google Drive");
+    expect(j.logo.mitra).toContain("/api/berkas/logo1?");
+  });
+  it("tanpa logo: mitra null", async () => {
+    repo.getProgram.mockResolvedValue({ ...program, logoFileId: "" });
+    expect((await (await DETAIL(req(), ctx("A"))).json()).logo.mitra).toBeNull();
+  });
+  it("tanpa link konten", async () => {
+    repo.getProgram.mockResolvedValue({ ...program, folderKontenId: "" });
+    const j = await (await DETAIL(req(), ctx("A"))).json();
+    expect(j.foto).toEqual([]);
+    expect(j.fotoGalat).toBe("Link konten belum diisi di Pengaturan");
+    expect(createGoogleDriveGateway).not.toHaveBeenCalled();
+  });
+  it("halaman gagal", async () => {
+    vi.mocked(bacaHalamanProgram).mockResolvedValue({ halaman: null, galat: "gagal baca" });
+    const j = await (await DETAIL(req(), ctx("A"))).json();
+    expect(j.halaman).toBeNull();
+    expect(j.halamanGalat).toBe("gagal baca");
+  });
+  it("budget gagal dibaca: null + budgetGalat", async () => {
+    gw.listTabs = async () => { throw new Error("sheets mati"); };
+    const j = await (await DETAIL(req(), ctx("A"))).json();
+    expect(j.budget).toBeNull();
+    expect(j.budgetGalat).toBe("sheets mati");
+    expect(j.foto).toHaveLength(1);
+  });
+  it("budget kosong tanpa budgetIklan", async () => {
+    repo.getProgram.mockResolvedValue({ ...program, budgetIklan: null });
+    const j = await (await DETAIL(req(), ctx("A"))).json();
+    expect(j.budget).toBeNull();
+    expect(j.budgetGalat).toBeUndefined();
+  });
+});

@@ -23,3 +23,8 @@ export function periksaTanda(fileId: string, exp: string, sig: string, now: numb
   if (!/^[0-9a-f]{64}$/i.test(sig)) return false;
   return timingSafeEqual(tanda(fileId, exp), Buffer.from(sig, "hex"));
 }
+
+/** Logo Amalsholeh (aset statis Difund); tidak perlu tanda karena publik. */
+export function tautanLogoAmalsholeh(): string {
+  return `${getEnv().DIFUND_URL}/aset/logo-amalsholeh.png`;
+}
