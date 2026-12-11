@@ -1,0 +1,128 @@
+import { google, type sheets_v4 } from "googleapis";
+import { getGoogleAuth } from "../google/client";
+
+export type CellValue = string | number;
+
+export interface SheetsGateway {
+  listTabs(spreadsheetId: string): Promise<{ title: string; sheetId: number }[]>;
+  read(spreadsheetId: string, rangeA1: string): Promise<CellValue[][]>;
+  writeRanges(
+    spreadsheetId: string,
+    data: { range: string; values: CellValue[][] }[],
+  ): Promise<void>;
+  appendRows(spreadsheetId: string, tab: string, rows: CellValue[][]): Promise<void>;
+  addTab(spreadsheetId: string, title: string): Promise<number>;
+  duplicateTab(spreadsheetId: string, sourceSheetId: number, newTitle: string): Promise<number>;
+  insertRowsCopyingAbove(
+    spreadsheetId: string,
+    sheetId: number,
+    beforeRow1Based: number,
+    count: number,
+  ): Promise<void>;
+  deleteRows(
+    spreadsheetId: string,
+    sheetId: number,
+    startRow1Based: number,
+    count: number,
+  ): Promise<void>;
+}
+
+function quoteTab(tab: string): string {
+  return `'${tab.replace(/'/g, "''")}'`;
+}
+
+export async function createGoogleSheetsGateway(): Promise<SheetsGateway> {
+  const auth = await getGoogleAuth();
+  const api = google.sheets({ version: "v4", auth });
+
+  async function batch(spreadsheetId: string, requests: sheets_v4.Schema$Request[]) {
+    const res = await api.spreadsheets.batchUpdate({
+      spreadsheetId,
+      requestBody: { requests },
+    });
+    return res.data;
+  }
+
+  return {
+    async listTabs(spreadsheetId) {
+      const res = await api.spreadsheets.get({
+        spreadsheetId,
+        fields: "sheets.properties(sheetId,title)",
+      });
+      return (res.data.sheets ?? []).map((s) => ({
+        title: s.properties?.title ?? "",
+        sheetId: s.properties?.sheetId ?? 0,
+      }));
+    },
+
+    async read(spreadsheetId, rangeA1) {
+      const res = await api.spreadsheets.values.get({
+        spreadsheetId,
+        range: rangeA1,
+        valueRenderOption: "UNFORMATTED_VALUE",
+      });
+      return (res.data.values ?? []) as CellValue[][];
+    },
+
+    async writeRanges(spreadsheetId, data) {
+      if (data.length === 0) return;
+      await api.spreadsheets.values.batchUpdate({
+        spreadsheetId,
+        requestBody: { valueInputOption: "RAW", data },
+      });
+    },
+
+    async appendRows(spreadsheetId, tab, rows) {
+      if (rows.length === 0) return;
+      await api.spreadsheets.values.append({
+        spreadsheetId,
+        range: quoteTab(tab),
+        valueInputOption: "RAW",
+        insertDataOption: "INSERT_ROWS",
+        requestBody: { values: rows },
+      });
+    },
+
+    async addTab(spreadsheetId, title) {
+      const data = await batch(spreadsheetId, [{ addSheet: { properties: { title } } }]);
+      return data.replies?.[0]?.addSheet?.properties?.sheetId ?? 0;
+    },
+
+    async duplicateTab(spreadsheetId, sourceSheetId, newTitle) {
+      const data = await batch(spreadsheetId, [
+        { duplicateSheet: { sourceSheetId, newSheetName: newTitle } },
+      ]);
+      return data.replies?.[0]?.duplicateSheet?.properties?.sheetId ?? 0;
+    },
+
+    async insertRowsCopyingAbove(spreadsheetId, sheetId, beforeRow1Based, count) {
+      const start = beforeRow1Based - 1; // indeks 0-based baris pertama yang baru
+      await batch(spreadsheetId, [
+        {
+          insertDimension: {
+            range: { sheetId, dimension: "ROWS", startIndex: start, endIndex: start + count },
+            inheritFromBefore: true,
+          },
+        },
+        {
+          copyPaste: {
+            source: { sheetId, startRowIndex: start - 1, endRowIndex: start },
+            destination: { sheetId, startRowIndex: start, endRowIndex: start + count },
+            pasteType: "PASTE_NORMAL",
+          },
+        },
+      ]);
+    },
+
+    async deleteRows(spreadsheetId, sheetId, startRow1Based, count) {
+      const start = startRow1Based - 1;
+      await batch(spreadsheetId, [
+        {
+          deleteDimension: {
+            range: { sheetId, dimension: "ROWS", startIndex: start, endIndex: start + count },
+          },
+        },
+      ]);
+    },
+  };
+}

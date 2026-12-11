@@ -1,0 +1,110 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { FakeSheetsGateway } from "../../../src/lib/sheets/fakeGateway";
+import { ConfigRepo } from "../../../src/lib/config/repo";
+import type { Kampanye, LogEntry, Program } from "../../../src/lib/config/types";
+
+const CFG = "cfg";
+const sudan: Program = {
+  id: "sudan",
+  nama: "Sudan",
+  spreadsheetId: "sheet-sudan",
+  metaAdAccountId: "123456",
+  metaResultActionType: "lead",
+  metabaseCardIds: [56],
+  metabaseProgramParam: "",
+  aktif: true,
+};
+const k1: Kampanye = { programId: "sudan", metaCampaignId: "c1", nama: "Satu" };
+const k2: Kampanye = { programId: "sudan", metaCampaignId: "c2", nama: "Dua" };
+
+let gw: FakeSheetsGateway;
+let repo: ConfigRepo;
+beforeEach(async () => {
+  gw = new FakeSheetsGateway();
+  repo = new ConfigRepo(gw, CFG);
+  await repo.ensureTabs();
+});
+
+describe("ConfigRepo", () => {
+  it("ensureTabs membuat tab dan header, idempoten", async () => {
+    await repo.ensureTabs();
+    expect((await gw.listTabs(CFG)).map((t) => t.title)).toEqual(["Program", "Kampanye", "Log"]);
+    expect(gw.snapshot(CFG, "Program")[0]).toEqual([
+      "id", "nama", "spreadsheet_id", "meta_ad_account_id", "meta_result_action_type",
+      "metabase_card_ids", "metabase_program_param", "aktif",
+    ]);
+    expect(gw.snapshot(CFG, "Kampanye")).toEqual([["program_id", "meta_campaign_id", "nama"]]);
+    expect(gw.snapshot(CFG, "Log")[0]).toEqual([
+      "waktu", "jenis", "program_id", "tanggal_mulai", "tanggal_selesai", "status", "pesan",
+    ]);
+  });
+
+  it("ensureTabs hanya menambah tab yang belum ada", async () => {
+    const g = new FakeSheetsGateway();
+    g.seedTab(CFG, "Program", [["x"]]);
+    await new ConfigRepo(g, CFG).ensureTabs();
+    expect((await g.listTabs(CFG)).map((t) => t.title)).toEqual(["Program", "Kampanye", "Log"]);
+    expect(g.snapshot(CFG, "Program")).toEqual([["x"]]);
+  });
+
+  it("upsertProgram menyisipkan lalu memperbarui baris yang sama", async () => {
+    await repo.upsertProgram(sudan);
+    await repo.upsertProgram({ ...sudan, nama: "Sudan 2" });
+    expect(await repo.listPrograms()).toEqual([{ ...sudan, nama: "Sudan 2" }]);
+    expect(gw.snapshot(CFG, "Program")).toHaveLength(2);
+    expect(gw.snapshot(CFG, "Program")[1][7]).toBe("TRUE");
+  });
+
+  it("menyimpan beberapa card id dan aktif=false", async () => {
+    const p = { ...sudan, id: "b", metabaseCardIds: [701, 702], aktif: false, metabaseProgramParam: "x" };
+    await repo.upsertProgram(sudan);
+    await repo.upsertProgram(p);
+    expect(gw.snapshot(CFG, "Program")[2][5]).toBe("701,702");
+    expect(gw.snapshot(CFG, "Program")[2][7]).toBe("FALSE");
+    expect(await repo.listPrograms()).toEqual([sudan, p]);
+  });
+
+  it("mengurai aktif, card id, dan melewati baris tidak valid tanpa melempar", async () => {
+    await gw.appendRows(CFG, "Program", [
+      ["a", "A", "s", "1", "lead", "56, 57", "", "true"],
+      ["b", "B", "s", "1", "lead", "56", "", "FALSE"],
+      ["c", "C", "s", "1", "lead", "56", "", ""],
+      ["d", "D", "s", "1", "lead", "56", "", "ya"],
+      ["e", "E", "s", "1", "lead", "56", "", 1],
+      ["f", "F", "s", "1", "lead", "56,abc", "", "TRUE"],
+      ["g", "G", "s", "1", "lead", "", "", "TRUE"],
+      ["h", "H", "s", "1", "lead", "56,", "", "TRUE"],
+      ["i", "I", "s", "act_1", "lead", 56, "p", "TRUE"],
+    ]);
+    const ps = await repo.listPrograms();
+    expect(ps.map((p) => p.id)).toEqual(["a", "b", "c", "d", "e", "i"]);
+    expect(ps.map((p) => p.aktif)).toEqual([true, false, false, true, true, true]);
+    expect(ps[0].metabaseCardIds).toEqual([56, 57]);
+    expect(ps[5].metabaseCardIds).toEqual([56]);
+    expect(ps[5].metabaseProgramParam).toBe("p");
+  });
+
+  it("setKampanye mengganti, tidak menambah, dan tidak menyentuh program lain", async () => {
+    const other: Kampanye = { programId: "lain", metaCampaignId: "z", nama: "Z" };
+    await repo.setKampanye("lain", [other]);
+    await repo.setKampanye("sudan", [k1, k2]);
+    await repo.setKampanye("sudan", [k2]);
+    expect(await repo.listKampanye("sudan")).toEqual([k2]);
+    expect(await repo.listKampanye("lain")).toEqual([other]);
+    expect(await repo.listKampanye()).toEqual([other, k2]);
+    await repo.setKampanye("sudan", []);
+    expect(await repo.listKampanye()).toEqual([other]);
+  });
+
+  it("appendLog dan recentLogs terbaru dulu", async () => {
+    const base = {
+      jenis: "manual" as const, programId: "sudan", tanggalMulai: "2026-12-01",
+      tanggalSelesai: "2026-12-02", status: "berhasil" as const,
+    };
+    const log1: LogEntry = { ...base, waktu: "2026-12-03T01:00:00.000Z", pesan: "satu" };
+    const log2: LogEntry = { ...base, waktu: "2026-12-03T02:00:00.000Z", status: "gagal", pesan: "dua" };
+    await repo.appendLog([log1, log2]);
+    expect(await repo.recentLogs(1)).toEqual([log2]);
+    expect(await repo.recentLogs(10)).toEqual([log2, log1]);
+  });
+});

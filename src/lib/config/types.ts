@@ -1,0 +1,28 @@
+import type { ISODate } from "../dates";
+
+export type Program = {
+  id: string;
+  nama: string;
+  spreadsheetId: string;
+  /** Tanpa awalan 'act_'. */
+  metaAdAccountId: string;
+  metaResultActionType: string;
+  /** Minimal satu; lebih dari satu = satu question per kampanye, hasil dijumlahkan. */
+  metabaseCardIds: number[];
+  /** Boleh kosong. */
+  metabaseProgramParam: string;
+  aktif: boolean;
+};
+
+export type Kampanye = { programId: string; metaCampaignId: string; nama: string };
+
+export type LogEntry = {
+  /** ISO timestamp. */
+  waktu: string;
+  jenis: "terjadwal" | "manual";
+  programId: string;
+  tanggalMulai: ISODate;
+  tanggalSelesai: ISODate;
+  status: "berhasil" | "gagal" | "dilewati";
+  pesan: string;
+};
