@@ -8,13 +8,14 @@ export default async function LoginPage({
   const { error } = await searchParams;
   return (
     <main className="flex min-h-screen items-center justify-center bg-canvas p-6">
-      <div className="flex w-full max-w-sm flex-col gap-6 rounded-xl border border-line bg-white p-8">
+      <div className="flex w-full max-w-sm flex-col gap-6 rounded-2xl border border-line bg-white p-8 shadow-xs">
         <div className="flex items-center gap-3">
           <div
             aria-hidden="true"
-            className="flex size-10 items-center justify-center rounded-[10px] bg-ink text-lg font-bold text-brand"
+            className="relative flex size-10 items-center justify-center rounded-[10px] bg-ink text-lg font-bold text-white"
           >
             D
+            <span className="absolute -right-0.5 -top-0.5 size-3 rounded-full border-2 border-white bg-accent" />
           </div>
           <div className="flex flex-col">
             <h1 className="text-xl font-bold tracking-tight">Difund</h1>
@@ -39,7 +40,7 @@ export default async function LoginPage({
         >
           <button
             type="submit"
-            className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-hover"
+            className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-ink px-4 text-sm font-medium text-white hover:bg-zinc-700"
           >
             Masuk dengan Google
           </button>

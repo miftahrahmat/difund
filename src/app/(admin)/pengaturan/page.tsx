@@ -99,7 +99,7 @@ export default async function Pengaturan() {
         </details>
       ))}
 
-      <section className={`${card} flex flex-col gap-[18px] p-5`}>
+      <section id="tambah" className={`${card} flex scroll-mt-6 flex-col gap-[18px] p-5`}>
         <h2 className="text-base font-semibold">Tambah program</h2>
         <ProgramForm />
       </section>

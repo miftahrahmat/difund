@@ -97,7 +97,7 @@ export function TarikForm({ programs, defaultDate }: { programs: ProgramOpt[]; d
                 <label
                   key={p.id}
                   className={`flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border px-3 text-sm ${
-                    on ? "border-accent bg-teal-50" : "border-line bg-white hover:border-field"
+                    on ? "border-accent bg-accent-soft" : "border-line bg-white hover:border-field"
                   }`}
                 >
                   <input
