@@ -1,0 +1,41 @@
+import { z } from "zod";
+
+const schema = z.object({
+  OWNER_EMAIL: z.string().min(1),
+  AUTH_SECRET: z.string().min(1),
+  AUTH_GOOGLE_ID: z.string().min(1),
+  AUTH_GOOGLE_SECRET: z.string().min(1),
+  TOKEN_ENC_KEY: z.string().regex(/^[0-9a-fA-F]{64}$/, "harus 64 karakter hex (32 byte)"),
+  TOKEN_STORE_PATH: z.string().min(1).default("/data/google-token.enc"),
+  CONFIG_SPREADSHEET_ID: z.string().min(1),
+  META_ACCESS_TOKEN: z.string().min(1),
+  META_API_VERSION: z.string().min(1).default("v23.0"),
+  METABASE_URL: z.string().min(1),
+  METABASE_API_KEY: z.string().min(1),
+  CRON_SECRET: z.string().min(1),
+});
+
+export type Env = z.infer<typeof schema>;
+
+export function parseEnv(raw: Record<string, string | undefined>): Env {
+  const result = schema.safeParse(raw);
+  if (!result.success) {
+    const detail = result.error.issues
+      .map((i) => `${i.path.join(".")}: ${i.message}`)
+      .join("; ");
+    throw new Error(`Konfigurasi environment tidak valid: ${detail}`);
+  }
+  return result.data;
+}
+
+let cached: Env | undefined;
+
+export function getEnv(): Env {
+  cached ??= parseEnv(process.env);
+  return cached;
+}
+
+/** Hanya untuk tes: paksa getEnv() membaca ulang process.env. */
+export function resetEnvCacheForTests(): void {
+  cached = undefined;
+}

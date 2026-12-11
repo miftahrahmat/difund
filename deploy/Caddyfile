@@ -1,0 +1,6 @@
+{$DIFUND_DOMAIN} {
+	# Job harian hanya dipanggil container cron lewat jaringan internal (app:3000),
+	# jadi tidak perlu terbuka ke internet.
+	respond /api/jobs/* 404
+	reverse_proxy app:3000
+}
