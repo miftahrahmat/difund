@@ -1,8 +1,20 @@
 import { redirect } from "next/navigation";
+import { LogOut } from "lucide-react";
 import { auth, signOut } from "../../auth";
 import { isOwner } from "../../lib/auth/isOwner";
 import { getEnv } from "../../lib/env";
 import { Sidebar } from "../../components/Sidebar";
+import { Topbar } from "../../components/Topbar";
+
+function todayWib(): string {
+  return new Date().toLocaleDateString("id-ID", {
+    timeZone: "Asia/Jakarta",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const session = await auth();
@@ -17,17 +29,30 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     >
       <button
         type="submit"
-        className="inline-flex min-h-10 w-full items-center justify-center rounded-lg border border-zinc-600 px-3 text-[13px] text-zinc-200 hover:bg-zinc-800"
+        className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg px-3 text-[13px] text-muted hover:bg-zinc-200/60 hover:text-ink"
       >
+        <LogOut aria-hidden="true" className="size-3.5" />
         Keluar
       </button>
     </form>
   );
 
   return (
-    <div className="flex min-h-screen flex-col bg-canvas md:flex-row">
-      <Sidebar signOutButton={signOutButton} />
-      <main className="min-w-0 flex-1 px-4 pb-12 pt-6 md:px-10 md:pt-8">{children}</main>
+    <div className="min-h-screen bg-canvas md:flex">
+      <Sidebar
+        user={{
+          name: session?.user?.name ?? "",
+          email: session?.user?.email ?? "",
+          image: session?.user?.image,
+        }}
+        signOutButton={signOutButton}
+      />
+      <div className="min-w-0 flex-1 md:py-2 md:pr-2">
+        <div className="min-h-screen border-line bg-white md:min-h-[calc(100vh-1rem)] md:rounded-2xl md:border md:shadow-xs">
+          <Topbar today={todayWib()} />
+          <main className="px-4 pb-12 pt-6 md:px-8 md:pt-7">{children}</main>
+        </div>
+      </div>
     </div>
   );
 }

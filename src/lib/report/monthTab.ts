@@ -12,7 +12,7 @@ import type { DailyRow } from "./rows";
 
 
 /** Nama tab -> tanggal pertama bulan itu, atau null kalau bukan tab bulan. */
-function parseMonthTab(title: string): { date: ISODate; key: number } | null {
+export function parseMonthTab(title: string): { date: ISODate; key: number } | null {
   const m = /^(\S+) (\d{4})$/.exec(title);
   if (!m) return null;
   const year = Number(m[2]);

@@ -5,13 +5,14 @@
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --color-ink: #18181b;
-  --color-muted: #52525b;
+  --color-muted: #71717a;
   --color-line: #e4e4e7;
   --color-field: #d4d4d8;
-  --color-canvas: #f6f7f5;
-  --color-accent: #0f766e;
-  --color-accent-hover: #115e59;
-  --color-brand: #2dd4bf;
+  --color-canvas: #f4f4f5;
+  --color-accent: #6e56cf;
+  --color-accent-hover: #5b45b8;
+  --color-accent-soft: #efebfc;
+  --color-warm: #e8833a;
 }
 
 @layer base {
@@ -19,6 +20,7 @@
     background: var(--color-canvas);
     color: var(--color-ink);
     font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
   }
 
   a {
