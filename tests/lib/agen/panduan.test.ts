@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { PANDUAN } from "../../../src/lib/agen/panduan";
 import { parseLaporanBaru } from "../../../src/lib/laporan/schema";
+import { parseKeputusanAgen, parseSubTugasAgen } from "../../../src/lib/tugas/schema";
+import { JENIS_TUGAS, PERAN } from "../../../src/lib/tugas/types";
+
+const blokJson = (judul: string) =>
+  JSON.parse(PANDUAN.split(judul)[1].split("```json")[1].split("```")[0]);
 
 describe("PANDUAN", () => {
   it("memuat bagian wajib", () => {
@@ -50,5 +55,26 @@ describe("PANDUAN", () => {
     expect(PANDUAN).toContain("catatan\` menyebut data gagal dimuat");
     expect(PANDUAN).toContain("kecuali temuan Keterbatasan data");
     expect(PANDUAN).toContain("persis sama, bukan rentang");
+  });
+  it("memuat bagian pekerja", () => {
+    for (const j of ["## Pekerja", "## Memproses rapat", "## Mengerjakan tugas", "## Contoh body keputusan", "## Contoh body sub-tugas"])
+      expect(PANDUAN).toContain(j);
+  });
+  it("menyebut endpoint baru", () => {
+    for (const ep of ["/api/agen/keputusan", "/api/agen/tugas"]) expect(PANDUAN).toContain(ep);
+  });
+  it("contoh body keputusan lolos parseKeputusanAgen", () => {
+    expect(parseKeputusanAgen(blokJson("## Contoh body keputusan")).ok).toBe(true);
+  });
+  it("contoh body sub-tugas lolos parseSubTugasAgen", () => {
+    expect(parseSubTugasAgen(blokJson("## Contoh body sub-tugas")).ok).toBe(true);
+  });
+  it("menyebut semua peran, jenis, dan status yang boleh dipakai agen", () => {
+    for (const v of [...PERAN, ...JENIS_TUGAS, "antre", "dikerjakan", "menunggu persetujuan", "revisi"]) {
+      expect(PANDUAN).toContain(v);
+    }
+  });
+  it("melarang agen menyetujui", () => {
+    expect(PANDUAN).toContain("Hanya pemilik yang mengonfirmasi keputusan");
   });
 });
