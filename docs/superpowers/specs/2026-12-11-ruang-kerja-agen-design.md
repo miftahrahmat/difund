@@ -249,13 +249,13 @@ Tidak semua tugas butuh persetujuan.
 - **Desainer** memakai konektor Canva: desain dari template atau brand kit organisasi, lalu ekspor PNG. Ukuran awal: **1080×1080 (feed) dan 1080×1920 (story/reels)**. **[keputusan pembuat desain]**
 - **Copywriter** menulis teks utama, judul, deskripsi, dan CTA untuk tiap konten. Fakta program hanya diambil dari informasi program yang tersedia (6.7), tidak dikarang.
 - **Aturan foto.** Gambar orang, kegiatan, atau penerima manfaat **harus foto asli** milik organisasi. Gambar buatan AI hanya boleh untuk ilustrasi, latar, atau elemen grafis, dan tidak pernah tampil seolah dokumentasi nyata. Alasannya kejujuran kepada donatur dan kepercayaan publik.
-- **Sumber foto asli (diputuskan pemilik): folder Google Drive per program.**
-  - Tautan folder diisi di kolom baru `folder_foto` pada tab Program (lewat Pengaturan) dan ikut dikirim `GET /api/agen/program`.
-  - Desainer membaca dan mengunduh foto dari folder itu lewat konektor Drive milik sesi Claude, lalu memakainya di desain Canva. Difund sendiri tidak membaca Drive, jadi tetap tidak butuh scope Drive.
+- **Sumber foto asli. [keputusan pemilik, 11 Desember 2026]** Folder Google Drive per program, disebut **"Link konten"** (menggantikan `folder_foto`).
+  - Tautan folder diisi di kolom `folder_konten_id` pada tab Program (lewat Pengaturan).
+  - Difund membaca folder itu dengan scope Drive (`drive.readonly`) dan ikut mengirim daftar foto di `GET /api/agen/program/<id>` sebagai tautan bertanda berlaku 1 jam. Desainer mengunggahnya ke Canva dengan `upload-asset-from-url`.
   - Kartu konten mencatat nama file foto asli yang dipakai, supaya pemilik bisa memeriksanya.
-  - Program tanpa `folder_foto`, atau folder tanpa foto yang cocok: desainer hanya membuat desain tipografi/ilustrasi, dan menulis catatan di hasil tugas.
-  - Langkah 4 pembangunan harus menguji jalur unduh dari Drive → unggah ke Canva lebih dulu, lalu menuliskan caranya di panduan agen.
-- **Penyimpanan gambar. [keputusan pembuat desain]** Sesi Claude mengunggah gambar ke `POST /api/agen/tugas/:id/konten`. Difund menyimpannya di volume `/data/konten/<tugas>/` beserta tautan desain Canva. Dengan begitu Difund tidak butuh scope Drive. Batas file 8 MB, hanya PNG dan JPEG.
+  - Program tanpa Link konten, atau folder tanpa foto yang cocok: desainer hanya membuat desain tipografi/ilustrasi, dan menulis catatan di hasil tugas.
+- **Logo. [keputusan pemilik, 11 Desember 2026]** Logo mitra opsional (kolom `logo_file_id`). Bila ada, desain memasang logo Amal Sholeh dan logo mitra berdampingan ("amalsholeh × mitra"); bila tidak ada, hanya logo Amal Sholeh. Logo tidak pernah dibuat atau digambar ulang.
+- **Penyimpanan gambar. [keputusan pemilik, 11 Desember 2026]** Sesi Claude mengunggah hasil ekspor Canva ke `POST /api/agen/tugas/:id/konten`. Difund menyimpannya di Google Drive pemilik (scope `drive.file`) beserta tautan desain Canva, bukan di volume `/data`. Batas file 8 MB, hanya PNG dan JPEG, ukuran persis 1080×1080 atau 1080×1920. Gambar dan foto dikirim ke agen sebagai tautan bertanda (berlaku 1 jam), karena Canva hanya bisa mengambil dari URL publik.
 - **Kartu persetujuan.** Pemilik melihat pratinjau gambar, teks iklan, brief asalnya, dan versi sebelumnya kalau ada revisi. Tombolnya **Setujui** dan **Minta revisi** (catatan wajib diisi). Revisi menghasilkan versi baru; versi lama tetap bisa dilihat.
 
 ### 6.5 Video editor (versi pertama)
@@ -294,7 +294,7 @@ Kegagalan Meta (token, izin, ditolak review) membuat status `gagal` dengan pesan
 
 ### 6.7 Informasi program untuk agen
 
-Supaya copy dan brief tidak mengarang, setiap program punya **catatan program**: kisah dan fakta yang boleh dipakai, target, dan kata yang dihindari. **[keputusan pembuat desain]** Catatan disimpan sebagai kolom `catatan_agen` (Markdown) di tab Program, diisi pemilik di Pengaturan, dan ikut dikirim oleh `GET /api/agen/program`.
+Supaya copy dan brief tidak mengarang, fakta program diambil dari halaman program di `amalsholeh.com/<slug>` (judul, tagline, dana tersedia, mitra, cerita), bukan dari kolom `catatan_agen`. **[keputusan pemilik, 11 Desember 2026]** Difund membaca halaman itu dan mengirimnya di `GET /api/agen/program/<id>` (bagian `halaman`). Agen hanya boleh memakai fakta dari bagian itu; bila kosong, agen menulis catatan dan tidak mengarang. Detail program juga memuat budget iklan, logo, dan foto (6.4).
 
 ### 6.8 Gedung Difund (visual timeline)
 
@@ -336,8 +336,10 @@ Di sisi kanan gedung ada label ringkas per lantai, misalnya "2 agen bekerja · 3
 
 - `AGENT_TOKEN`: token acak minimal 32 byte untuk API agen.
 - Tab baru di spreadsheet konfigurasi: `Laporan`, `Keputusan`, `Tugas`, `Riwayat`. Dibuat otomatis kalau belum ada, seperti tab yang sudah ada.
-- Kolom baru di tab Program: `meta_page_id`, `meta_ig_user_id`, `url_tujuan`, `catatan_agen`, `folder_foto`.
-- Folder `/data/konten/` di volume yang sudah ada.
+- `DIFUND_URL`: alamat publik Difund (`https://indit.amalsholeh.com`), dipakai membuat tautan bertanda untuk Canva. **[keputusan pemilik, 11 Desember 2026]**
+- Kolom baru di tab Program: `meta_page_id`, `meta_ig_user_id`, `url_tujuan`. **[keputusan pemilik, 11 Desember 2026]** Kolom I–M: `nama_mitra`, `logo_file_id`, `budget_iklan`, `tanggal_mulai_iklan`, `folder_konten_id` (menggantikan `catatan_agen` dan `folder_foto`).
+- Tab baru `Konten` untuk versi konten gambar. **[keputusan pemilik, 11 Desember 2026]**
+- Scope Google Drive: `drive.readonly` (membaca Link konten dan logo) dan `drive.file` (menyimpan hasil). Google Drive API harus diaktifkan di proyek OAuth, dan pemilik masuk ulang untuk memberi izin. **[keputusan pemilik, 11 Desember 2026]**
 - Pengaturan di claude.ai, dilakukan pemilik dengan panduan:
   - environment sesi cloud dengan host `indit.amalsholeh.com` dan rahasia `AGENT_TOKEN` untuk host itu;
   - tugas terjadwal pekerja dan analisis mingguan.

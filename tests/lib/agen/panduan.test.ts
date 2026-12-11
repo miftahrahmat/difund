@@ -105,4 +105,30 @@ describe("PANDUAN", () => {
     expect(PANDUAN).toContain("semua sub-tugas `dibatalkan`");
     expect(PANDUAN).toContain("catatan kebutuhan gambar atau Meta tetap ditulis di `hasil` induk");
   });
+  it("memuat panduan info program dan konten gambar", () => {
+    for (const j of ["## Info program", "## Mengerjakan konten gambar"]) expect(PANDUAN).toContain(j);
+    for (const t of [
+      "GET /api/agen/program/<id>",
+      "POST /api/agen/tugas/<id>/konten",
+      "upload-asset-from-url",
+      "export-design",
+      "1080x1080",
+      "1080x1920",
+      "Gambar orang, kegiatan, atau penerima manfaat harus foto asli dari Link konten",
+      "Fakta program hanya dari `halaman` di detail program",
+      "amalsholeh × mitra",
+      "logo.amalsholeh",
+      "Jangan membuat atau menggambar ulang logo",
+      "urlEkspor",
+      "tautanDesain",
+      "fotoDipakai",
+    ]) {
+      expect(PANDUAN).toContain(t);
+    }
+  });
+  it("jenis konten gambar dan copy menunjuk bagian baru", () => {
+    expect(PANDUAN).not.toContain("`konten gambar`, `iklan baru`, `jeda iklan`, `ubah anggaran`: belum didukung");
+    expect(PANDUAN).toContain('bagian "Mengerjakan konten gambar"');
+    expect(PANDUAN).toContain('bagian "Info program"');
+  });
 });
