@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import {
   Banknote,
@@ -11,6 +12,7 @@ import {
   Users,
 } from "lucide-react";
 import { createSheetsContext } from "../../../lib/config/createRepo";
+import { monthRange } from "../../../lib/analysis/bahan";
 import { yesterdayJakarta } from "../../../lib/dates";
 import { angka, bagi, persen, rupiahAtauStrip, rupiahRingkas } from "../../../lib/format";
 import { loadProgramMonth, type ProgramMonth } from "../../../lib/report/dashboard";
@@ -18,6 +20,7 @@ import { LoadError } from "../../../components/loadError";
 import { ErrorBox } from "../../../components/ErrorBox";
 import { DailyChart } from "../../../components/DailyChart";
 import { DailyTable } from "../../../components/DailyTable";
+import { BahanAnalisis, BahanSkeleton } from "../../../components/bahan/BahanAnalisis";
 import { IklanFilter } from "../../../components/IklanFilter";
 import { CardHeader, Kpi, KpiGroup, PageHeader, btnPrimary, btnSecondary, card } from "../../../components/ui";
 
@@ -105,6 +108,7 @@ export default async function DataIklan({
       ? month.days.filter((d) => d.date <= yesterday)
       : month.days;
   const s = month.sums;
+  const range = monthRange(month.month, yesterday);
 
   return (
     <div className="flex flex-col gap-6">
@@ -164,6 +168,12 @@ export default async function DataIklan({
         />
         <DailyTable days={days} sums={s} reach={month.jangkauanBulanan} />
       </section>
+
+      {range && (
+        <Suspense fallback={<BahanSkeleton />}>
+          <BahanAnalisis program={program} since={range.since} until={range.until} />
+        </Suspense>
+      )}
     </div>
   );
 }

@@ -1,6 +1,16 @@
-import { getEnv } from "../env";
-import { fetchWithRetry } from "../fetchRetry";
 import type { ISODate } from "../dates";
+import {
+  MetaApiError,
+  actUrl,
+  campaignFilter,
+  getAll,
+  getJson,
+  num,
+  sumAction,
+  type Action,
+} from "./graph";
+
+export { MetaApiError };
 
 export type DailyMeta = {
   date: ISODate;
@@ -12,16 +22,6 @@ export type DailyMeta = {
   spend: number;
 };
 
-export class MetaApiError extends Error {
-  code?: number;
-  constructor(message: string, code?: number) {
-    super(message);
-    this.name = "MetaApiError";
-    this.code = code;
-  }
-}
-
-type Action = { action_type?: string; value?: string };
 type Row = {
   date_start?: string;
   reach?: string;
@@ -32,75 +32,9 @@ type Row = {
   action_values?: Action[];
   campaign_id?: string;
 };
-type Page<T> = { data?: T[]; paging?: { next?: string } };
 
 const INSIGHT_FIELDS =
   "reach,impressions,inline_link_clicks,spend,actions,action_values";
-
-function num(v: unknown): number {
-  const n = Number(v);
-  return Number.isFinite(n) ? n : 0;
-}
-
-function sumAction(list: Action[] | undefined, type: string): number {
-  return (list ?? [])
-    .filter((a) => a.action_type === type)
-    .reduce((acc, a) => acc + num(a.value), 0);
-}
-
-async function getJson(url: string, fetchImpl: typeof fetch): Promise<unknown> {
-  const res = await fetchWithRetry(fetchImpl, url, {
-    headers: { Authorization: `Bearer ${getEnv().META_ACCESS_TOKEN}` },
-  });
-  let body: unknown;
-  try {
-    body = await res.json();
-  } catch {
-    throw new MetaApiError(
-      `Meta API: respons tidak valid (HTTP ${res.status})`,
-    );
-  }
-  const err = (body as { error?: { message?: string; code?: number } } | null)
-    ?.error;
-  if (err) {
-    throw new MetaApiError(
-      `Meta API: ${err.message ?? "kesalahan tidak diketahui"}`,
-      err.code,
-    );
-  }
-  if (!res.ok)
-    throw new MetaApiError(`Meta API: permintaan gagal (HTTP ${res.status})`);
-  return body;
-}
-
-async function getAll<T>(url: string, fetchImpl: typeof fetch): Promise<T[]> {
-  const out: T[] = [];
-  let next: string | undefined = url;
-  while (next) {
-    const page = (await getJson(next, fetchImpl)) as Page<T>;
-    out.push(...(page.data ?? []));
-    next = page.paging?.next;
-    if (next && new URL(next).origin !== "https://graph.facebook.com") {
-      throw new MetaApiError(
-        "Meta API: URL halaman berikutnya tidak dipercaya",
-      );
-    }
-  }
-  return out;
-}
-
-function baseUrl(
-  adAccountId: string,
-  edge: string,
-  params: Record<string, string>,
-): string {
-  const q = new URLSearchParams(params);
-  return `https://graph.facebook.com/${getEnv().META_API_VERSION}/act_${adAccountId}/${edge}?${q}`;
-}
-
-function campaignFilter(ids: string[], field = "campaign.id"): string {
-  return JSON.stringify([{ field, operator: "IN", value: ids }]);
-}
 
 export async function fetchDailyMeta(
   args: {
@@ -113,7 +47,7 @@ export async function fetchDailyMeta(
   fetchImpl: typeof fetch = fetch,
 ): Promise<DailyMeta[]> {
   if (args.campaignIds.length === 0) return [];
-  const url = baseUrl(args.adAccountId, "insights", {
+  const url = actUrl(args.adAccountId, "insights", {
     level: "account",
     time_increment: "1",
     time_range: JSON.stringify({ since: args.since, until: args.until }),
@@ -145,7 +79,7 @@ export async function fetchReach(
   fetchImpl: typeof fetch = fetch,
 ): Promise<number> {
   if (args.campaignIds.length === 0) return 0;
-  const url = baseUrl(args.adAccountId, "insights", {
+  const url = actUrl(args.adAccountId, "insights", {
     level: "account",
     time_range: JSON.stringify({ since: args.since, until: args.until }),
     filtering: campaignFilter(args.campaignIds),
@@ -161,8 +95,7 @@ export async function fetchAccountTimezone(
   adAccountId: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<string> {
-  const q = new URLSearchParams({ fields: "timezone_name" });
-  const url = `https://graph.facebook.com/${getEnv().META_API_VERSION}/act_${adAccountId}?${q}`;
+  const url = actUrl(adAccountId, "", { fields: "timezone_name" });
   const body = (await getJson(url, fetchImpl)) as { timezone_name?: unknown } | null;
   return typeof body?.timezone_name === "string" ? body.timezone_name : "";
 }
@@ -176,7 +109,7 @@ export async function fetchActiveCampaignIds(
   const filtering = campaignFilter(args.campaignIds);
 
   const campaigns = await getAll<{ id: string; effective_status?: string }>(
-    baseUrl(args.adAccountId, "campaigns", {
+    actUrl(args.adAccountId, "campaigns", {
       filtering: campaignFilter(args.campaignIds, "id"),
       fields: "id,effective_status",
       limit: "100",
@@ -184,7 +117,7 @@ export async function fetchActiveCampaignIds(
     fetchImpl,
   );
   const spending = await getAll<Row>(
-    baseUrl(args.adAccountId, "insights", {
+    actUrl(args.adAccountId, "insights", {
       level: "campaign",
       time_range: JSON.stringify({ since: args.date, until: args.date }),
       filtering,

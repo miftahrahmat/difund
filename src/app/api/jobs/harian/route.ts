@@ -1,5 +1,5 @@
-import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
+import { bearerOk } from "../../../../lib/bearer";
 import { getEnv } from "../../../../lib/env";
 import { createPullDeps } from "../../../../lib/pull/deps";
 import { errorResponse } from "../../../../lib/pull/errors";
@@ -7,14 +7,6 @@ import { runPull } from "../../../../lib/pull/runPull";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
-
-function bearerOk(header: string | null, secret: string): boolean {
-  if (!header?.startsWith("Bearer ")) return false;
-  const given = Buffer.from(header.slice("Bearer ".length));
-  const expected = Buffer.from(secret);
-  if (given.length !== expected.length) return false;
-  return timingSafeEqual(given, expected);
-}
 
 export async function POST(request: Request): Promise<Response> {
   if (!bearerOk(request.headers.get("authorization"), getEnv().CRON_SECRET)) {

@@ -52,6 +52,7 @@ Isi di menu **Environment Variables**. Cara membuat rahasia ada di setup.md lang
 | `META_API_VERSION` | `v23.0` |
 | `METABASE_URL`, `METABASE_API_KEY` | alamat dan API key Metabase |
 | `CRON_SECRET` | hasil `openssl rand -hex 32` |
+| `AGENT_TOKEN` | hasil `openssl rand -hex 32`; kosongkan untuk mematikan API agen |
 
 - `DIFUND_DOMAIN` tidak perlu diisi, karena hanya dipakai versi Compose.
 - Untuk variabel rahasia, **matikan** pilihan *Build variable / Available at build time*. Aplikasi tidak membutuhkannya saat build, dan rahasia jadi tidak tersimpan di lapisan image.

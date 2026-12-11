@@ -13,6 +13,11 @@ const schema = z.object({
   METABASE_URL: z.string().min(1),
   METABASE_API_KEY: z.string().min(1),
   CRON_SECRET: z.string().min(1),
+  // Kosong dianggap tidak diisi: API agen mati (503).
+  AGENT_TOKEN: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z.string().min(32).optional(),
+  ),
 });
 
 export type Env = z.infer<typeof schema>;

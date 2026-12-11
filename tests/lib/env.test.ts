@@ -28,4 +28,11 @@ describe("parseEnv", () => {
     expect(env.TOKEN_STORE_PATH).toBe("/data/google-token.enc");
     expect(env.META_API_VERSION).toBe("v23.0");
   });
+
+  it("AGENT_TOKEN opsional; kosong dianggap tidak diisi; < 32 karakter ditolak", () => {
+    expect(parseEnv(valid).AGENT_TOKEN).toBeUndefined();
+    expect(parseEnv({ ...valid, AGENT_TOKEN: "" }).AGENT_TOKEN).toBeUndefined();
+    expect(parseEnv({ ...valid, AGENT_TOKEN: "a".repeat(32) }).AGENT_TOKEN).toBe("a".repeat(32));
+    expect(() => parseEnv({ ...valid, AGENT_TOKEN: "pendek" })).toThrow(/AGENT_TOKEN/);
+  });
 });
