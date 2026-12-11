@@ -7,7 +7,7 @@ import { Chip, PageHeader, btnSecondary, card } from "../ui";
 import { KeputusanForm } from "./KeputusanForm";
 import { Timeline } from "./Timeline";
 
-const NADA: Record<KeputusanStatus, string> = {
+export const NADA: Record<KeputusanStatus, string> = {
   usulan: "belum ada",
   dikonfirmasi: "aktif",
   ditolak: "dilewati",
