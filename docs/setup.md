@@ -2,6 +2,8 @@
 
 Panduan ini untuk pemilik yang bukan pengembang. Ikuti urutannya. Siapkan dulu: sebuah VPS (Linux) dengan Docker dan Docker Compose, sebuah nama domain yang bisa diarahkan ke VPS, serta akses ke Google, Meta Business Manager, dan Metabase.
 
+> **Memakai Coolify?** Ikuti [coolify.md](coolify.md) untuk langkah 0 dan 7 (domain, deploy, tarikan pagi); langkah lainnya tetap dari panduan ini.
+
 ## 0. Domain dan VPS
 
 1. Buat DNS record tipe **A** untuk domain Anda (misalnya `difund.contoh.org`) ke alamat IP VPS.
