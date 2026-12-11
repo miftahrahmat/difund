@@ -33,7 +33,12 @@ export function ProgramForm({ program }: { program?: Program }) {
       <input type="hidden" name="mode" value={editing ? "ubah" : "tambah"} />
       <label className={fieldLabel}>
         ID program
-        <input name="id" defaultValue={program?.id} readOnly={editing} required placeholder="mis. sudan" className={input} />
+        <input name="id" defaultValue={program?.id} readOnly={editing} required placeholder="mis. sedekah-rutin-subuh" className={input} />
+        {!editing && (
+          <span className="text-xs font-normal text-muted">
+            Samakan dengan slug program di website (bagian akhir URL halaman donasi). Dipakai juga untuk Metabase.
+          </span>
+        )}
       </label>
       <label className={fieldLabel}>
         Nama
@@ -60,8 +65,11 @@ export function ProgramForm({ program }: { program?: Program }) {
         <input name="metabase_card_ids" defaultValue={program?.metabaseCardIds.join(", ")} required placeholder="56, 57" className={input} />
       </label>
       <label className={fieldLabel}>
-        Parameter program Metabase (opsional)
-        <input name="metabase_program_param" defaultValue={program?.metabaseProgramParam} className={input} />
+        Slug program di Metabase (opsional)
+        <input name="metabase_program_param" defaultValue={program?.metabaseProgramParam} placeholder={program?.id ?? "kosongkan = pakai ID program"} className={input} />
+        <span className="text-xs font-normal text-muted">
+          Kosongkan untuk memakai ID program. Isi hanya bila slug di website berbeda dari ID program.
+        </span>
       </label>
       <label className="col-span-full flex min-h-11 items-center gap-2.5 text-sm">
         <input type="checkbox" className={checkbox} name="aktif" defaultChecked={program ? program.aktif : true} />

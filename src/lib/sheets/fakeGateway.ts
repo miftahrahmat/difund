@@ -102,7 +102,9 @@ export class FakeSheetsGateway implements SheetsGateway {
   async writeRanges(
     spreadsheetId: string,
     data: { range: string; values: CellValue[][] }[],
+    _opts?: { formulas?: boolean },
   ): Promise<void> {
+    void _opts;
     for (const { range, values } of data) {
       const { title, c1, r1 } = parseRange(range);
       const tab = this.byTitle(spreadsheetId, title);

@@ -102,12 +102,46 @@ describe("ensureMonthTab", () => {
     expect(gw.snapshot(SID, "Desember 2026")[2][0]).toBe(1);
   });
 
-  it("error kalau tidak ada tab bulan", async () => {
+  it("belum ada tab bulan: dibuat dari template bawaan dan lolos pemeriksaan format", async () => {
     const empty = new FakeSheetsGateway();
-    empty.seedTab(SID, "Config", [["x"]]);
-    await expect(ensureMonthTab(empty, SID, "2026-12-01")).rejects.toThrow(
-      "Spreadsheet program belum punya tab bulan sebagai contoh",
-    );
+    empty.seedTab(SID, "Sheet1", [["x"]]);
+    const spy = vi.spyOn(empty, "writeRanges");
+    await ensureMonthTab(empty, SID, "2026-12-01");
+
+    const titles = (await empty.listTabs(SID)).map((t) => t.title);
+    expect(titles).toContain("Desember 2026");
+    expect(titles).not.toContain("Desember 2026 (menyiapkan)");
+    expect(spy.mock.calls[0][2]).toEqual({ formulas: true }); // rumus dihitung, bukan teks
+
+    const grid = empty.snapshot(SID, "Desember 2026");
+    expect(grid.length).toBe(34); // judul, keterangan, 31 tanggal, TOTAL
+    expect(grid[2][0]).toBe(1);
+    expect(grid[32][0]).toBe(31);
+    expect(grid[2][8]).toBe('=IFERROR(D3/C3,"")');
+    expect(grid[2][13]).toBe('=IFERROR(Q3/H3,"")');
+    expect(grid[33][0]).toBe("TOTAL");
+    expect(grid[33][2]).toBe("=SUM(C3:C33)");
+    expect(grid[33][16]).toBe("=SUM(Q3:Q33)");
+    expect(grid[33][8]).toBe('=IFERROR(D34/C34,"")');
+
+    // Tab buatan template bisa langsung ditulis dan menjadi sumber bulan berikutnya.
+    const rows: DailyRow[] = [
+      { date: "2026-12-05", B: 1, C: 2, D: 3, E: 4, F: 5, G: 6, H: 7, O: 8, P: 9, Q: 10 },
+    ];
+    await writeRows(empty, SID, rows);
+    expect(empty.snapshot(SID, "Desember 2026")[6].slice(1, 8)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    await ensureMonthTab(empty, SID, "2027-01-10");
+    expect(empty.snapshot(SID, "Januari 2027").length).toBe(34);
+  });
+
+  it("template mengikuti jumlah hari bulan (Februari 2027 = 28 hari)", async () => {
+    const empty = new FakeSheetsGateway();
+    empty.seedTab(SID, "Sheet1", [["x"]]);
+    await ensureMonthTab(empty, SID, "2027-02-14");
+    const grid = empty.snapshot(SID, "Februari 2027");
+    expect(grid.length).toBe(31);
+    expect(grid[30][0]).toBe("TOTAL");
+    expect(grid[30][3]).toBe("=SUM(D3:D30)");
   });
 
   it("error berbahasa Indonesia kalau baris TOTAL sumber tidak ditemukan, tanpa membuat tab", async () => {
