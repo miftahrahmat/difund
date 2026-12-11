@@ -1,0 +1,43 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { auth } from "../../../auth";
+import { isOwner } from "../../../lib/auth/isOwner";
+import { getEnv } from "../../../lib/env";
+import { createConfigRepo } from "../../../lib/config/createRepo";
+import { parseKampanyeText, parseProgramForm } from "../../../lib/config/forms";
+
+export type ActionResult = { ok: true } | { ok: false; error: string };
+
+async function owned(): Promise<boolean> {
+  const session = await auth();
+  return isOwner(session?.user?.email, getEnv().OWNER_EMAIL);
+}
+
+const message = (e: unknown) => (e instanceof Error ? e.message : "Terjadi kesalahan");
+
+export async function saveProgram(form: FormData): Promise<ActionResult> {
+  if (!(await owned())) return { ok: false, error: "Belum login" };
+  const parsed = parseProgramForm(form);
+  if (!parsed.ok) return parsed;
+  try {
+    const repo = await createConfigRepo();
+    await repo.upsertProgram(parsed.program);
+    revalidatePath("/pengaturan");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: message(e) };
+  }
+}
+
+export async function saveKampanye(programId: string, raw: string): Promise<ActionResult> {
+  if (!(await owned())) return { ok: false, error: "Belum login" };
+  try {
+    const repo = await createConfigRepo();
+    await repo.setKampanye(programId, parseKampanyeText(programId, raw));
+    revalidatePath("/pengaturan");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: message(e) };
+  }
+}
