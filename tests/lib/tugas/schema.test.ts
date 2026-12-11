@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   MAKS_SUB_TUGAS,
+  parseEditKeputusan,
   parseKeputusanAgen,
   parseKeputusanPemilik,
   parseSubTugasAgen,
@@ -46,6 +47,25 @@ describe("parseKeputusanAgen", () => {
 describe("parseKeputusanPemilik", () => {
   it("rapatId opsional dan tanpa penjaga data pribadi", () => {
     expect(parseKeputusanPemilik({ ...ok, rapatId: undefined, teks: "WA 0812-3456-7890" }).ok).toBe(true);
+  });
+});
+
+describe("parseEditKeputusan", () => {
+  it("semua field opsional dan tidak diisi default", () => {
+    expect(parseEditKeputusan({})).toEqual({ ok: true, data: {} });
+    expect(parseEditKeputusan(undefined).ok).toBe(true);
+  });
+  it("menerima teks, kutipan, rencana dan tanpa penjaga data pribadi", () => {
+    const r = parseEditKeputusan({ teks: " WA 0812-3456-7890 ", kutipan: "", rencana: ok.rencana });
+    expect(r).toEqual({ ok: true, data: { teks: "WA 0812-3456-7890", kutipan: "", rencana: ok.rencana } });
+  });
+  it("batas sama dengan keputusan pemilik", () => {
+    expect(parseEditKeputusan({ teks: "" })).toEqual({ ok: false, error: "Teks keputusan wajib diisi" });
+    expect(parseEditKeputusan({ teks: "x".repeat(501) }).ok).toBe(false);
+    expect(parseEditKeputusan({ kutipan: "x".repeat(1001) }).ok).toBe(false);
+    expect(parseEditKeputusan({ rencana: [] }).ok).toBe(false);
+    expect(parseEditKeputusan({ rencana: Array(7).fill(ok.rencana[0]) }).ok).toBe(false);
+    expect(parseEditKeputusan({ rencana: [{ jenis: "x", peran: "strategi", judul: "a" }] }).ok).toBe(false);
   });
 });
 

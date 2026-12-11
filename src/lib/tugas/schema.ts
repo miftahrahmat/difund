@@ -42,6 +42,16 @@ const keputusanPemilikSchema = keputusanAgenSchema.extend({
   rapatId: opsional(200, "Rapat"),
 });
 
+const editKeputusanSchema = z.object({
+  teks: wajib(500, "Teks keputusan").optional(),
+  kutipan: z
+    .string({ error: "Kutipan harus berupa teks" })
+    .trim()
+    .max(1000, "Kutipan maksimal 1000 karakter")
+    .optional(),
+  rencana: rencana.optional(),
+});
+
 const subTugasSchema = z.object({
   indukId: wajib(100, "Induk"),
   jenis,
@@ -74,6 +84,7 @@ function olah<T>(
 
 export type KeputusanAgenInput = z.infer<typeof keputusanAgenSchema>;
 export type KeputusanPemilikInput = z.infer<typeof keputusanPemilikSchema>;
+export type EditKeputusanInput = z.infer<typeof editKeputusanSchema>;
 export type SubTugasAgenInput = z.infer<typeof subTugasSchema>;
 export type UbahTugasAgenInput = z.infer<typeof ubahTugasSchema>;
 
@@ -88,6 +99,11 @@ export function parseKeputusanAgen(raw: unknown): Hasil<KeputusanAgenInput> {
 
 export function parseKeputusanPemilik(raw: unknown): Hasil<KeputusanPemilikInput> {
   return olah(keputusanPemilikSchema.safeParse(raw), null);
+}
+
+/** Sunting keputusan oleh pemilik saat konfirmasi: semua field opsional, tanpa penjaga data pribadi. */
+export function parseEditKeputusan(raw: unknown): Hasil<EditKeputusanInput> {
+  return olah(editKeputusanSchema.safeParse(raw ?? {}), null);
 }
 
 export function parseSubTugasAgen(raw: unknown): Hasil<SubTugasAgenInput> {
