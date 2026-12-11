@@ -22,7 +22,7 @@ const NADA_TUGAS: Record<TugasStatus, string> = {
   dibatalkan: "dilewati",
 };
 
-const JENIS_META = ["konten gambar", "iklan baru", "jeda iklan", "ubah anggaran"];
+const JENIS_META = ["iklan baru", "jeda iklan", "ubah anggaran"];
 
 const nama = (n: Record<string, string>, id: string) => n[id] ?? id;
 
@@ -156,6 +156,7 @@ export function TugasDetailView({
   putaran,
   paket,
   galatPaket,
+  briefAsal,
 }: {
   tugas: Tugas;
   namaProgram: string;
@@ -167,6 +168,8 @@ export function TugasDetailView({
   /** Hanya untuk tugas `konten gambar`; undefined = tidak ditampilkan. */
   paket?: VersiPaket[];
   galatPaket?: string;
+  /** Brief untuk tugas `konten gambar`: sub-tugas brief saudara, atau induk. */
+  briefAsal?: { judul: string; isi: string } | null;
 }) {
   const hasil = paragraf(t.hasil);
   return (
@@ -233,7 +236,7 @@ export function TugasDetailView({
           <ErrorBox>{galatPaket}</ErrorBox>
         </section>
       ) : paket ? (
-        <PaketKonten versi={paket} brief={induk ? { judul: induk.judul, isi: induk.isi } : null} />
+        <PaketKonten versi={paket} brief={briefAsal ?? null} />
       ) : null)}
 
       <section aria-labelledby="h-setuju" className="flex flex-col gap-3">

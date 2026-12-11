@@ -1,6 +1,6 @@
 import { createKerjaRepo } from "../../../../lib/tugas/createRepo";
 import { buatTautanBerkas } from "../../../../lib/drive/tautan";
-import { susunPaket, type VersiPaket } from "../../../../lib/konten/paket";
+import { pilihBriefAsal, susunPaket, type VersiPaket } from "../../../../lib/konten/paket";
 import { putaranBerikutnya } from "../../../../lib/tugas/putaran";
 import { LoadError } from "../../../../components/loadError";
 import { TugasDetailView, TugasTidakAdaView } from "../../../../components/tugas/TugasView";
@@ -22,9 +22,15 @@ export default async function DetailTugas({ params }: { params: Promise<{ id: st
     ]);
     let paket: VersiPaket[] | undefined;
     let galatPaket: string | undefined;
+    let briefAsal: { judul: string; isi: string } | null = induk ? { judul: induk.judul, isi: induk.isi } : null;
     if (t.jenis === "konten gambar") {
       try {
-        paket = susunPaket(await konten.list({ tugasId: t.id }), buatTautanBerkas);
+        const [baris, saudara] = await Promise.all([
+          konten.list({ tugasId: t.id }),
+          t.indukId ? tugas.list({ indukId: t.indukId }) : Promise.resolve([]),
+        ]);
+        paket = susunPaket(baris, buatTautanBerkas);
+        briefAsal = pilihBriefAsal(induk, saudara);
       } catch {
         galatPaket = "Konten tidak bisa dimuat. Muat ulang halaman untuk mencoba lagi.";
       }
@@ -40,6 +46,7 @@ export default async function DetailTugas({ params }: { params: Promise<{ id: st
         riwayat={log.filter((r) => r.objek === "tugas")}
         putaran={putaranBerikutnya(new Date())}
         paket={paket}
+        briefAsal={briefAsal}
         galatPaket={galatPaket}
       />
     );

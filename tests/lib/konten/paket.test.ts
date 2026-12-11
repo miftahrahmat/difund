@@ -45,3 +45,26 @@ describe("susunPaket", () => {
     expect(r[0].tautanDesain).toEqual(["https://canva/1", "https://canva/2"]);
   });
 });
+
+import { pilihBriefAsal } from "../../../src/lib/konten/paket";
+
+describe("pilihBriefAsal", () => {
+  const induk = { judul: "Induk", isi: "isi induk" };
+  it("memakai hasil sub-tugas brief saudara", () => {
+    expect(
+      pilihBriefAsal(induk, [
+        { jenis: "copy", judul: "Copy", isi: "c", hasil: "hc" },
+        { jenis: "brief", judul: "Brief", isi: "b", hasil: "hasil brief" },
+      ]),
+    ).toEqual({ judul: "Brief", isi: "hasil brief" });
+  });
+  it("jatuh ke isi brief bila hasil kosong", () => {
+    expect(pilihBriefAsal(induk, [{ jenis: "brief", judul: "Brief", isi: "b", hasil: "" }])).toEqual({ judul: "Brief", isi: "b" });
+  });
+  it("tanpa sub-tugas brief memakai induk", () => {
+    expect(pilihBriefAsal(induk, [{ jenis: "copy", judul: "Copy", isi: "c" }])).toEqual(induk);
+  });
+  it("tanpa induk dan brief menghasilkan null", () => {
+    expect(pilihBriefAsal(null, [])).toBeNull();
+  });
+});

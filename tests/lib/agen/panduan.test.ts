@@ -80,8 +80,8 @@ describe("PANDUAN", () => {
   it("pekerja mengambil antre, dikerjakan, dan revisi", () => {
     expect(PANDUAN).toContain("status=antre,dikerjakan,revisi");
   });
-  it("membatasi jenis sub-tugas dan contohnya patuh", () => {
-    expect(PANDUAN).toContain("Sub-tugas hanya boleh berjenis `brief`, `copy`, atau `storyboard video`");
+  it("jenis sub-tugas diizinkan dan contohnya patuh", () => {
+    expect(PANDUAN).toContain("Sub-tugas boleh berjenis `brief`, `copy`, `konten gambar` (peran `desainer`), atau `storyboard video`");
     const c = blokJson("## Contoh body sub-tugas");
     expect(["brief", "copy", "storyboard video"]).toContain(c.jenis);
   });
@@ -134,5 +134,22 @@ describe("PANDUAN", () => {
   it("galat konten gambar: 5xx cek versi dulu, 400 ukuran ekspor ulang", () => {
     expect(PANDUAN).toContain("5xx dari `POST` konten: `GET /api/agen/tugas/<id>/konten` dulu; kirim ulang hanya bila versi baru belum ada.");
     expect(PANDUAN).toContain("400 karena ukuran tidak sesuai: ubah ukuran desain (1080×1080 atau 1080×1920), ekspor ulang, lalu kirim sekali lagi.");
+  });
+  it("sub-tugas konten gambar (peran desainer) diizinkan dan larangan lama hilang", () => {
+    expect(PANDUAN).not.toContain("Sub-tugas hanya boleh berjenis");
+    expect(PANDUAN).toContain("`konten gambar` (peran `desainer`)");
+    expect(PANDUAN).toContain("SETELAH sub-tugas `brief` dan `copy` dibuat");
+    const r = parseSubTugasAgen({ indukId: "t1", jenis: "konten gambar", peran: "desainer", judul: "Desain", isi: "" });
+    expect(r.ok).toBe(true);
+  });
+  it("konten gambar membaca brief dan copy dari sub-tugas saudara", () => {
+    expect(PANDUAN).toContain("`GET /api/agen/tugas/<indukId>`");
+    expect(PANDUAN).toContain("`hasil` dari sub-tugas `brief` dan `copy`");
+    expect(PANDUAN).toContain("pakai `isi` tugas induk");
+  });
+  it("galat Google belum tersambung menghentikan konten gambar", () => {
+    expect(PANDUAN).toContain(
+      '409 dengan pesan "Akun Google belum tersambung" atau "Difund belum punya izin Google Drive": berhenti mengerjakan konten gambar dan laporkan di akhir sesi; pemilik perlu masuk ulang.',
+    );
   });
 });

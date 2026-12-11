@@ -30,3 +30,15 @@ export function susunPaket(konten: Konten[], tautan: (fileId: string) => string)
       };
     });
 }
+
+type Judul = { judul: string; isi: string; hasil?: string; jenis?: string };
+
+/** Brief asal untuk tugas konten gambar: sub-tugas `brief` saudara bila ada, kalau tidak tugas induk. */
+export function pilihBriefAsal(
+  induk: { judul: string; isi: string } | null,
+  saudara: Judul[],
+): { judul: string; isi: string } | null {
+  const b = saudara.find((s) => s.jenis === "brief");
+  if (b) return { judul: b.judul, isi: b.hasil || b.isi };
+  return induk ? { judul: induk.judul, isi: induk.isi } : null;
+}
