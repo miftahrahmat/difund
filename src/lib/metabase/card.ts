@@ -31,7 +31,7 @@ function num(v: unknown): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-type CardParam = { type?: unknown; target?: unknown; required?: unknown };
+type CardParam = { id?: unknown; type?: unknown; target?: unknown; required?: unknown };
 
 const TAG_MULAI = "tanggal_mulai";
 const TAG_SELESAI = "tanggal_selesai";
@@ -126,11 +126,16 @@ export async function fetchDailyWeb(
     const t = declared.get(tag)?.type;
     return typeof t === "string" && t ? t : fallback;
   };
-  const param = (tag: string, fallback: string, value: string) => ({
-    type: typeOf(tag, fallback),
-    target: ["variable", ["template-tag", tag]],
-    value,
-  });
+  // Metabase versi baru mewajibkan `id` parameter question ikut dikirim.
+  const param = (tag: string, fallback: string, value: string) => {
+    const id = declared.get(tag)?.id;
+    return {
+      ...(typeof id === "string" && id ? { id } : {}),
+      type: typeOf(tag, fallback),
+      target: ["variable", ["template-tag", tag]],
+      value,
+    };
+  };
   const parameters = [
     param(TAG_MULAI, "date/single", args.since),
     param(TAG_SELESAI, "date/single", args.until),
