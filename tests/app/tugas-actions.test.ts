@@ -270,7 +270,7 @@ describe("tugas Meta: iklan PAUSED diarsipkan dulu saat revisi atau batal", () =
     pasangFetch({ error: { message: "Permissions error", code: 200 } }, 400);
     const t = await iklanDisiapkan();
     for (const r of [await mintaRevisiTugas(t.id, "Ganti ad set"), await batalkanTugas(t.id)]) {
-      expect(r).toEqual({ ok: false, error: "Gagal mengarsipkan iklan di Meta: Meta API: Permissions error" });
+      expect(r).toEqual({ ok: false, error: "Gagal mengarsipkan iklan di Meta: Meta API: Permissions error (kode 200)" });
     }
     expect((await repos.tugas.get(t.id))?.status).toBe("menunggu persetujuan");
     expect((await repos.aksi.getByTugas(t.id))?.status).toBe("disiapkan");
@@ -311,7 +311,7 @@ describe("tugas Meta: iklan PAUSED diarsipkan dulu saat revisi atau batal", () =
     const { induk, anak } = await indukDenganAnak();
     expect(await batalkanTugas(induk.id)).toEqual({
       ok: false,
-      error: "Gagal mengarsipkan iklan di Meta: Meta API: Permissions error",
+      error: "Gagal mengarsipkan iklan di Meta: Meta API: Permissions error (kode 200)",
     });
     expect((await repos.tugas.get(induk.id))?.status).toBe("antre");
     expect((await repos.tugas.get(anak.id))?.status).toBe("menunggu persetujuan");
