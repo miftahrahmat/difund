@@ -70,9 +70,12 @@ async function kunci(d: DepsMeta, aksi: AksiMeta): Promise<AksiMeta> {
 }
 
 /** Galat setelah kunci: aksi gagal (bisa dicoba lagi) dan satu entri Log untuk beranda. */
-async function catatGagal(d: DepsMeta, k: Konteks, aksi: AksiMeta, e: unknown): Promise<AksiMeta> {
+async function catatGagal(d: DepsMeta, k: Konteks, aksi: AksiMeta, e: unknown, meta?: MetaIds): Promise<AksiMeta> {
   const pesan = safeMessage(e);
-  const gagal = (await d.repos.aksi.ubah(aksi.id, { status: "gagal", pesan })) ?? { ...aksi, status: "gagal", pesan };
+  // `meta` ikut ditulis: bila penyimpanan ID baru gagal tepat setelah objek dibuat di Meta, ID itu tidak hilang
+  // dan percobaan berikutnya tidak membuat objek ganda.
+  const patch = meta ? { status: "gagal" as const, pesan, meta: { ...meta } } : { status: "gagal" as const, pesan };
+  const gagal = (await d.repos.aksi.ubah(aksi.id, patch)) ?? { ...aksi, ...patch };
   const now = d.now();
   const hariIni = addDays(yesterdayJakarta(now), 1);
   try {
@@ -141,6 +144,7 @@ export async function siapkanIklan(d: DepsJalankan, tugasId: string): Promise<Ak
   const simpan = async (patch: Parameters<AksiRepo["ubah"]>[1]) => {
     a = (await d.repos.aksi.ubah(a.id, patch)) ?? { ...a, ...patch };
   };
+  const meta: MetaIds = { ...a.meta };
   try {
     const r = (await validasiAksi(depsValidasi(d), k.tugas, k.program, a.rincian)) as RincianIklanBaru;
     const baris = (await d.repos.konten.list({ tugasId: r.kontenTugasId })).filter((b) => b.versi === r.versi);
@@ -149,7 +153,6 @@ export async function siapkanIklan(d: DepsJalankan, tugasId: string): Promise<Ak
     if (!feed && !story) throw new Error("Versi konten tidak punya gambar 1080x1080 atau 1080x1920");
 
     const akun = k.program.metaAdAccountId;
-    const meta: MetaIds = { ...a.meta };
     const unggah = async (b: Konten) => unggahGambar(akun, (await d.drive.unduh(b.driveFileId)).data, d.fetchImpl);
     if (feed && !meta.hashFeed) {
       meta.hashFeed = await unggah(feed);
@@ -185,7 +188,7 @@ export async function siapkanIklan(d: DepsJalankan, tugasId: string): Promise<Ak
     await simpan({ status: "disiapkan", pesan: "" });
     return a;
   } catch (e) {
-    return catatGagal(d, k, a, e);
+    return catatGagal(d, k, a, e, meta);
   }
 }
 

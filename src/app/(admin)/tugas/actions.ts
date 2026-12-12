@@ -78,20 +78,32 @@ export async function tolakKeputusanAction(id: string): Promise<ActionResult> {
 }
 
 /**
- * Tugas Meta yang direvisi atau dibatalkan: iklan PAUSED yang sudah dibuat diarsipkan dulu di Meta.
- * Aturan status dan catatan diperiksa sebelumnya. Mengembalikan pesan galat bila pengarsipan gagal
- * (tidak ada yang berubah), atau null bila boleh lanjut.
+ * Iklan PAUSED yang sudah dibuat diarsipkan dulu di Meta sebelum revisi atau batal: untuk tugas Meta itu sendiri,
+ * dan saat membatalkan induk, untuk setiap sub-tugas Meta yang ikut dibatalkan. Aturan status dan catatan
+ * diperiksa sebelumnya. Mengembalikan pesan galat bila pengarsipan gagal (status tugas tidak diubah),
+ * atau null bila boleh lanjut.
  */
 async function arsipkanIklanDulu(r: Repos, id: string, ke: TugasStatus, catatan?: string): Promise<string | null> {
   if (ke !== "revisi" && ke !== "dibatalkan") return null;
   const t = await r.tugas.get(id);
-  if (!t || !jenisMeta(t.jenis)) return null;
+  if (!t) return null;
+  const sasaran = jenisMeta(t.jenis) ? [t.id] : [];
+  if (ke === "dibatalkan" && t.indukId === "") {
+    // sama dengan kaskade di ubahStatusTugasPemilik: anak yang belum disetujui/dibatalkan ikut dibatalkan
+    for (const a of await r.tugas.list({ indukId: id })) {
+      if (jenisMeta(a.jenis) && a.status !== "disetujui" && a.status !== "dibatalkan") sasaran.push(a.id);
+    }
+  }
+  if (sasaran.length === 0) return null;
   periksaUbahStatusPemilik(t, ke, catatan);
-  try {
-    await arsipkanBilaPerlu({ repos: r, fetchImpl: fetch, now: () => new Date() }, id);
-  } catch (e) {
-    if (e instanceof AlurTidakBoleh) throw e;
-    return `Gagal mengarsipkan iklan di Meta: ${safeMessage(e)}`;
+  const d = { repos: r, fetchImpl: fetch, now: () => new Date() };
+  for (const tugasId of sasaran) {
+    try {
+      await arsipkanBilaPerlu(d, tugasId);
+    } catch (e) {
+      if (e instanceof AlurTidakBoleh) throw e;
+      return `Gagal mengarsipkan iklan di Meta: ${safeMessage(e)}`;
+    }
   }
   return null;
 }

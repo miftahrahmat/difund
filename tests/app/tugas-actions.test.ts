@@ -276,6 +276,58 @@ describe("tugas Meta: iklan PAUSED diarsipkan dulu saat revisi atau batal", () =
     expect((await repos.aksi.getByTugas(t.id))?.status).toBe("disiapkan");
   });
 
+  async function indukDenganAnak() {
+    const [induk] = await repos.tugas.createMany([
+      { keputusanId: "kep_x", indukId: "", programId: "sudan", jenis: "umum", peran: "strategi", judul: "Induk", isi: "" },
+    ]);
+    const [anak] = await repos.tugas.createMany([
+      {
+        keputusanId: "kep_x", indukId: induk.id, programId: "sudan", jenis: "iklan baru", peran: "pengelola iklan",
+        judul: "Iklan anak", isi: "", status: "menunggu persetujuan",
+      },
+    ]);
+    const a = await repos.aksi.simpanRencana({
+      tugasId: anak.id,
+      programId: "sudan",
+      jenis: "iklan baru",
+      rincian: { kontenTugasId: "tgs_k", versi: 1, adsetId: "555", namaIklan: "Iklan", urlTujuan: "", cta: "DONATE_NOW" },
+    });
+    await repos.aksi.ubah(a.id, { status: "disiapkan", meta: { creativeId: "cr1", adId: "ad1" } });
+    return { induk, anak };
+  }
+
+  it("batalkan induk: iklan PAUSED sub-tugas Meta diarsipkan dulu, lalu induk dan anak dibatalkan", async () => {
+    pasangFetch({ success: true });
+    const { induk, anak } = await indukDenganAnak();
+    expect(await batalkanTugas(induk.id)).toEqual({ ok: true });
+    expect(panggilanArsip()).toEqual([["ad1", "POST", "ARCHIVED"]]);
+    expect((await repos.aksi.getByTugas(anak.id))?.status).toBe("diarsipkan");
+    expect((await repos.tugas.get(induk.id))?.status).toBe("dibatalkan");
+    expect((await repos.tugas.get(anak.id))?.status).toBe("dibatalkan");
+  });
+
+  it("batalkan induk: pengarsipan anak gagal → seluruh pembatalan dibatalkan", async () => {
+    pasangFetch({ error: { message: "Permissions error", code: 200 } }, 400);
+    const { induk, anak } = await indukDenganAnak();
+    expect(await batalkanTugas(induk.id)).toEqual({
+      ok: false,
+      error: "Gagal mengarsipkan iklan di Meta: Meta API: Permissions error",
+    });
+    expect((await repos.tugas.get(induk.id))?.status).toBe("antre");
+    expect((await repos.tugas.get(anak.id))?.status).toBe("menunggu persetujuan");
+    expect((await repos.aksi.getByTugas(anak.id))?.status).toBe("disiapkan");
+  });
+
+  it("batalkan induk: anak sedang diproses (kunci segar) → ditolak, tanpa panggilan Meta", async () => {
+    pasangFetch({ success: true });
+    const { induk, anak } = await indukDenganAnak();
+    const a = await repos.aksi.getByTugas(anak.id);
+    await repos.aksi.ubah(a!.id, { status: "diproses" });
+    expect(await batalkanTugas(induk.id)).toEqual({ ok: false, error: "Sedang diproses, tunggu sebentar" });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect((await repos.tugas.get(anak.id))?.status).toBe("menunggu persetujuan");
+  });
+
   it("revisi tanpa catatan ditolak sebelum menyentuh Meta", async () => {
     pasangFetch({ success: true });
     const t = await iklanDisiapkan();

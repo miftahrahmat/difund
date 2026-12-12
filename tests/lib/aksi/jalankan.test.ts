@@ -239,6 +239,44 @@ describe("siapkanIklan", () => {
     expect((await d.repos.tugas.get(t.id))?.status).toBe("menunggu persetujuan");
   });
 
+  it("Sheets gagal tepat setelah iklan dibuat: adId tetap tersimpan lewat catatan gagal, coba lagi tanpa iklan ganda", async () => {
+    const { t } = await iklanBaru();
+    const asli = d.repos.aksi.ubah.bind(d.repos.aksi);
+    let sekali = true;
+    vi.spyOn(d.repos.aksi, "ubah").mockImplementation(async (id, patch) => {
+      if (sekali && patch.meta?.adId && patch.status === undefined) {
+        sekali = false;
+        throw new Error("Sheets: kuota habis");
+      }
+      return asli(id, patch);
+    });
+    const a = await siapkanIklan(d, t.id);
+    expect(a).toMatchObject({ status: "gagal", pesan: "Sheets: kuota habis" });
+    expect((await d.repos.aksi.getByTugas(t.id))?.meta).toEqual({ hashFeed: "h1", hashStory: "h2", creativeId: "cr1", adId: "ad1" });
+    meta.calls.length = 0;
+    const b = await siapkanIklan(d, t.id);
+    expect(b.status).toBe("disiapkan");
+    expect(pathPost()).toEqual([]);
+  });
+
+  it("Sheets gagal tepat setelah creative dibuat: coba lagi tanpa creative ganda", async () => {
+    const { t } = await iklanBaru();
+    const asli = d.repos.aksi.ubah.bind(d.repos.aksi);
+    let sekali = true;
+    vi.spyOn(d.repos.aksi, "ubah").mockImplementation(async (id, patch) => {
+      if (sekali && patch.meta?.creativeId && !patch.meta.adId && patch.status === undefined) {
+        sekali = false;
+        throw new Error("Sheets: kuota habis");
+      }
+      return asli(id, patch);
+    });
+    expect((await siapkanIklan(d, t.id)).status).toBe("gagal");
+    expect((await d.repos.aksi.getByTugas(t.id))?.meta).toEqual({ hashFeed: "h1", hashStory: "h2", creativeId: "cr1" });
+    meta.calls.length = 0;
+    expect((await siapkanIklan(d, t.id)).status).toBe("disiapkan");
+    expect(pathPost()).toEqual(["act_77/ads"]);
+  });
+
   it("hanya satu ukuran: creative link_data biasa, satu adimages", async () => {
     await d.repos.konten.appendMany([
       {
