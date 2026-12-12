@@ -18,6 +18,9 @@ const sudan: Program = {
   budgetIklan: null,
   tanggalMulaiIklan: "",
   folderKontenId: "",
+  metaPageId: "",
+  metaIgUserId: "",
+  urlTujuan: "",
 };
 const k1: Kampanye = { programId: "sudan", metaCampaignId: "c1", nama: "Satu" };
 const k2: Kampanye = { programId: "sudan", metaCampaignId: "c2", nama: "Dua" };
@@ -38,6 +41,7 @@ describe("ConfigRepo", () => {
       "id", "nama", "spreadsheet_id", "meta_ad_account_id", "meta_result_action_type",
       "metabase_card_ids", "metabase_program_param", "aktif",
       "nama_mitra", "logo_file_id", "budget_iklan", "tanggal_mulai_iklan", "folder_konten_id",
+      "meta_page_id", "meta_ig_user_id", "url_tujuan",
     ]);
     expect(gw.snapshot(CFG, "Kampanye")).toEqual([["program_id", "meta_campaign_id", "nama"]]);
     expect(gw.snapshot(CFG, "Log")[0]).toEqual([
@@ -63,9 +67,40 @@ describe("ConfigRepo", () => {
     await new ConfigRepo(g, CFG).ensureTabs();
     const programCalls = spy.mock.calls.filter(([, d]) => d[0].range.startsWith("Program!"));
     expect(programCalls).toHaveLength(1);
-    expect(programCalls[0][1]).toEqual([{ range: "Program!A1:M1", values: [gw.snapshot(CFG, "Program")[0]] }]);
-    expect(g.snapshot(CFG, "Program")[0]).toHaveLength(13);
+    expect(programCalls[0][1]).toEqual([{ range: "Program!A1:P1", values: [gw.snapshot(CFG, "Program")[0]] }]);
+    expect(g.snapshot(CFG, "Program")[0]).toHaveLength(16);
     expect(g.snapshot(CFG, "Program")[1]).toEqual(data);
+  });
+
+  it("ensureTabs melebarkan header 13 kolom ke A1:P1", async () => {
+    const g = new FakeSheetsGateway();
+    const lama = gw.snapshot(CFG, "Program")[0].slice(0, 13);
+    const data = ["a", "A", "s", "1", "lead", "56", "", "TRUE", "", "", "", "", ""];
+    g.seedTab(CFG, "Program", [lama, data]);
+    const spy = vi.spyOn(g, "writeRanges");
+    await new ConfigRepo(g, CFG).ensureTabs();
+    const calls = spy.mock.calls.filter(([, d]) => d[0].range.startsWith("Program!"));
+    expect(calls[0][1][0].range).toBe("Program!A1:P1");
+    expect(g.snapshot(CFG, "Program")[0]).toHaveLength(16);
+    expect(g.snapshot(CFG, "Program")[1]).toEqual(data);
+  });
+
+  it("listPrograms membaca baris A-M lama dengan default kolom N-P kosong", async () => {
+    await gw.appendRows(CFG, "Program", [
+      ["a", "A", "s", "1", "lead", "56", "", "TRUE", "", "", "", "", ""],
+    ]);
+    expect((await repo.listPrograms())[0]).toMatchObject({ metaPageId: "", metaIgUserId: "", urlTujuan: "" });
+  });
+
+  it("listPrograms membaca kolom N-P", async () => {
+    await gw.appendRows(CFG, "Program", [
+      ["a", "A", "s", "1", "lead", "56", "", "TRUE", "", "", "", "", "", "1234567890", "17841400000000000",
+        "https://www.amalsholeh.com/sedekahrutinsubuh?utm_source=meta"],
+    ]);
+    expect((await repo.listPrograms())[0]).toMatchObject({
+      metaPageId: "1234567890", metaIgUserId: "17841400000000000",
+      urlTujuan: "https://www.amalsholeh.com/sedekahrutinsubuh?utm_source=meta",
+    });
   });
 
   it("listPrograms membaca baris lama A-H dengan default kolom baru", async () => {
@@ -93,13 +128,13 @@ describe("ConfigRepo", () => {
     expect(hasil).toMatchObject({ p1: "", p2: "", p3: "", p4: "2026-11-01" });
   });
 
-  it("upsertProgram menulis A-M, budget null jadi kosong", async () => {
+  it("upsertProgram menulis A-P, budget null jadi kosong", async () => {
     await repo.upsertProgram(sudan);
     const spy = vi.spyOn(gw, "writeRanges");
-    await repo.upsertProgram({ ...sudan, namaMitra: "M", budgetIklan: 1000 });
-    expect(spy.mock.calls[0][1][0].range).toBe("Program!A2:M2");
+    await repo.upsertProgram({ ...sudan, namaMitra: "M", budgetIklan: 1000, metaPageId: "111", urlTujuan: "https://x.com" });
+    expect(spy.mock.calls[0][1][0].range).toBe("Program!A2:P2");
     const row = gw.snapshot(CFG, "Program")[1];
-    expect(row.slice(8)).toEqual(["M", "", 1000, "", ""]);
+    expect(row.slice(8)).toEqual(["M", "", 1000, "", "", "111", "", "https://x.com"]);
     await repo.upsertProgram(sudan);
     expect(gw.snapshot(CFG, "Program")[1][10]).toBe("");
   });

@@ -3,12 +3,15 @@
 import { revalidatePath } from "next/cache";
 import { auth } from "../../../auth";
 import { isOwner } from "../../../lib/auth/isOwner";
+import { arsipkanBilaPerlu } from "../../../lib/aksi/jalankan";
+import { jenisMeta } from "../../../lib/aksi/types";
 import { getEnv } from "../../../lib/env";
 import { safeMessage } from "../../../lib/safeMessage";
 import {
   AlurTidakBoleh,
   buatKeputusanPemilik,
   konfirmasiKeputusan,
+  periksaUbahStatusPemilik,
   tolakKeputusan,
   ubahStatusTugasPemilik,
   type Repos,
@@ -74,9 +77,53 @@ export async function tolakKeputusanAction(id: string): Promise<ActionResult> {
   });
 }
 
+/**
+ * Iklan PAUSED yang sudah dibuat diarsipkan dulu di Meta sebelum revisi atau batal: untuk tugas Meta itu sendiri,
+ * dan saat membatalkan induk, untuk setiap sub-tugas Meta yang ikut dibatalkan. Aturan status dan catatan
+ * diperiksa sebelumnya. Mengembalikan pesan galat bila pengarsipan gagal (status tugas tidak diubah),
+ * atau null bila boleh lanjut.
+ */
+async function arsipkanIklanDulu(r: Repos, id: string, ke: TugasStatus, catatan?: string): Promise<string | null> {
+  if (ke !== "revisi" && ke !== "dibatalkan") return null;
+  const t = await r.tugas.get(id);
+  if (!t) return null;
+  const sasaran = jenisMeta(t.jenis) ? [t.id] : [];
+  if (ke === "dibatalkan" && t.indukId === "") {
+    // sama dengan kaskade di ubahStatusTugasPemilik: anak yang belum disetujui/dibatalkan ikut dibatalkan
+    for (const a of await r.tugas.list({ indukId: id })) {
+      if (jenisMeta(a.jenis) && a.status !== "disetujui" && a.status !== "dibatalkan") sasaran.push(a.id);
+    }
+  }
+  if (sasaran.length === 0) return null;
+  periksaUbahStatusPemilik(t, ke, catatan);
+  // Aksi sudah dijalankan di Meta (mis. iklan sudah ACTIVE) tetapi tugas belum tuntas: revisi atau batal akan
+  // membuat Difund kehilangan acuan ke iklan itu. Pemilik harus menuntaskan tugas lebih dulu.
+  for (const tugasId of sasaran) {
+    const [tg, ak] = await Promise.all([r.tugas.get(tugasId), r.aksi.getByTugas(tugasId)]);
+    if (tg && ak?.status === "selesai" && tg.status === "menunggu persetujuan") {
+      const tombol = tg.jenis === "iklan baru" ? "Tayangkan" : "Setujui & jalankan";
+      throw new AlurTidakBoleh(
+        `Aksi untuk "${tg.judul}" sudah dijalankan di Meta, tetapi tugasnya belum tuntas. Tekan ${tombol} untuk menuntaskan tugas dulu, baru revisi atau batalkan.`,
+      );
+    }
+  }
+  const d = { repos: r, fetchImpl: fetch, now: () => new Date() };
+  for (const tugasId of sasaran) {
+    try {
+      await arsipkanBilaPerlu(d, tugasId);
+    } catch (e) {
+      if (e instanceof AlurTidakBoleh) throw e;
+      return `Gagal mengarsipkan iklan di Meta: ${safeMessage(e)}`;
+    }
+  }
+  return null;
+}
+
 async function ubahTugas(id: string, ke: TugasStatus, catatan?: string): Promise<ActionResult> {
   if (!(await pemilik())) return { ok: false, error: "Belum login" };
   return jalankan(async (r) => {
+    const galatArsip = await arsipkanIklanDulu(r, id, ke, catatan);
+    if (galatArsip) return { ok: false, error: galatArsip };
     const hasil = await ubahStatusTugasPemilik(r, id, ke, catatan);
     if (!hasil) return { ok: false, error: TIDAK_ADA };
     // pembatalan induk ikut membatalkan sub-tugas: segarkan semua halaman /tugas

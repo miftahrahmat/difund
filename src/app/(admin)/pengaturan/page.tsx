@@ -5,6 +5,8 @@ import { ProgramForm } from "../../../components/ProgramForm";
 import { LogoForm } from "../../../components/LogoForm";
 import { buatTautanBerkas } from "../../../lib/drive/tautan";
 import { KampanyeForm } from "../../../components/KampanyeForm";
+import { periksaAksesMeta, type AksesMeta } from "../../../lib/meta/akses";
+import { safeMessage } from "../../../lib/safeMessage";
 import { Chip, PageHeader, card, td, th } from "../../../components/ui";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +31,18 @@ export default async function Pengaturan() {
     );
   }
   const { programs, kampanye } = data;
+  const akses: Record<string, AksesMeta | { galat: string }> = {};
+  await Promise.all(
+    programs
+      .filter((p) => p.metaPageId)
+      .map(async (p) => {
+        try {
+          akses[p.id] = await periksaAksesMeta(p);
+        } catch (e) {
+          akses[p.id] = { galat: safeMessage(e) };
+        }
+      }),
+  );
   const logoUrl: Record<string, string> = {};
   for (const p of programs) if (p.logoFileId) logoUrl[p.id] = buatTautanBerkas(p.logoFileId);
 
@@ -92,6 +106,7 @@ export default async function Pengaturan() {
           </summary>
           <div className="flex flex-col gap-6 border-t border-line p-5">
             <ProgramForm program={p} />
+            {akses[p.id] && <AksesMetaBlok akses={akses[p.id]} />}
             <LogoForm programId={p.id} logoUrl={logoUrl[p.id] ?? null} />
             <KampanyeForm
               programId={p.id}
@@ -109,5 +124,37 @@ export default async function Pengaturan() {
         <ProgramForm />
       </section>
     </div>
+  );
+}
+
+const galatTeks = "text-red-800";
+
+function AksesMetaBlok({ akses }: { akses: AksesMeta | { galat: string } }) {
+  if ("galat" in akses) {
+    return (
+      <section className="flex flex-col gap-1 text-sm">
+        <h3 className="font-semibold">Akses Meta</h3>
+        <p className={galatTeks}>Pemeriksaan gagal: {akses.galat}</p>
+      </section>
+    );
+  }
+  return (
+    <section className="flex flex-col gap-1 text-sm">
+      <h3 className="font-semibold">Akses Meta</h3>
+      <p className={"galat" in akses.izin ? galatTeks : undefined}>
+        Izin ads_management:{" "}
+        {"galat" in akses.izin ? akses.izin.galat : akses.izin.adsManagement ? "ada" : "tidak ada"}
+      </p>
+      {akses.page && (
+        <p className={"galat" in akses.page ? galatTeks : undefined}>
+          Page: {"galat" in akses.page ? akses.page.galat : akses.page.nama}
+        </p>
+      )}
+      {akses.instagram && (
+        <p className={"galat" in akses.instagram ? galatTeks : undefined}>
+          Instagram: {"galat" in akses.instagram ? akses.instagram.galat : `@${akses.instagram.username}`}
+        </p>
+      )}
+    </section>
   );
 }

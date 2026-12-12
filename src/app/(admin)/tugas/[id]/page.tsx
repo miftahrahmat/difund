@@ -1,3 +1,6 @@
+import { susunKartuMeta, type KartuMetaData } from "../../../../lib/aksi/kartu";
+import { jenisMeta } from "../../../../lib/aksi/types";
+import { safeMessage } from "../../../../lib/safeMessage";
 import { createKerjaRepo } from "../../../../lib/tugas/createRepo";
 import { buatTautanBerkas } from "../../../../lib/drive/tautan";
 import { pilihBriefAsal, susunPaket, type VersiPaket } from "../../../../lib/konten/paket";
@@ -10,7 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function DetailTugas({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   try {
-    const { keputusan, tugas, riwayat, config, konten } = await createKerjaRepo();
+    const { keputusan, tugas, riwayat, config, konten, aksi, sheets } = await createKerjaRepo();
     const t = await tugas.get(id);
     if (!t) return <TugasTidakAdaView />;
     const [k, induk, sub, log, programs] = await Promise.all([
@@ -35,6 +38,20 @@ export default async function DetailTugas({ params }: { params: Promise<{ id: st
         galatPaket = "Konten tidak bisa dimuat. Muat ulang halaman untuk mencoba lagi.";
       }
     }
+    let kartu: KartuMetaData | undefined;
+    let galatKartu: string | undefined;
+    const program = programs.find((p) => p.id === t.programId);
+    if (jenisMeta(t.jenis)) {
+      if (!program) {
+        galatKartu = "Program tugas ini tidak ditemukan di Pengaturan.";
+      } else {
+        try {
+          kartu = await susunKartuMeta({ konten, tugas, config, aksi, sheets, fetchImpl: fetch, now: () => new Date() }, t, program);
+        } catch (e) {
+          galatKartu = `Kartu Meta tidak bisa dimuat: ${safeMessage(e)}`;
+        }
+      }
+    }
     const nama = programs.find((p) => p.id === t.programId)?.nama ?? t.programId;
     return (
       <TugasDetailView
@@ -48,6 +65,8 @@ export default async function DetailTugas({ params }: { params: Promise<{ id: st
         paket={paket}
         briefAsal={briefAsal}
         galatPaket={galatPaket}
+        kartu={kartu}
+        galatKartu={galatKartu}
       />
     );
   } catch (e) {

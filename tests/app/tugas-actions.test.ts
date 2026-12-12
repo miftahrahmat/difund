@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../src/auth", () => ({ auth: vi.fn() }));
 vi.mock("../../src/lib/tugas/createRepo", () => ({ createKerjaRepo: vi.fn() }));
@@ -17,6 +17,7 @@ import { createKerjaRepo } from "../../src/lib/tugas/createRepo";
 import { revalidatePath } from "next/cache";
 import { resetEnvCacheForTests } from "../../src/lib/env";
 import { FakeSheetsGateway } from "../../src/lib/sheets/fakeGateway";
+import { AksiRepo } from "../../src/lib/aksi/repo";
 import { KontenRepo } from "../../src/lib/konten/repo";
 import { LaporanRepo } from "../../src/lib/laporan/repo";
 import { KeputusanRepo, RiwayatRepo, TugasRepo } from "../../src/lib/tugas/repo";
@@ -36,6 +37,7 @@ let repos: {
   riwayat: RiwayatRepo;
   laporan: LaporanRepo;
   konten: KontenRepo;
+  aksi: AksiRepo;
   config: object;
 };
 
@@ -62,6 +64,7 @@ beforeEach(() => {
     riwayat: new RiwayatRepo(gw, CFG),
     laporan: new LaporanRepo(gw, CFG),
     konten: new KontenRepo(gw, CFG),
+    aksi: new AksiRepo(gw, CFG),
     config: {},
   };
   authMock.mockResolvedValue({ user: { email: "o@x.id" } });
@@ -209,5 +212,177 @@ describe("galat lain", () => {
       expect(JSON.stringify(r)).not.toContain("SECRET123");
       expect(JSON.stringify(r)).not.toContain("1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789");
     }
+  });
+});
+
+describe("tugas Meta: iklan PAUSED diarsipkan dulu saat revisi atau batal", () => {
+  let fetchMock: ReturnType<typeof vi.fn>;
+  const pasangFetch = (body: unknown, status = 200) => {
+    fetchMock = vi.fn(async () => new Response(JSON.stringify(body), { status }));
+    vi.stubGlobal("fetch", fetchMock);
+  };
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  async function iklanDisiapkan() {
+    const [t] = await repos.tugas.createMany([
+      {
+        keputusanId: "kep_x", indukId: "", programId: "sudan", jenis: "iklan baru", peran: "pengelola iklan",
+        judul: "Iklan", isi: "", status: "menunggu persetujuan",
+      },
+    ]);
+    const a = await repos.aksi.simpanRencana({
+      tugasId: t.id,
+      programId: "sudan",
+      jenis: "iklan baru",
+      rincian: { kontenTugasId: "tgs_k", versi: 1, adsetId: "555", namaIklan: "Iklan", urlTujuan: "", cta: "DONATE_NOW" },
+    });
+    await repos.aksi.ubah(a.id, { status: "disiapkan", meta: { creativeId: "cr1", adId: "ad1" } });
+    return t;
+  }
+  const panggilanArsip = () =>
+    fetchMock.mock.calls.map(([u, init]) => [
+      new URL(String(u)).pathname.split("/").pop(),
+      (init as RequestInit).method,
+      new URLSearchParams(String((init as RequestInit).body)).get("status"),
+    ]);
+
+  it("mintaRevisiTugas: POST <adId> status=ARCHIVED, aksi diarsipkan, tugas revisi", async () => {
+    pasangFetch({ success: true });
+    const t = await iklanDisiapkan();
+    expect(await mintaRevisiTugas(t.id, "Ganti ad set")).toEqual({ ok: true });
+    expect(panggilanArsip()).toEqual([["ad1", "POST", "ARCHIVED"]]);
+    expect((await repos.aksi.getByTugas(t.id))?.status).toBe("diarsipkan");
+    expect((await repos.tugas.get(t.id))?.status).toBe("revisi");
+  });
+
+  it("batalkanTugas: arsip dulu, lalu dibatalkan", async () => {
+    pasangFetch({ success: true });
+    const t = await iklanDisiapkan();
+    expect(await batalkanTugas(t.id)).toEqual({ ok: true });
+    expect(panggilanArsip()).toEqual([["ad1", "POST", "ARCHIVED"]]);
+    expect((await repos.aksi.getByTugas(t.id))?.status).toBe("diarsipkan");
+    expect((await repos.tugas.get(t.id))?.status).toBe("dibatalkan");
+  });
+
+  it("pengarsipan gagal → galat jelas, tugas dan aksi tidak berubah", async () => {
+    pasangFetch({ error: { message: "Permissions error", code: 200 } }, 400);
+    const t = await iklanDisiapkan();
+    for (const r of [await mintaRevisiTugas(t.id, "Ganti ad set"), await batalkanTugas(t.id)]) {
+      expect(r).toEqual({ ok: false, error: "Gagal mengarsipkan iklan di Meta: Meta API: Permissions error" });
+    }
+    expect((await repos.tugas.get(t.id))?.status).toBe("menunggu persetujuan");
+    expect((await repos.aksi.getByTugas(t.id))?.status).toBe("disiapkan");
+  });
+
+  async function indukDenganAnak() {
+    const [induk] = await repos.tugas.createMany([
+      { keputusanId: "kep_x", indukId: "", programId: "sudan", jenis: "umum", peran: "strategi", judul: "Induk", isi: "" },
+    ]);
+    const [anak] = await repos.tugas.createMany([
+      {
+        keputusanId: "kep_x", indukId: induk.id, programId: "sudan", jenis: "iklan baru", peran: "pengelola iklan",
+        judul: "Iklan anak", isi: "", status: "menunggu persetujuan",
+      },
+    ]);
+    const a = await repos.aksi.simpanRencana({
+      tugasId: anak.id,
+      programId: "sudan",
+      jenis: "iklan baru",
+      rincian: { kontenTugasId: "tgs_k", versi: 1, adsetId: "555", namaIklan: "Iklan", urlTujuan: "", cta: "DONATE_NOW" },
+    });
+    await repos.aksi.ubah(a.id, { status: "disiapkan", meta: { creativeId: "cr1", adId: "ad1" } });
+    return { induk, anak };
+  }
+
+  it("batalkan induk: iklan PAUSED sub-tugas Meta diarsipkan dulu, lalu induk dan anak dibatalkan", async () => {
+    pasangFetch({ success: true });
+    const { induk, anak } = await indukDenganAnak();
+    expect(await batalkanTugas(induk.id)).toEqual({ ok: true });
+    expect(panggilanArsip()).toEqual([["ad1", "POST", "ARCHIVED"]]);
+    expect((await repos.aksi.getByTugas(anak.id))?.status).toBe("diarsipkan");
+    expect((await repos.tugas.get(induk.id))?.status).toBe("dibatalkan");
+    expect((await repos.tugas.get(anak.id))?.status).toBe("dibatalkan");
+  });
+
+  it("batalkan induk: pengarsipan anak gagal → seluruh pembatalan dibatalkan", async () => {
+    pasangFetch({ error: { message: "Permissions error", code: 200 } }, 400);
+    const { induk, anak } = await indukDenganAnak();
+    expect(await batalkanTugas(induk.id)).toEqual({
+      ok: false,
+      error: "Gagal mengarsipkan iklan di Meta: Meta API: Permissions error",
+    });
+    expect((await repos.tugas.get(induk.id))?.status).toBe("antre");
+    expect((await repos.tugas.get(anak.id))?.status).toBe("menunggu persetujuan");
+    expect((await repos.aksi.getByTugas(anak.id))?.status).toBe("disiapkan");
+  });
+
+  it("batalkan induk: anak sedang diproses (kunci segar) → ditolak, tanpa panggilan Meta", async () => {
+    pasangFetch({ success: true });
+    const { induk, anak } = await indukDenganAnak();
+    const a = await repos.aksi.getByTugas(anak.id);
+    await repos.aksi.ubah(a!.id, { status: "diproses" });
+    expect(await batalkanTugas(induk.id)).toEqual({ ok: false, error: "Sedang diproses, tunggu sebentar" });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect((await repos.tugas.get(anak.id))?.status).toBe("menunggu persetujuan");
+  });
+
+  const PESAN_TUNTASKAN = (judul: string, tombol: string) =>
+    `Aksi untuk "${judul}" sudah dijalankan di Meta, tetapi tugasnya belum tuntas. Tekan ${tombol} untuk menuntaskan tugas dulu, baru revisi atau batalkan.`;
+
+  it("aksi selesai tetapi tugas masih menunggu: revisi dan batal ditolak, tanpa panggilan Meta", async () => {
+    pasangFetch({ success: true });
+    const t = await iklanDisiapkan();
+    const a = await repos.aksi.getByTugas(t.id);
+    await repos.aksi.ubah(a!.id, { status: "selesai" });
+    const galat = { ok: false, error: PESAN_TUNTASKAN("Iklan", "Tayangkan") };
+    expect(await mintaRevisiTugas(t.id, "Ganti")).toEqual(galat);
+    expect(await batalkanTugas(t.id)).toEqual(galat);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect((await repos.tugas.get(t.id))?.status).toBe("menunggu persetujuan");
+    expect((await repos.aksi.getByTugas(t.id))?.status).toBe("selesai");
+  });
+
+  it("jeda iklan selesai tetapi tugas masih menunggu: pesan menyebut Setujui & jalankan", async () => {
+    pasangFetch({ success: true });
+    const [t] = await repos.tugas.createMany([
+      { keputusanId: "kep_x", indukId: "", programId: "sudan", jenis: "jeda iklan", peran: "pengelola iklan", judul: "Jeda", isi: "", status: "menunggu persetujuan" },
+    ]);
+    const a = await repos.aksi.simpanRencana({
+      tugasId: t.id, programId: "sudan", jenis: "jeda iklan", rincian: { level: "ad", targetId: "888", alasan: "x" },
+    });
+    await repos.aksi.ubah(a.id, { status: "selesai" });
+    expect(await mintaRevisiTugas(t.id, "Ganti")).toEqual({ ok: false, error: PESAN_TUNTASKAN("Jeda", "Setujui & jalankan") });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("batalkan induk: anak Meta dengan aksi selesai tetapi tugas masih menunggu → seluruh pembatalan ditolak", async () => {
+    pasangFetch({ success: true });
+    const { induk, anak } = await indukDenganAnak();
+    const a = await repos.aksi.getByTugas(anak.id);
+    await repos.aksi.ubah(a!.id, { status: "selesai" });
+    expect(await batalkanTugas(induk.id)).toEqual({ ok: false, error: PESAN_TUNTASKAN("Iklan anak", "Tayangkan") });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect((await repos.tugas.get(induk.id))?.status).toBe("antre");
+    expect((await repos.tugas.get(anak.id))?.status).toBe("menunggu persetujuan");
+  });
+
+  it("revisi tanpa catatan ditolak sebelum menyentuh Meta", async () => {
+    pasangFetch({ success: true });
+    const t = await iklanDisiapkan();
+    expect(await mintaRevisiTugas(t.id, "  ")).toEqual({ ok: false, error: "Catatan revisi wajib diisi" });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect((await repos.aksi.getByTugas(t.id))?.status).toBe("disiapkan");
+  });
+
+  it("tugas Meta tetap tidak bisa disetujui lewat tombol Setujui biasa, tanpa panggilan Meta", async () => {
+    pasangFetch({ success: true });
+    const t = await iklanDisiapkan();
+    expect(await setujuiTugas(t.id)).toEqual({
+      ok: false,
+      error: "Tugas Meta disetujui lewat tombol di kartu, bukan tombol Setujui",
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

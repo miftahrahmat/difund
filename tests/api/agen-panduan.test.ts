@@ -49,3 +49,18 @@ describe("GET /api/agen/panduan", () => {
     }
   });
 });
+
+describe("panduan aksi Meta", () => {
+  it("memuat endpoint, contoh JSON, dan larangan mengubah Meta", async () => {
+    const teks = await (await GET(req(TOKEN))).text();
+    expect(teks).toContain("GET /api/agen/program/<id>/meta");
+    expect(teks).toContain("POST /api/agen/tugas/<id>/aksi");
+    expect(teks).toContain("Menyiapkan aksi Meta");
+    expect(teks).toContain("Agen tidak pernah mengubah Meta");
+    expect(teks).toContain('"kontenTugasId"');
+    expect(teks).toContain('"anggaranHarianBaru"');
+    expect(teks).toContain('"level": "ad"');
+    expect(teks).not.toContain("belum didukung pada tahap ini");
+    expect(teks).not.toContain("belum dipakai pada tahap ini");
+  });
+});

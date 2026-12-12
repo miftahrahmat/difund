@@ -25,6 +25,9 @@ const program = {
   metabaseCardIds: [1], metabaseProgramParam: "slug-a", aktif: true, namaMitra: "Mitra",
   logoFileId: "logo1", budgetIklan: 1000 as number | null, tanggalMulaiIklan: "2026-11-01",
   folderKontenId: "fold1",
+  metaPageId: "",
+  metaIgUserId: "",
+  urlTujuan: "",
 };
 let gw: FakeSheetsGateway;
 let repo: { getProgram: ReturnType<typeof vi.fn>; listPrograms: ReturnType<typeof vi.fn>; listKampanye: ReturnType<typeof vi.fn> };
@@ -144,6 +147,24 @@ describe("GET /api/agen/program/[id]", () => {
     expect(j.budget).toBeNull();
     expect(j.budgetGalat).toBe("sheets mati");
     expect(j.foto).toHaveLength(1);
+  });
+  it("iklan: belum siap tanpa Page", async () => {
+    const j = await (await DETAIL(req(), ctx("A"))).json();
+    expect(j.iklan).toEqual({
+      siap: false, alasan: "Isi ID Page Facebook program di Pengaturan dulu", pageId: "", igUserId: "",
+      urlTujuan: "https://www.amalsholeh.com/slug-a",
+    });
+  });
+  it("iklan: belum siap tanpa kampanye", async () => {
+    repo.getProgram.mockResolvedValue({ ...program, metaPageId: "pg1" });
+    repo.listKampanye.mockResolvedValue([]);
+    const j = await (await DETAIL(req(), ctx("A"))).json();
+    expect(j.iklan).toMatchObject({ siap: false, alasan: "Tambahkan kampanye Meta program di Pengaturan dulu", pageId: "pg1" });
+  });
+  it("iklan: siap dengan Page dan kampanye; urlTujuan program dipakai", async () => {
+    repo.getProgram.mockResolvedValue({ ...program, metaPageId: "pg1", metaIgUserId: "ig1", urlTujuan: "https://donasi.mitra.org/a" });
+    const j = await (await DETAIL(req(), ctx("A"))).json();
+    expect(j.iklan).toEqual({ siap: true, alasan: "", pageId: "pg1", igUserId: "ig1", urlTujuan: "https://donasi.mitra.org/a" });
   });
   it("budget kosong tanpa budgetIklan", async () => {
     repo.getProgram.mockResolvedValue({ ...program, budgetIklan: null });

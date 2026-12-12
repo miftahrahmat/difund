@@ -3,6 +3,8 @@ import { LaporanTidakBoleh } from "../laporan/repo";
 import type { KeputusanAgenInput, KeputusanPemilikInput, SubTugasAgenInput } from "./schema";
 import { MAKS_SUB_TUGAS } from "./schema";
 import { bolehAgenUbahHasil, bolehAgenUbahStatus, bolehPemilikUbahStatus, statusAktif } from "./status";
+import type { AksiRepo } from "../aksi/repo";
+import { jenisMeta } from "../aksi/types";
 import type { KontenRepo } from "../konten/repo";
 import type { KeputusanRepo, RiwayatRepo, TugasRepo } from "./repo";
 import type { Keputusan, Peran, RencanaTugas, Riwayat, Tugas, TugasStatus } from "./types";
@@ -20,6 +22,7 @@ export type Repos = {
   riwayat: RiwayatRepo;
   laporan: LaporanRepo;
   konten: KontenRepo;
+  aksi: AksiRepo;
 };
 
 const waktu = () => new Date().toISOString();
@@ -141,14 +144,30 @@ export async function buatSubTugas(r: Repos, input: SubTugasAgenInput): Promise<
   return t;
 }
 
+/** Waktu revisi terakhir tugas ("" bila belum pernah direvisi). */
+async function revisiTerakhir(r: Repos, id: string): Promise<string> {
+  const riwayat = await r.riwayat.list({ objekId: [id] });
+  return riwayat
+    .filter((x) => x.objek === "tugas" && x.ke === "revisi")
+    .reduce((m, x) => (x.waktu > m ? x.waktu : m), "");
+}
+
 /** Pengajuan butuh minimal satu konten yang diunggah setelah revisi terakhir (atau kapan saja bila belum pernah direvisi). */
 async function pastikanKontenSudahDiunggah(r: Repos, id: string): Promise<void> {
-  const [konten, riwayat] = await Promise.all([r.konten.list({ tugasId: id }), r.riwayat.list({ objekId: [id] })]);
-  const revisi = riwayat.filter((x) => x.objek === "tugas" && x.ke === "revisi").map((x) => x.waktu);
-  const terakhir = revisi.reduce((m, w) => (w > m ? w : m), "");
+  const [konten, terakhir] = await Promise.all([r.konten.list({ tugasId: id }), revisiTerakhir(r, id)]);
   if (!konten.some((k) => k.dibuat > terakhir)) {
     throw new AlurTidakBoleh(
       `Unggah konten dulu lewat POST /api/agen/tugas/${id}/konten sebelum mengajukan persetujuan`,
+    );
+  }
+}
+
+/** Pengajuan tugas Meta butuh aksi berstatus rencana yang dikirim (diubah) setelah revisi terakhir. */
+async function pastikanAksiSudahDikirim(r: Repos, id: string): Promise<void> {
+  const [aksi, terakhir] = await Promise.all([r.aksi.getByTugas(id), revisiTerakhir(r, id)]);
+  if (!aksi || aksi.status !== "rencana" || !(aksi.diubah > terakhir)) {
+    throw new AlurTidakBoleh(
+      `Kirim aksi dulu lewat POST /api/agen/tugas/${id}/aksi sebelum mengajukan persetujuan`,
     );
   }
 }
@@ -169,6 +188,9 @@ export async function ubahTugasAgen(
   if (cur.jenis === "konten gambar" && patch.status === "menunggu persetujuan") {
     await pastikanKontenSudahDiunggah(r, id);
   }
+  if (jenisMeta(cur.jenis) && patch.status === "menunggu persetujuan") {
+    await pastikanAksiSudahDikirim(r, id);
+  }
   const baru = await r.tugas.update(id, { status: patch.status, hasil: patch.hasil });
   if (!baru) return null;
   if (patch.status !== undefined && patch.status !== cur.status) {
@@ -179,28 +201,52 @@ export async function ubahTugasAgen(
   return baru;
 }
 
+/**
+ * Aturan perubahan status oleh pemilik, tanpa menulis apa pun. Mengembalikan catatan revisi yang sudah dirapikan
+ * ("" bila bukan revisi). Dipakai juga sebelum mengarsipkan iklan Meta agar iklan tidak diarsipkan untuk
+ * perubahan yang akan ditolak.
+ */
+export function periksaUbahStatusPemilik(
+  cur: Pick<Tugas, "status" | "jenis">,
+  ke: TugasStatus,
+  catatan?: string,
+  opsi?: { olehEksekusiMeta?: boolean },
+): string {
+  if (!bolehPemilikUbahStatus(cur.status, ke)) throw new AlurTidakBoleh("Perubahan status tidak diizinkan");
+  if (ke === "disetujui" && jenisMeta(cur.jenis) && opsi?.olehEksekusiMeta !== true) {
+    throw new AlurTidakBoleh("Tugas Meta disetujui lewat tombol di kartu, bukan tombol Setujui");
+  }
+  if (ke !== "revisi") return "";
+  const catatanRevisi = (catatan ?? "").trim();
+  if (catatanRevisi.length === 0) throw new AlurTidakBoleh("Catatan revisi wajib diisi");
+  if (catatanRevisi.length > 1000) throw new AlurTidakBoleh("Catatan revisi maksimal 1000 karakter");
+  return catatanRevisi;
+}
+
+/**
+ * `catatan` = catatan revisi (wajib untuk revisi). `opsi.catatan` masuk riwayat saat disetujui.
+ * Tugas Meta hanya bisa disetujui oleh eksekusi aksi (`opsi.olehEksekusiMeta`), bukan tombol Setujui biasa.
+ */
 export async function ubahStatusTugasPemilik(
   r: Repos,
   id: string,
   ke: TugasStatus,
   catatan?: string,
+  opsi?: { olehEksekusiMeta?: boolean; catatan?: string },
 ): Promise<Tugas | null> {
   const cur = await r.tugas.get(id);
   if (!cur) return null;
-  if (!bolehPemilikUbahStatus(cur.status, ke)) throw new AlurTidakBoleh("Perubahan status tidak diizinkan");
-  let catatanRevisi = "";
-  if (ke === "revisi") {
-    catatanRevisi = (catatan ?? "").trim();
-    if (catatanRevisi.length === 0) throw new AlurTidakBoleh("Catatan revisi wajib diisi");
-    if (catatanRevisi.length > 1000) throw new AlurTidakBoleh("Catatan revisi maksimal 1000 karakter");
-  }
+  const catatanRevisi = periksaUbahStatusPemilik(cur, ke, catatan, opsi);
   const baru = await r.tugas.update(id, {
     status: ke,
     catatanPemilik: ke === "revisi" ? catatanRevisi : undefined,
   });
   if (!baru) return null;
   const entri: Riwayat[] = [
-    { waktu: waktu(), objek: "tugas", objekId: id, dari: cur.status, ke, pelaku: "pemilik", catatan: catatanRevisi },
+    {
+      waktu: waktu(), objek: "tugas", objekId: id, dari: cur.status, ke, pelaku: "pemilik",
+      catatan: ke === "revisi" ? catatanRevisi : ke === "disetujui" ? (opsi?.catatan ?? "").trim() : "",
+    },
   ];
   if (ke === "dibatalkan" && cur.indukId === "") {
     const anak = await r.tugas.list({ indukId: id });

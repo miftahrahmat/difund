@@ -74,6 +74,22 @@ export function parseProgramForm(fd: FormData): Result {
     folderKontenId = id;
   }
 
+  const metaPageId = field(fd, "meta_page_id");
+  if (metaPageId && !/^\d+$/.test(metaPageId)) return { ok: false, error: "ID Page Facebook harus berupa angka" };
+  const metaIgUserId = field(fd, "meta_ig_user_id");
+  if (metaIgUserId && !/^\d+$/.test(metaIgUserId)) return { ok: false, error: "ID akun Instagram harus berupa angka" };
+  const urlTujuanMentah = field(fd, "url_tujuan");
+  let urlTujuan = "";
+  if (urlTujuanMentah) {
+    try {
+      const u = new URL(urlTujuanMentah);
+      if (u.protocol !== "https:") throw new Error("bukan https");
+      urlTujuan = u.toString();
+    } catch {
+      return { ok: false, error: "URL tujuan harus berupa alamat https:// yang valid" };
+    }
+  }
+
   return {
     ok: true,
     program: {
@@ -91,6 +107,9 @@ export function parseProgramForm(fd: FormData): Result {
       budgetIklan,
       tanggalMulaiIklan: tanggalMulaiIklan as ISODate | "",
       folderKontenId,
+      metaPageId,
+      metaIgUserId,
+      urlTujuan,
     },
   };
 }

@@ -8,7 +8,23 @@ import type { TugasStatus } from "../../lib/tugas/types";
 import { ErrorBox } from "../ErrorBox";
 import { btnPrimary, btnSecondary, field, fieldLabel } from "../ui";
 
-export function PersetujuanForm({ id, status, putaran }: { id: string; status: TugasStatus; putaran: string }) {
+const CATATAN_ARSIP = "Iklan PAUSED di Meta akan diarsipkan.";
+
+export function PersetujuanForm({
+  id,
+  status,
+  putaran,
+  tanpaSetujui = false,
+  iklanDisiapkan = false,
+}: {
+  id: string;
+  status: TugasStatus;
+  putaran: string;
+  /** Tugas Meta: persetujuan lewat kartu Meta, bukan tombol Setujui biasa. */
+  tanpaSetujui?: boolean;
+  /** Iklan PAUSED sudah dibuat di Meta; revisi atau batal mengarsipkannya. */
+  iklanDisiapkan?: boolean;
+}) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const sibuk = useRef(false);
@@ -41,11 +57,13 @@ export function PersetujuanForm({ id, status, putaran }: { id: string; status: T
       setError("Catatan revisi wajib diisi");
       return;
     }
+    if (iklanDisiapkan && !window.confirm(`Minta revisi? ${CATATAN_ARSIP}`)) return;
     kirim(() => mintaRevisiTugas(id, catatan.trim()));
   }
 
   function batalkan() {
-    if (!window.confirm("Batalkan tugas ini? Tugas yang dibatalkan tidak bisa dikembalikan.")) return;
+    const tambahan = iklanDisiapkan ? ` ${CATATAN_ARSIP}` : "";
+    if (!window.confirm(`Batalkan tugas ini? Tugas yang dibatalkan tidak bisa dikembalikan.${tambahan}`)) return;
     kirim(() => batalkanTugas(id));
   }
 
@@ -65,9 +83,11 @@ export function PersetujuanForm({ id, status, putaran }: { id: string; status: T
             />
           </label>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={btnPrimary} disabled={pending} onClick={() => kirim(() => setujuiTugas(id))}>
-              Setujui
-            </button>
+            {!tanpaSetujui && (
+              <button type="button" className={btnPrimary} disabled={pending} onClick={() => kirim(() => setujuiTugas(id))}>
+                Setujui
+              </button>
+            )}
             <button type="button" className={btnSecondary} disabled={pending} onClick={minta}>
               Minta revisi
             </button>

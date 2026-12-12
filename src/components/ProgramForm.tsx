@@ -94,6 +94,27 @@ export function ProgramForm({ program }: { program?: Program }) {
           offsite_conversion.custom.&lt;id&gt;
         </span>
       </label>
+      <label className={fieldLabel}>
+        ID Page Facebook
+        <input name="meta_page_id" inputMode="numeric" defaultValue={program?.metaPageId} className={input} />
+        <span className="text-xs font-normal text-muted">
+          Angka ID Page yang dipakai iklan. Lihat di Business Settings → Pages.
+        </span>
+      </label>
+      <label className={fieldLabel}>
+        ID akun Instagram
+        <input name="meta_ig_user_id" inputMode="numeric" defaultValue={program?.metaIgUserId} className={input} />
+        <span className="text-xs font-normal text-muted">
+          Opsional. Angka ID akun Instagram (Business Settings → Instagram accounts). Kosong = iklan tampil atas nama Page.
+        </span>
+      </label>
+      <label className={`${fieldLabel} col-span-full`}>
+        URL tujuan
+        <input name="url_tujuan" type="url" defaultValue={program?.urlTujuan} placeholder="https://www.amalsholeh.com/..." className={input} />
+        <span className="text-xs font-normal text-muted">
+          Opsional. Kosong = halaman program amalsholeh.com/&lt;slug&gt;.
+        </span>
+      </label>
       <label className="col-span-full flex min-h-11 items-center gap-2.5 text-sm">
         <input type="checkbox" className={checkbox} name="aktif" defaultChecked={program ? program.aktif : true} />
         Aktif (ikut tarikan harian)

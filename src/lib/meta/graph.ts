@@ -3,12 +3,17 @@ import { fetchWithRetry } from "../fetchRetry";
 
 export class MetaApiError extends Error {
   code?: number;
-  constructor(message: string, code?: number) {
+  subcode?: number;
+  constructor(message: string, code?: number, subcode?: number) {
     super(message);
     this.name = "MetaApiError";
     this.code = code;
+    this.subcode = subcode;
   }
 }
+
+/** Batas waktu satu permintaan Graph; jauh di bawah umur kunci aksi (120 detik). */
+export const BATAS_WAKTU_MS = 60_000;
 
 export type Action = { action_type?: string; value?: string };
 type Page<T> = { data?: T[]; paging?: { next?: string } };
@@ -24,10 +29,8 @@ export function sumAction(list: Action[] | undefined, type: string): number {
     .reduce((acc, a) => acc + num(a.value), 0);
 }
 
-export async function getJson(url: string, fetchImpl: typeof fetch): Promise<unknown> {
-  const res = await fetchWithRetry(fetchImpl, url, {
-    headers: { Authorization: `Bearer ${getEnv().META_ACCESS_TOKEN}` },
-  });
+/** Baca respons Graph: galat Meta, non-JSON, atau !ok menjadi MetaApiError. */
+async function bacaRespons(res: Response): Promise<unknown> {
   let body: unknown;
   try {
     body = await res.json();
@@ -36,17 +39,48 @@ export async function getJson(url: string, fetchImpl: typeof fetch): Promise<unk
       `Meta API: respons tidak valid (HTTP ${res.status})`,
     );
   }
-  const err = (body as { error?: { message?: string; code?: number } } | null)
+  const err = (body as { error?: { message?: string; code?: number; error_subcode?: number } } | null)
     ?.error;
   if (err) {
     throw new MetaApiError(
       `Meta API: ${err.message ?? "kesalahan tidak diketahui"}`,
       err.code,
+      err.error_subcode,
     );
   }
   if (!res.ok)
     throw new MetaApiError(`Meta API: permintaan gagal (HTTP ${res.status})`);
   return body;
+}
+
+export async function getJson(url: string, fetchImpl: typeof fetch): Promise<unknown> {
+  const res = await fetchWithRetry(fetchImpl, url, {
+    headers: { Authorization: `Bearer ${getEnv().META_ACCESS_TOKEN}` },
+    signal: AbortSignal.timeout(BATAS_WAKTU_MS),
+  });
+  return bacaRespons(res);
+}
+
+/** POST form-urlencoded ke Graph. Tanpa retry: tulisan tidak boleh terkirim ganda. */
+export async function postForm(
+  path: string,
+  form: Record<string, string>,
+  fetchImpl: typeof fetch,
+): Promise<unknown> {
+  const env = getEnv();
+  const res = await fetchImpl(
+    `https://graph.facebook.com/${env.META_API_VERSION}/${path}`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${env.META_ACCESS_TOKEN}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: new URLSearchParams(form).toString(),
+      signal: AbortSignal.timeout(BATAS_WAKTU_MS),
+    },
+  );
+  return bacaRespons(res);
 }
 
 export async function getAll<T>(url: string, fetchImpl: typeof fetch): Promise<T[]> {

@@ -1,0 +1,260 @@
+"use client";
+
+import { useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { setujuiDanJalankan, siapkanDiMeta, tayangkan } from "../../app/(admin)/tugas/aksi-actions";
+import type { ActionResult } from "../../app/(admin)/tugas/actions";
+import type { KartuMetaData } from "../../lib/aksi/kartu";
+import type { MetaIds, RincianAnggaran, RincianJeda } from "../../lib/aksi/types";
+import { rupiah } from "../../lib/format";
+import type { TugasStatus } from "../../lib/tugas/types";
+import { ErrorBox } from "../ErrorBox";
+import { btnPrimary, card } from "../ui";
+import { PaketKonten } from "./PaketKonten";
+
+type Props = { tugasId: string; statusTugas: TugasStatus; data: KartuMetaData };
+
+const KONFIRMASI_TAYANG = "Tayangkan iklan ini sekarang? Iklan mulai memakai anggaran.";
+
+function Baris({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
+      <dt className="w-36 shrink-0 text-muted">{label}</dt>
+      <dd className="min-w-0 break-words">{children}</dd>
+    </div>
+  );
+}
+
+function IdMeta({ meta }: { meta: MetaIds }) {
+  const baris: [string, string | undefined][] = [
+    ["Creative", meta.creativeId],
+    ["Iklan", meta.adId],
+  ];
+  const ada = baris.filter(([, v]) => v);
+  if (ada.length === 0) return null;
+  return (
+    <>
+      {ada.map(([l, v]) => (
+        <Baris key={l} label={`ID ${l} di Meta`}>
+          <span className="break-all">{v}</span>
+        </Baris>
+      ))}
+    </>
+  );
+}
+
+function Pratinjau({ judul, src, lebar, tinggi }: { judul: string; src: string; lebar: number; tinggi: number }) {
+  return (
+    <figure className="flex min-w-0 max-w-full flex-col gap-1">
+      <figcaption className="text-xs text-muted">{judul}</figcaption>
+      <iframe
+        src={src}
+        title={judul}
+        width={lebar}
+        height={tinggi}
+        sandbox="allow-scripts allow-same-origin allow-popups"
+        referrerPolicy="no-referrer"
+        loading="lazy"
+        className="max-w-full rounded-lg border border-line bg-white"
+      />
+    </figure>
+  );
+}
+
+function selisih(sekarang: number, usulan: number): string {
+  const d = usulan - sekarang;
+  return `${d >= 0 ? "+" : "-"}${rupiah(Math.abs(d))}`;
+}
+
+export function KartuMeta({ tugasId, statusTugas, data }: Props) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const sibuk = useRef(false);
+  const [error, setError] = useState<string | null>(null);
+  const aksi = data.aksi;
+  // Kunci `diproses` yang basi (lihat kunciBasi di kartu.ts) diperlakukan seperti gagal: bisa dicoba lagi.
+  const status = aksi && aksi.status === "diproses" && data.kunciBasi ? "gagal" : aksi?.status;
+  const pesanGagal = aksi && aksi.status === "diproses" ? "Proses sebelumnya tidak selesai. Coba lagi." : aksi?.pesan;
+
+  /** Satu pengiriman pada satu waktu. */
+  function kirim(fn: () => Promise<ActionResult>) {
+    if (sibuk.current) return;
+    sibuk.current = true;
+    setError(null);
+    start(async () => {
+      try {
+        const r = await fn();
+        if (r.ok) router.refresh();
+        else setError(r.error);
+      } catch {
+        setError("Gagal menjalankan. Coba lagi.");
+      } finally {
+        sibuk.current = false;
+      }
+    });
+  }
+
+  const bisaAksi = statusTugas === "menunggu persetujuan";
+  const tombol = (label: string, jalankan: () => Promise<ActionResult>, konfirmasi?: string) => (
+    <button
+      type="button"
+      className={btnPrimary}
+      disabled={pending}
+      onClick={() => {
+        if (konfirmasi && !window.confirm(konfirmasi)) return;
+        kirim(jalankan);
+      }}
+    >
+      {label}
+    </button>
+  );
+  const tombolJalankan = (label = "Setujui & jalankan") =>
+    tombol(
+      label,
+      () => setujuiDanJalankan(tugasId),
+      data.jenis === "jeda iklan"
+        ? "Jalankan sekarang? Target akan dijeda di Meta."
+        : "Jalankan sekarang? Anggaran harian di Meta akan berubah.",
+    );
+  const tombolTayang = () => tombol("Tayangkan", () => tayangkan(tugasId), KONFIRMASI_TAYANG);
+
+  let isi: React.ReactNode;
+  let aksiTombol: React.ReactNode = null;
+
+  if (!aksi) {
+    isi = <p className="text-sm text-muted">Agen belum menyiapkan rincian aksi.</p>;
+  } else if (status === "diproses") {
+    isi = (
+      <>
+        <p className="text-sm" role="status">Sedang diproses di Meta…</p>
+        {RincianRingkas(data)}
+      </>
+    );
+    aksiTombol = (
+      <button type="button" className={btnPrimary} disabled>
+        Sedang diproses
+      </button>
+    );
+  } else if (status === "selesai" || status === "diarsipkan") {
+    isi = (
+      <>
+        <p className="text-sm">
+          {status === "selesai" ? "Aksi sudah dijalankan di Meta." : "Iklan PAUSED di Meta sudah diarsipkan."}
+        </p>
+        {aksi.pesan && <p className="break-words text-sm text-muted">{aksi.pesan}</p>}
+        <dl className="flex flex-col gap-1.5 text-sm"><IdMeta meta={aksi.meta} /></dl>
+        {RincianRingkas(data)}
+      </>
+    );
+    // Pemulihan: aksi selesai tetapi tugas masih menunggu; satu klik lagi menuntaskan tugas.
+    if (status === "selesai" && bisaAksi) {
+      aksiTombol = data.jenis === "iklan baru" ? tombolTayang() : tombolJalankan();
+    }
+  } else if (data.jenis === "iklan baru") {
+    const disiapkan = status === "disiapkan";
+    isi = (
+      <>
+        {status === "gagal" && <ErrorBox>{pesanGagal || "Gagal menyiapkan di Meta."}</ErrorBox>}
+        {data.paket ? (
+          <PaketKonten versi={[data.paket]} brief={null} />
+        ) : (
+          <p className="text-sm text-muted">Versi konten yang dikunci tidak ditemukan.</p>
+        )}
+        <dl className="flex flex-col gap-1.5 text-sm">
+          <Baris label="Ad set">
+            {data.adset ? `${data.adset.nama} (${data.adset.status})` : "Tidak terbaca dari Meta"}
+          </Baris>
+          <Baris label="Kampanye">{data.adset?.kampanye || "Tidak terbaca dari Meta"}</Baris>
+          <Baris label="Page Facebook">{data.page}</Baris>
+          <Baris label="Instagram">{data.instagram}</Baris>
+          <Baris label="URL tujuan"><span className="break-all">{data.url}</span></Baris>
+          <Baris label="CTA">{data.cta}</Baris>
+        </dl>
+        {disiapkan && (
+          <>
+            <p className="text-sm">Iklan sudah dibuat di Meta dengan status PAUSED (belum tayang).</p>
+            {(data.pratinjau.feed || data.pratinjau.story) && (
+              <div className="flex flex-col items-start gap-4 lg:flex-row">
+                {data.pratinjau.feed && (
+                  <Pratinjau judul="Pratinjau iklan di feed Instagram dan Facebook" src={data.pratinjau.feed} lebar={540} tinggi={690} />
+                )}
+                {data.pratinjau.story && (
+                  <Pratinjau judul="Pratinjau iklan di Instagram Story" src={data.pratinjau.story} lebar={320} tinggi={570} />
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </>
+    );
+    if (bisaAksi) {
+      aksiTombol = disiapkan
+        ? tombolTayang()
+        : tombol(status === "gagal" ? "Coba lagi" : "Siapkan di Meta", () => siapkanDiMeta(tugasId));
+    }
+  } else {
+    isi = (
+      <>
+        {status === "gagal" && <ErrorBox>{pesanGagal || "Gagal menjalankan di Meta."}</ErrorBox>}
+        {RincianRingkas(data)}
+      </>
+    );
+    if (bisaAksi) aksiTombol = tombolJalankan(status === "gagal" ? "Coba lagi" : undefined);
+  }
+
+  return (
+    <section aria-labelledby="h-meta" className="flex flex-col gap-3">
+      <h2 id="h-meta" className="text-lg font-semibold">Pemasangan di Meta</h2>
+      <div className={`${card} flex flex-col gap-4 p-5`}>
+        {isi}
+        {data.galat.length > 0 && (
+          <ErrorBox>
+            <p className="font-medium">Sebagian data Meta tidak terbaca:</p>
+            <ul className="list-disc pl-5">
+              {data.galat.map((g, i) => <li key={i}>{g}</li>)}
+            </ul>
+          </ErrorBox>
+        )}
+        {aksiTombol && <div className="flex flex-wrap gap-2">{aksiTombol}</div>}
+        {error && <ErrorBox>{error}</ErrorBox>}
+      </div>
+    </section>
+  );
+}
+
+/** Ringkasan target dan alasan untuk jeda dan anggaran; iklan baru sudah tampil di kartu. */
+function RincianRingkas(data: KartuMetaData): React.ReactNode {
+  if (data.jenis === "jeda iklan" && data.aksi) {
+    const r = data.aksi.rincian as RincianJeda;
+    return (
+      <dl className="flex flex-col gap-1.5 text-sm">
+        <Baris label="Target">
+          {data.target ? `${data.target.nama} (${data.target.status})` : "Tidak terbaca dari Meta"}
+          <span className="ml-1 text-muted">· ID {r.targetId}</span>
+        </Baris>
+        <Baris label="Alasan agen">{r.alasan}</Baris>
+      </dl>
+    );
+  }
+  if (data.jenis === "ubah anggaran" && data.aksi) {
+    const r = data.aksi.rincian as RincianAnggaran;
+    return (
+      <dl className="flex flex-col gap-1.5 text-sm">
+        <Baris label="Target">
+          {data.tempat ? `${data.tempat.nama} (${data.tempat.level === "adset" ? "ad set" : "kampanye"})` : "Tidak terbaca dari Meta"}
+          <span className="ml-1 text-muted">· ID {r.targetId}</span>
+        </Baris>
+        {data.tempat && (
+          <Baris label="Anggaran harian">
+            Anggaran harian sekarang {rupiah(data.tempat.harianSekarang)} → usulan {rupiah(data.usulan)} (selisih{" "}
+            {selisih(data.tempat.harianSekarang, data.usulan)} per hari)
+          </Baris>
+        )}
+        {!data.tempat && <Baris label="Usulan">{rupiah(data.usulan)} per hari</Baris>}
+        {data.sisaBudgetProgram !== null && <Baris label="Sisa budget program">{rupiah(data.sisaBudgetProgram)}</Baris>}
+        <Baris label="Alasan agen">{r.alasan}</Baris>
+      </dl>
+    );
+  }
+  return null;
+}

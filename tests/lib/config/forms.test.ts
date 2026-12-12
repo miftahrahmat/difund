@@ -1,4 +1,4 @@
-import { slugProgram, urlHalamanProgram } from "../../../src/lib/config/slug";
+import { slugProgram, urlHalamanProgram, urlTujuanProgram } from "../../../src/lib/config/slug";
 import { describe, expect, it } from "vitest";
 import { extractDriveFolderId, parseKampanyeText, parseProgramForm, parseRupiah } from "../../../src/lib/config/forms";
 
@@ -36,6 +36,9 @@ describe("parseProgramForm", () => {
         budgetIklan: null,
         tanggalMulaiIklan: "",
         folderKontenId: "",
+        metaPageId: "",
+        metaIgUserId: "",
+        urlTujuan: "",
       },
     });
   });
@@ -128,5 +131,34 @@ describe("kolom baru program", () => {
     expect(slugProgram({ id: "a", metabaseProgramParam: "b" })).toBe("b");
     expect(slugProgram({ id: "a", metabaseProgramParam: "" })).toBe("a");
     expect(urlHalamanProgram({ id: "a", metabaseProgramParam: "" })).toBe("https://www.amalsholeh.com/a");
+  });
+});
+
+describe("kolom Meta per program", () => {
+  it("meta_page_id dan meta_ig_user_id harus angka atau kosong", () => {
+    expect(parseProgramForm(fd({ ...valid, meta_page_id: "abc" }))).toEqual({ ok: false, error: "ID Page Facebook harus berupa angka" });
+    expect(parseProgramForm(fd({ ...valid, meta_ig_user_id: "abc" }))).toEqual({ ok: false, error: "ID akun Instagram harus berupa angka" });
+    expect(parseProgramForm(fd({ ...valid, meta_page_id: " 123 ", meta_ig_user_id: "456" }))).toMatchObject({
+      ok: true, program: { metaPageId: "123", metaIgUserId: "456" },
+    });
+  });
+
+  it("url_tujuan harus https atau kosong", () => {
+    expect(parseProgramForm(fd({ ...valid, url_tujuan: "http://x.com" }))).toEqual({ ok: false, error: "URL tujuan harus berupa alamat https:// yang valid" });
+    expect(parseProgramForm(fd({ ...valid, url_tujuan: "https://x.com/a b" }))).toMatchObject({
+      ok: true, program: { urlTujuan: "https://x.com/a%20b" },
+    });
+    expect(parseProgramForm(fd({ ...valid, url_tujuan: "https://" }))).toEqual({ ok: false, error: "URL tujuan harus berupa alamat https:// yang valid" });
+    expect(parseProgramForm(fd({ ...valid, url_tujuan: "https://x.com:abc/" }))).toEqual({ ok: false, error: "URL tujuan harus berupa alamat https:// yang valid" });
+    expect(parseProgramForm(fd({ ...valid, url_tujuan: "https://x.com/a?b=1" }))).toMatchObject({
+      ok: true, program: { urlTujuan: "https://x.com/a?b=1" },
+    });
+  });
+
+  it("urlTujuanProgram memakai urlTujuan atau halaman program", () => {
+    const p = { id: "sudan", metabaseProgramParam: "", urlTujuan: "" };
+    expect(urlTujuanProgram(p)).toBe("https://www.amalsholeh.com/sudan");
+    expect(urlTujuanProgram({ ...p, metabaseProgramParam: "slug" })).toBe("https://www.amalsholeh.com/slug");
+    expect(urlTujuanProgram({ ...p, urlTujuan: "https://x.com/y" })).toBe("https://x.com/y");
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attentionLogs, scheduledRunMissing } from "../../src/app/(admin)/attention";
+import { attentionLogs, scheduledRunMissing, tarikanTerakhir } from "../../src/app/(admin)/attention";
 import type { LogEntry } from "../../src/lib/config/types";
 
 const log = (waktu: string, over: Partial<LogEntry> = {}): LogEntry => ({
@@ -62,5 +62,21 @@ describe("attentionLogs", () => {
     const ok = log("2026-12-08T23:00:00.000Z");
     const lama = log("2026-12-01T23:00:00.000Z", { status: "gagal", pesan: "lama" });
     expect(attentionLogs([gagal, tz, ok, lama], now)).toEqual([gagal, tz]);
+  });
+});
+
+describe("log aksi Meta", () => {
+  const meta = log("2026-12-11T03:00:00.000Z", { jenis: "meta", status: "gagal", pesan: "Iklan: Meta API: x" });
+  const tarik = log("2026-12-10T23:03:00.000Z");
+
+  it("gagal tampil di perhatian, tetapi bukan tarikan terjadwal", () => {
+    expect(attentionLogs([meta, tarik], at("2026-12-11T12:00:00"))).toEqual([meta]);
+    expect(scheduledRunMissing([meta], at("2026-12-11T12:00:00"))).toBe(true);
+  });
+
+  it("tarikanTerakhir melewati log Meta", () => {
+    const per = tarikanTerakhir([meta, tarik, log("2026-12-09T23:00:00.000Z", { programId: "B" })]);
+    expect(per.get("A")).toBe(tarik);
+    expect(per.get("B")?.programId).toBe("B");
   });
 });

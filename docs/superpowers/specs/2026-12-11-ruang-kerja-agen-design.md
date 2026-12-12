@@ -288,9 +288,19 @@ Kedua tombol di langkah 2 dan 3 boleh ditampilkan berdampingan sebagai satu alur
 
 Difund memeriksanya dari Meta saat kartu dibuka. Agen cukup menyebut kampanye atau ad set. Untuk anggaran, kartu juga menampilkan **anggaran harian sekarang → usulan, dan selisih per hari dalam rupiah**. Satu tombol "Setujui & jalankan".
 
+Keputusan rinci langkah 5 **[keputusan pembuat rencana, 12 Desember 2026]**:
+
+- Status tugas tetap enam. Tugas `iklan baru` menjadi `disetujui` saat iklan ditayangkan; "Disiapkan", "Tayang", dan "Gagal" adalah status **aksi** di kartu (tab `AksiMeta`), bukan status tugas baru.
+- Gambar: bila versi konten punya 1080×1080 dan 1080×1920, dibuat satu creative dengan *placement asset customization* (`asset_feed_spec`, label feed dan story); bila hanya satu ukuran, creative biasa (`object_story_spec.link_data`).
+- Teks iklan diambil dari versi konten yang disetujui (`teksUtama`, `judul`, `deskripsi`), tidak bisa diubah agen.
+- URL tujuan: default `url_tujuan` program, atau `https://www.amalsholeh.com/<slug>` bila kosong. Agen hanya boleh memakai URL `https:` di `amalsholeh.com`, `www.amalsholeh.com`, atau host `url_tujuan` program. CTA: `DONATE_NOW` (default), `LEARN_MORE`, `SIGN_UP`.
+- Revisi atau batal setelah iklan PAUSED dibuat: Difund mengarsipkan iklan itu dulu; bila gagal, tidak ada yang berubah dan galat ditampilkan.
+- Setiap ID kampanye, ad set, atau iklan di aksi harus ada di kampanye program, diperiksa saat aksi dikirim dan lagi saat dieksekusi.
+- Aksi disimpan satu per tugas dengan status `rencana`, `diproses`, `disiapkan`, `selesai`, `gagal`, `diarsipkan`. `diproses` adalah kunci yang basi setelah 120 detik.
+
 Kegagalan Meta (token, izin, ditolak review) membuat status `gagal` dengan pesan yang bisa dibaca. Kegagalan dicatat di Log dan tampil di beranda. Tombol "Coba lagi" tersedia.
 
-**Default iklan per program. [keputusan pembuat desain]** Tab Program ditambah kolom `meta_page_id`, `meta_ig_user_id`, `url_tujuan`. Kolom ini bisa diisi di halaman Pengaturan. Program tanpa default tidak bisa memasang iklan; kartu menampilkan alasannya.
+**Default iklan per program. [keputusan pembuat desain]** Tab Program ditambah kolom `meta_page_id`, `meta_ig_user_id`, `url_tujuan`. Kolom ini bisa diisi di halaman Pengaturan (kolom N–P setelah `folder_konten_id`). Program tanpa default tidak bisa memasang iklan; kartu menampilkan alasannya.
 
 ### 6.7 Informasi program untuk agen
 
@@ -339,6 +349,8 @@ Di sisi kanan gedung ada label ringkas per lantai, misalnya "2 agen bekerja · 3
 - `DIFUND_URL`: alamat publik Difund (`https://indit.amalsholeh.com`), dipakai membuat tautan bertanda untuk Canva. **[keputusan pemilik, 11 Desember 2026]**
 - Kolom baru di tab Program: `meta_page_id`, `meta_ig_user_id`, `url_tujuan`. **[keputusan pemilik, 11 Desember 2026]** Kolom I–M: `nama_mitra`, `logo_file_id`, `budget_iklan`, `tanggal_mulai_iklan`, `folder_konten_id` (menggantikan `catatan_agen` dan `folder_foto`).
 - Tab baru `Konten` untuk versi konten gambar. **[keputusan pemilik, 11 Desember 2026]**
+- Tab baru `AksiMeta` untuk aksi Meta, satu baris per tugas. Header: `id, tugas_id, program_id, jenis, rincian_json, meta_json, status, pesan, dibuat, diubah`. **[keputusan pembuat rencana, 12 Desember 2026]**
+- Token Meta (`META_ACCESS_TOKEN`) butuh izin `ads_management`, `ads_read`, `pages_read_engagement`, `pages_show_list`, `business_management`, dan akses ke Page serta akun Instagram program. **[keputusan pembuat rencana, 12 Desember 2026]**
 - Scope Google Drive: `drive.readonly` (membaca Link konten dan logo) dan `drive.file` (menyimpan hasil). Google Drive API harus diaktifkan di proyek OAuth, dan pemilik masuk ulang untuk memberi izin. **[keputusan pemilik, 11 Desember 2026]**
 - Pengaturan di claude.ai, dilakukan pemilik dengan panduan:
   - environment sesi cloud dengan host `indit.amalsholeh.com` dan rahasia `AGENT_TOKEN` untuk host itu;
@@ -352,7 +364,7 @@ Tiap langkah punya rencana sendiri dan sudah berguna sendiri:
 2. **Laporan analisis.** API agen (token, laporan), halaman laporan, `docs/panduan-agen.md` versi awal, dan tugas terjadwal analisis mingguan.
 3. **Tugas dan timeline.** Tab Keputusan, Tugas, dan Riwayat; usulan keputusan dari Claude Meetings dan konfirmasi pemilik; API tugas; kartu persetujuan; timeline; Gedung Difund.
 4. **Konten gambar.** Unggah konten, paket konten, revisi berversi, aturan konten di panduan.
-5. **Pasang di Meta.** Default iklan program, siapkan PAUSED, pratinjau, tayangkan, jeda, dan ubah anggaran.
+5. **Pasang di Meta** (rencana: `docs/langkah-5-pemilik.md`). Default iklan program, siapkan PAUSED, pratinjau, tayangkan, jeda, dan ubah anggaran.
 
 ## 9. Pertanyaan yang sudah dijawab
 

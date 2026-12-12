@@ -17,6 +17,9 @@ const PROGRAM_HEADER = [
   "budget_iklan",
   "tanggal_mulai_iklan",
   "folder_konten_id",
+  "meta_page_id",
+  "meta_ig_user_id",
+  "url_tujuan",
 ];
 const KAMPANYE_HEADER = ["program_id", "meta_campaign_id", "nama"];
 const LOG_HEADER = [
@@ -78,6 +81,9 @@ function parseProgram(row: CellValue[]): Program | null {
     budgetIklan: parseBudget(row[10]),
     tanggalMulaiIklan: tanggalIso(str(row[11])),
     folderKontenId: str(row[12]),
+    metaPageId: str(row[13]),
+    metaIgUserId: str(row[14]),
+    urlTujuan: str(row[15]),
   };
 }
 
@@ -96,6 +102,9 @@ function programToRow(p: Program): CellValue[] {
     p.budgetIklan ?? "",
     p.tanggalMulaiIklan,
     p.folderKontenId,
+    p.metaPageId,
+    p.metaIgUserId,
+    p.urlTujuan,
   ];
 }
 
@@ -123,7 +132,7 @@ export class ConfigRepo {
   }
 
   async listPrograms(): Promise<Program[]> {
-    const rows = await this.gw.read(this.configSpreadsheetId, "Program!A2:M");
+    const rows = await this.gw.read(this.configSpreadsheetId, "Program!A2:P");
     return rows.map(parseProgram).filter((p): p is Program => p !== null);
   }
 
@@ -133,7 +142,7 @@ export class ConfigRepo {
 
   /** ID file logo dari baris mentah, tanpa menunggu baris lolos validasi. */
   async getLogoFileId(id: string): Promise<string> {
-    const rows = await this.gw.read(this.configSpreadsheetId, "Program!A2:M");
+    const rows = await this.gw.read(this.configSpreadsheetId, "Program!A2:P");
     const row = rows.find((r) => str(r[0]) === id);
     return row ? str(row[9]) : "";
   }
@@ -145,7 +154,7 @@ export class ConfigRepo {
   }
 
   async upsertProgram(p: Program): Promise<void> {
-    const rows = await this.gw.read(this.configSpreadsheetId, "Program!A2:M");
+    const rows = await this.gw.read(this.configSpreadsheetId, "Program!A2:P");
     const idx = rows.findIndex((r) => str(r[0]) === p.id);
     if (idx === -1) {
       await this.gw.appendRows(this.configSpreadsheetId, "Program", [programToRow(p)]);
@@ -153,7 +162,7 @@ export class ConfigRepo {
     }
     const n = idx + 2;
     await this.gw.writeRanges(this.configSpreadsheetId, [
-      { range: `Program!A${n}:M${n}`, values: [programToRow(p)] },
+      { range: `Program!A${n}:P${n}`, values: [programToRow(p)] },
     ]);
   }
 
