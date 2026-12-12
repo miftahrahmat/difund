@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createFakeDriveGateway } from "../../../src/lib/drive/fakeGateway";
 import { IzinDriveKurang } from "../../../src/lib/drive/gateway";
 import { resetFolderCacheForTests } from "../../../src/lib/drive/folder";
+import { AksiRepo } from "../../../src/lib/aksi/repo";
 import { KontenRepo } from "../../../src/lib/konten/repo";
 import { simpanKonten } from "../../../src/lib/konten/simpan";
 import type { KontenAgenInput } from "../../../src/lib/konten/schema";
@@ -48,6 +49,7 @@ beforeEach(() => {
     riwayat: new RiwayatRepo(gw, CFG),
     laporan: new LaporanRepo(gw, CFG),
     konten: new KontenRepo(gw, CFG),
+    aksi: new AksiRepo(gw, CFG),
   };
 });
 

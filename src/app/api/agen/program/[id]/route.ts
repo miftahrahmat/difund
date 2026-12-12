@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { agentGuard } from "../../../../../lib/agen/auth";
 import { createSheetsContext } from "../../../../../lib/config/createRepo";
-import { slugProgram, urlHalamanProgram } from "../../../../../lib/config/slug";
+import { slugProgram, urlHalamanProgram, urlTujuanProgram } from "../../../../../lib/config/slug";
 import { createGoogleDriveGateway } from "../../../../../lib/drive/gateway";
 import { buatTautanBerkas, tautanLogoAmalsholeh } from "../../../../../lib/drive/tautan";
 import { bacaBiayaSejak, hitungBudget, type Budget } from "../../../../../lib/program/budget";
@@ -71,6 +71,19 @@ export async function GET(request: Request, ctx: { params: Promise<{ id: string 
       mitra = null;
     }
 
+    const iklanSiap = p.metaPageId !== "" && kampanye.length > 0;
+    const iklan = {
+      siap: iklanSiap,
+      alasan: iklanSiap
+        ? ""
+        : p.metaPageId === ""
+          ? "Isi ID Page Facebook program di Pengaturan dulu"
+          : "Tambahkan kampanye Meta program di Pengaturan dulu",
+      pageId: p.metaPageId,
+      igUserId: p.metaIgUserId,
+      urlTujuan: urlTujuanProgram(p),
+    };
+
     return NextResponse.json({
       program: {
         id: p.id,
@@ -93,6 +106,7 @@ export async function GET(request: Request, ctx: { params: Promise<{ id: string 
       halamanGalat: hl.galat,
       foto: ft.foto,
       fotoGalat: ft.fotoGalat,
+      iklan,
     });
   } catch (err) {
     return errorResponse(err);

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { AksiRepo } from "../../../src/lib/aksi/repo";
 import { FakeSheetsGateway } from "../../../src/lib/sheets/fakeGateway";
 import { KontenRepo } from "../../../src/lib/konten/repo";
 import { LaporanRepo } from "../../../src/lib/laporan/repo";
@@ -46,6 +47,7 @@ beforeEach(() => {
     riwayat: new RiwayatRepo(gw, CFG),
     laporan: new LaporanRepo(gw, CFG, now),
     konten: new KontenRepo(gw, CFG),
+    aksi: new AksiRepo(gw, CFG, now),
   };
 });
 
@@ -348,5 +350,75 @@ describe("aturan pengajuan konten gambar", () => {
   it("jenis lain tidak terpengaruh", async () => {
     const t = await buat("copy");
     expect((await ubahTugasAgen(r, t.id, { status: "menunggu persetujuan" }))!.status).toBe("menunggu persetujuan");
+  });
+});
+
+describe("aturan tugas Meta", () => {
+  const PESAN = (id: string) =>
+    `Kirim aksi dulu lewat POST /api/agen/tugas/${id}/aksi sebelum mengajukan persetujuan`;
+  const JENIS_META = ["iklan baru", "jeda iklan", "ubah anggaran"] as const;
+  const buat = async (jenis: (typeof JENIS_META)[number], status: "dikerjakan" | "menunggu persetujuan" = "dikerjakan") => {
+    const [t] = await r.tugas.createMany([
+      { keputusanId: "k", indukId: "", programId: "sudan", jenis, peran: "pengelola iklan", judul: "J", isi: "", status },
+    ]);
+    return t;
+  };
+  const kirimAksi = (tugasId: string) =>
+    r.aksi.simpanRencana({ tugasId, programId: "sudan", jenis: "jeda iklan", rincian: { level: "ad", targetId: "1", alasan: "x" } });
+  const revisi = (id: string, waktu: string) =>
+    r.riwayat.append([{ waktu, objek: "tugas", objekId: id, dari: "menunggu persetujuan", ke: "revisi", pelaku: "pemilik", catatan: "x" }]);
+
+  it.each(JENIS_META)("%s tanpa aksi ditolak", async (jenis) => {
+    const t = await buat(jenis);
+    await expect(ubahTugasAgen(r, t.id, { status: "menunggu persetujuan" })).rejects.toThrow(new AlurTidakBoleh(PESAN(t.id)));
+    expect((await r.tugas.get(t.id))!.status).toBe("dikerjakan");
+  });
+  it("aksi tanpa revisi cukup", async () => {
+    const t = await buat("jeda iklan");
+    await kirimAksi(t.id);
+    expect((await ubahTugasAgen(r, t.id, { status: "menunggu persetujuan" }))!.status).toBe("menunggu persetujuan");
+  });
+  it("aksi yang diubah sebelum revisi terakhir ditolak; setelahnya diizinkan", async () => {
+    const t = await buat("ubah anggaran");
+    await kirimAksi(t.id); // diubah 2026-12-08T00:00:0x
+    await revisi(t.id, "2026-12-09T00:00:00.000Z");
+    await expect(ubahTugasAgen(r, t.id, { status: "menunggu persetujuan" })).rejects.toThrow(PESAN(t.id));
+    const u = await buat("iklan baru");
+    await revisi(u.id, "2026-12-01T00:00:00.000Z");
+    await kirimAksi(u.id);
+    expect((await ubahTugasAgen(r, u.id, { status: "menunggu persetujuan" }))!.status).toBe("menunggu persetujuan");
+  });
+  it("status dikerjakan dan hasil tidak butuh aksi", async () => {
+    const t = await buat("iklan baru");
+    expect((await ubahTugasAgen(r, t.id, { hasil: "draf" }))!.hasil).toBe("draf");
+  });
+
+  it.each(JENIS_META)("pemilik tidak bisa Setujui biasa untuk %s", async (jenis) => {
+    const t = await buat(jenis, "menunggu persetujuan");
+    await expect(ubahStatusTugasPemilik(r, t.id, "disetujui")).rejects.toThrow(
+      new AlurTidakBoleh("Tugas Meta disetujui lewat tombol di kartu, bukan tombol Setujui"),
+    );
+    await expect(ubahStatusTugasPemilik(r, t.id, "disetujui", undefined, {})).rejects.toThrow(AlurTidakBoleh);
+    expect((await r.tugas.get(t.id))!.status).toBe("menunggu persetujuan");
+  });
+  it("olehEksekusiMeta menyetujui dengan catatan di riwayat; revisi dan batal tetap biasa", async () => {
+    const t = await buat("iklan baru", "menunggu persetujuan");
+    const hasil = await ubahStatusTugasPemilik(r, t.id, "disetujui", undefined, {
+      olehEksekusiMeta: true,
+      catatan: "Iklan ditayangkan (ID 42)",
+    });
+    expect(hasil!.status).toBe("disetujui");
+    const rw = await r.riwayat.list();
+    expect(rw[rw.length - 1]).toMatchObject({ dari: "menunggu persetujuan", ke: "disetujui", pelaku: "pemilik", catatan: "Iklan ditayangkan (ID 42)" });
+    const u = await buat("jeda iklan", "menunggu persetujuan");
+    expect((await ubahStatusTugasPemilik(r, u.id, "revisi", "ganti target"))!.status).toBe("revisi");
+    expect((await ubahStatusTugasPemilik(r, u.id, "dibatalkan"))!.status).toBe("dibatalkan");
+  });
+  it("jenis lain disetujui tanpa opsi; catatan opsi tetap masuk riwayat", async () => {
+    const p = await induk("dikerjakan");
+    await ubahTugasAgen(r, p.id, { status: "menunggu persetujuan" });
+    await ubahStatusTugasPemilik(r, p.id, "disetujui", undefined, { catatan: "oke" });
+    const rw = await r.riwayat.list();
+    expect(rw[rw.length - 1]).toMatchObject({ ke: "disetujui", catatan: "oke" });
   });
 });

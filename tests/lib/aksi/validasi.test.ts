@@ -1,0 +1,222 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AksiDitolak, validasiAksi, type DepsValidasi } from "../../../src/lib/aksi/validasi";
+import type { RincianAnggaran, RincianIklanBaru, RincianJeda } from "../../../src/lib/aksi/types";
+import type { Program } from "../../../src/lib/config/types";
+import { resetEnvCacheForTests } from "../../../src/lib/env";
+import { KontenRepo } from "../../../src/lib/konten/repo";
+import { FakeSheetsGateway } from "../../../src/lib/sheets/fakeGateway";
+import { TugasRepo } from "../../../src/lib/tugas/repo";
+import type { JenisTugas, Tugas, TugasStatus } from "../../../src/lib/tugas/types";
+
+const CFG = "cfg";
+const saved = { ...process.env };
+
+const program: Program = {
+  id: "sudan", nama: "Sudan", spreadsheetId: "s", metaAdAccountId: "77", metaResultActionType: "x",
+  metabaseCardIds: [1], metabaseProgramParam: "sudan-bantu", aktif: true, namaMitra: "", logoFileId: "",
+  budgetIklan: null, tanggalMulaiIklan: "", folderKontenId: "", metaPageId: "pg1", metaIgUserId: "", urlTujuan: "",
+};
+
+type Rute = [string, unknown, number?];
+function routed(routes: Rute[]) {
+  return vi.fn(async (u: unknown, init?: RequestInit) => {
+    const url = decodeURIComponent(String(u));
+    const r = routes.find(([k]) => url.includes(k));
+    if (!r) throw new Error(`tak terduga: ${url} ${init?.method ?? "GET"}`);
+    return new Response(JSON.stringify(r[1]), { status: r[2] ?? 200 });
+  });
+}
+
+const RUTE: Rute[] = [
+  ["/555?", { campaign_id: "1", is_dynamic_creative: false, name: "AS 1", effective_status: "ACTIVE" }],
+  ["/556?", { campaign_id: "9", is_dynamic_creative: false, name: "AS lain", effective_status: "ACTIVE" }],
+  ["/557?", { campaign_id: "2", is_dynamic_creative: true, name: "AS dinamis", effective_status: "ACTIVE" }],
+  ["/404?", { error: { message: "Unsupported get request", code: 100 } }, 400],
+  ["/500?", { error: { message: "Service temporarily unavailable", code: 2 } }, 400],
+  ["/888?", { campaign_id: "2", name: "Iklan A", effective_status: "ACTIVE" }],
+  ["/889?", { campaign_id: "9", name: "Iklan lain", effective_status: "ACTIVE" }],
+  ["act_77?fields=currency", { currency: "IDR" }],
+  ["/1?fields=name,daily_budget", { name: "K1", lifetime_budget: "1000000" }],
+  ["/1?fields=id,name", { id: "1", name: "K1", effective_status: "ACTIVE" }],
+  ["/2?fields=name,daily_budget", { name: "K2", daily_budget: "50000" }],
+  ["/2?fields=id,name", { id: "2", name: "K2", effective_status: "ACTIVE" }],
+];
+
+let gw: FakeSheetsGateway;
+let d: DepsValidasi;
+let fetchMock: ReturnType<typeof routed>;
+let kontenTugas: Tugas;
+
+const tugasMeta = (jenis: JenisTugas, programId = "sudan"): Tugas => ({
+  id: "tgs_meta", keputusanId: "k", indukId: "", programId, jenis, peran: "pengelola iklan", judul: "J", isi: "",
+  status: "dikerjakan", hasil: "", catatanPemilik: "", dibuat: "", diubah: "",
+});
+
+async function buatKontenTugas(status: TugasStatus = "disetujui", programId = "sudan") {
+  const [t] = await d.tugas.createMany([
+    { keputusanId: "k", indukId: "", programId, jenis: "konten gambar", peran: "desainer", judul: "G", isi: "", status },
+  ]);
+  await d.konten.appendMany([
+    {
+      id: "knt_1", tugasId: t.id, versi: 2, ukuran: "1080x1080", driveFileId: "f", namaFile: "v2-1080x1080-1.png",
+      tautanDesain: "", fotoDipakai: [], teksUtama: "t", judul: "j", deskripsi: "", cta: "c", dibuat: "2026-12-10T00:00:00.000Z",
+    },
+  ]);
+  return t;
+}
+
+beforeEach(async () => {
+  Object.assign(process.env, {
+    OWNER_EMAIL: "o@x.id", AUTH_SECRET: "s", AUTH_GOOGLE_ID: "i", AUTH_GOOGLE_SECRET: "g",
+    TOKEN_ENC_KEY: "a".repeat(64), CONFIG_SPREADSHEET_ID: CFG, META_ACCESS_TOKEN: "m",
+    METABASE_URL: "http://mb", METABASE_API_KEY: "k", CRON_SECRET: "c",
+  });
+  resetEnvCacheForTests();
+  gw = new FakeSheetsGateway();
+  gw.seedTab(CFG, "Program", [["id"]]);
+  fetchMock = routed(RUTE);
+  d = {
+    konten: new KontenRepo(gw, CFG),
+    tugas: new TugasRepo(gw, CFG),
+    config: {
+      listKampanye: vi.fn(async (pid?: string) =>
+        pid === "sudan"
+          ? [{ programId: "sudan", metaCampaignId: "1", nama: "K1" }, { programId: "sudan", metaCampaignId: "2", nama: "K2" }]
+          : [],
+      ),
+    } as never,
+    fetchImpl: fetchMock as unknown as typeof fetch,
+  };
+  kontenTugas = await buatKontenTugas();
+});
+afterEach(() => {
+  process.env = { ...saved };
+  resetEnvCacheForTests();
+});
+
+const iklan = (o: Partial<RincianIklanBaru> = {}): RincianIklanBaru => ({
+  kontenTugasId: kontenTugas.id, versi: 2, adsetId: "555", namaIklan: "Iklan v2", urlTujuan: "", cta: "DONATE_NOW", ...o,
+});
+const tolak = (p: Promise<unknown>, pesan: string) => expect(p).rejects.toThrow(new AksiDitolak(pesan));
+const semuaGet = () =>
+  fetchMock.mock.calls.every(([, init]) => (init as RequestInit | undefined)?.method === undefined || init?.method === "GET");
+
+describe("validasiAksi iklan baru", () => {
+  it("sah: urlTujuan kosong diisi halaman program, hanya GET ke Meta", async () => {
+    const r = await validasiAksi(d, tugasMeta("iklan baru"), program, iklan());
+    expect(r).toEqual(iklan({ urlTujuan: "https://www.amalsholeh.com/sudan-bantu" }));
+    expect(fetchMock).toHaveBeenCalled();
+    expect(semuaGet()).toBe(true);
+  });
+  it("urlTujuan kosong diisi url_tujuan program bila ada; host program dan amalsholeh.com diizinkan", async () => {
+    const p = { ...program, urlTujuan: "https://donasi.mitra.org/sudan" };
+    expect((await validasiAksi(d, tugasMeta("iklan baru"), p, iklan())) as RincianIklanBaru).toMatchObject({
+      urlTujuan: "https://donasi.mitra.org/sudan",
+    });
+    for (const u of ["https://donasi.mitra.org/lain", "https://amalsholeh.com/a", "https://www.amalsholeh.com/b?utm=1"]) {
+      expect(((await validasiAksi(d, tugasMeta("iklan baru"), p, iklan({ urlTujuan: u }))) as RincianIklanBaru).urlTujuan).toBe(u);
+    }
+  });
+  it("urlTujuan di host lain ditolak", async () => {
+    const pesan = "URL tujuan harus di amalsholeh.com atau URL tujuan program";
+    await tolak(validasiAksi(d, tugasMeta("iklan baru"), program, iklan({ urlTujuan: "https://evil.com/x" })), pesan);
+    await tolak(
+      validasiAksi(d, tugasMeta("iklan baru"), program, iklan({ urlTujuan: "https://amalsholeh.com.evil.com/x" })),
+      pesan,
+    );
+    await tolak(validasiAksi(d, tugasMeta("iklan baru"), program, iklan({ urlTujuan: "http://www.amalsholeh.com/x" })), pesan);
+  });
+  it("tugas konten tidak ada atau programId beda", async () => {
+    const pesan = "Tugas konten tidak ditemukan di program ini";
+    await tolak(validasiAksi(d, tugasMeta("iklan baru"), program, iklan({ kontenTugasId: "tgs_hilang" })), pesan);
+    const lain = await buatKontenTugas("disetujui", "gaza");
+    await tolak(validasiAksi(d, tugasMeta("iklan baru"), program, iklan({ kontenTugasId: lain.id })), pesan);
+  });
+  it("konten belum disetujui", async () => {
+    const t = await buatKontenTugas("revisi");
+    await tolak(
+      validasiAksi(d, tugasMeta("iklan baru"), program, iklan({ kontenTugasId: t.id })),
+      "Konten belum disetujui pemilik",
+    );
+  });
+  it("versi tidak ada", async () => {
+    await tolak(validasiAksi(d, tugasMeta("iklan baru"), program, iklan({ versi: 3 })), "Versi konten tidak ditemukan");
+  });
+  it("program tanpa metaPageId", async () => {
+    await tolak(
+      validasiAksi(d, tugasMeta("iklan baru"), { ...program, metaPageId: "" }, iklan()),
+      "Isi ID Page Facebook program di Pengaturan dulu",
+    );
+  });
+  it("ad set di kampanye lain atau tidak ada", async () => {
+    const pesan = "Ad set bukan milik kampanye program ini";
+    await tolak(validasiAksi(d, tugasMeta("iklan baru"), program, iklan({ adsetId: "556" })), pesan);
+    await tolak(validasiAksi(d, tugasMeta("iklan baru"), program, iklan({ adsetId: "404" })), pesan);
+  });
+  it("ad set dynamic creative", async () => {
+    await tolak(
+      validasiAksi(d, tugasMeta("iklan baru"), program, iklan({ adsetId: "557" })),
+      "Ad set memakai dynamic creative; pilih ad set lain",
+    );
+  });
+  it("galat Meta lain diteruskan apa adanya (bukan AksiDitolak)", async () => {
+    const p = validasiAksi(d, tugasMeta("iklan baru"), program, iklan({ adsetId: "500" }));
+    await expect(p).rejects.toThrow("Meta API: Service temporarily unavailable");
+    await expect(p).rejects.not.toBeInstanceOf(AksiDitolak);
+  });
+});
+
+describe("validasiAksi jeda iklan dan ubah anggaran", () => {
+  const jeda = (o: Partial<RincianJeda> = {}): RincianJeda => ({ level: "ad", targetId: "888", alasan: "x", ...o });
+  const ang = (o: Partial<RincianAnggaran> = {}): RincianAnggaran => ({
+    level: "campaign", targetId: "2", anggaranHarianBaru: 75000, alasan: "x", ...o,
+  });
+  const PESAN = "Target bukan milik kampanye program ini";
+
+  it("jeda sah untuk ad, adset, campaign", async () => {
+    expect(await validasiAksi(d, tugasMeta("jeda iklan"), program, jeda())).toEqual(jeda());
+    expect(await validasiAksi(d, tugasMeta("jeda iklan"), program, jeda({ level: "adset", targetId: "555" }))).toBeTruthy();
+    expect(await validasiAksi(d, tugasMeta("jeda iklan"), program, jeda({ level: "campaign", targetId: "1" }))).toBeTruthy();
+    expect(semuaGet()).toBe(true);
+  });
+  it("jeda target di luar kampanye program", async () => {
+    await tolak(validasiAksi(d, tugasMeta("jeda iklan"), program, jeda({ targetId: "889" })), PESAN);
+    await tolak(validasiAksi(d, tugasMeta("jeda iklan"), program, jeda({ level: "adset", targetId: "556" })), PESAN);
+    await tolak(validasiAksi(d, tugasMeta("jeda iklan"), program, jeda({ targetId: "404" })), PESAN);
+  });
+  it("anggaran sah", async () => {
+    expect(await validasiAksi(d, tugasMeta("ubah anggaran"), program, ang())).toEqual(ang());
+    expect(semuaGet()).toBe(true);
+  });
+  it("anggaran target di luar kampanye program", async () => {
+    await tolak(validasiAksi(d, tugasMeta("ubah anggaran"), program, ang({ level: "adset", targetId: "556" })), PESAN);
+  });
+  it("AnggaranTidakDidukung diteruskan sebagai AksiDitolak dengan pesan sama", async () => {
+    await tolak(
+      validasiAksi(d, tugasMeta("ubah anggaran"), program, ang({ targetId: "1" })),
+      "Anggaran total (lifetime) tidak bisa diubah dari Difund. Ubah di Ads Manager.",
+    );
+  });
+});
+
+describe("validasiAksi jenis", () => {
+  it("tugas bukan Meta", async () => {
+    await tolak(
+      validasiAksi(d, tugasMeta("copy"), program, { level: "ad", targetId: "888", alasan: "x" }),
+      "Tugas ini bukan tugas Meta",
+    );
+  });
+  it("jenis aksi harus sama dengan jenis tugas", async () => {
+    await tolak(
+      validasiAksi(d, tugasMeta("jeda iklan"), program, { level: "campaign", targetId: "2", anggaranHarianBaru: 1, alasan: "x" }),
+      "Jenis aksi harus sama dengan jenis tugas (jeda iklan)",
+    );
+    await tolak(validasiAksi(d, tugasMeta("ubah anggaran"), program, iklan()), "Jenis aksi harus sama dengan jenis tugas (ubah anggaran)");
+  });
+  it("program lain dari tugas ditolak", async () => {
+    await tolak(
+      validasiAksi(d, tugasMeta("jeda iklan", "gaza"), program, { level: "ad", targetId: "888", alasan: "x" }),
+      "Program aksi tidak sama dengan program tugas",
+    );
+  });
+});
