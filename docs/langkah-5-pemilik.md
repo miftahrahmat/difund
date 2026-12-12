@@ -4,14 +4,17 @@ Panduan untuk pemilik setelah kode langkah 5 dideploy. Mulai langkah ini, Difund
 
 ## 1. Token System User Meta
 
-1. Di Business Settings, buka System User yang dipakai Difund, lalu buat token baru (**Generate New Token**) dengan izin:
+1. Beri System User **peran di aplikasi** lebih dulu: Business Settings → System users → pilih System User → **Assign assets** → **Apps** → aplikasi Difund → **Full control** (Manage app). Tanpa peran ini, dialog token hanya menawarkan `ads_management`, `ads_read`, dan `business_management`; izin Page tidak muncul. Izin dengan *Standard access* sudah cukup untuk aset bisnis sendiri, tidak perlu App Review.
+2. Di Business Settings, buka System User yang dipakai Difund, lalu buat token baru (**Generate New Token**) dengan izin:
    - `ads_management`
    - `ads_read`
-   - `pages_read_engagement`
-   - `pages_show_list`
    - `business_management`
-2. Di Business Settings, beri System User akses ke **Page** program (tugas "Create ads" atau "Advertise") dan ke **akun Instagram** program.
-3. Bila token dibuat ulang, ganti `META_ACCESS_TOKEN` di Coolify, lalu klik Redeploy.
+   - `pages_show_list`
+   - `pages_read_engagement`
+   - `pages_manage_ads`
+   - `instagram_basic` (bila ada; untuk membaca @username di blok Akses Meta)
+3. Di Business Settings, beri System User akses ke **Page** program (tugas "Create ads" atau "Advertise") dan ke **akun Instagram** program.
+4. Bila token dibuat ulang, ganti `META_ACCESS_TOKEN` di Coolify, lalu klik Redeploy.
 
 ## 2. Isi ID Page dan ID akun Instagram
 

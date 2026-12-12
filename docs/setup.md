@@ -74,7 +74,7 @@ Misalkan bulan itu punya `n` hari (November: `n = 30`). Baris tanggal adalah bar
 1. Buka <https://developers.facebook.com>, **My Apps → Create App**, pilih tipe **Business**.
 2. Di **Business Manager** (business.facebook.com) → **Business Settings → Users → System Users**, buat **System User** dengan peran **Admin**.
 3. **Add Assets**: assign akun iklan yang dipakai program, dengan akses ke akun iklan tersebut.
-4. Pilih System User itu → **Generate New Token**. Pilih aplikasi tadi, set kedaluwarsa **Never** (tanpa kedaluwarsa), centang izin **`ads_management`, `ads_read`, `pages_read_engagement`, `pages_show_list`, dan `business_management`**. `ads_read` dipakai untuk membaca data kampanye dan Insights; sisanya untuk memasang iklan (langkah 5, lihat `docs/langkah-5-pemilik.md`). Beri System User juga akses ke **Page** dan **akun Instagram** program (Add Assets), bukan hanya akun iklan.
+4. Pilih System User itu → **Generate New Token**. Pilih aplikasi tadi, set kedaluwarsa **Never** (tanpa kedaluwarsa), centang izin **`ads_management`, `ads_read`, `business_management`, `pages_show_list`, `pages_read_engagement`, `pages_manage_ads`**, dan `instagram_basic` bila ada. Izin Page baru muncul di dialog bila System User sudah diberi peran di aplikasi (Assign assets → Apps → aplikasi ini → Full control). `ads_read` dipakai untuk membaca data kampanye dan Insights; sisanya untuk memasang iklan (langkah 5, lihat `docs/langkah-5-pemilik.md`). Beri System User juga akses ke **Page** dan **akun Instagram** program (Add Assets), bukan hanya akun iklan.
 5. Salin token ke `META_ACCESS_TOKEN`. Jangan membagikannya.
 
 ### Tipe aksi hasil (`meta_result_action_type`)
