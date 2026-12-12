@@ -91,6 +91,8 @@ body { -webkit-font-smoothing: antialiased; }
 .fitur .it:last-child { padding-right: 0; }
 .fitur svg { width: 52px; height: 52px; flex: none; }
 .fitur span { font: 700 22px/1.1 "Montserrat", sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+.fitur.rapat .it { gap: 10px; padding: 0 14px; }
+.fitur.rapat svg { width: 40px; height: 40px; }
 .story .fitur svg { width: 60px; height: 60px; }
 .story .fitur span { font-size: 25px; }
 
