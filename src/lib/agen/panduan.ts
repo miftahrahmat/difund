@@ -249,9 +249,10 @@ curl -sSfo foto.jpg "<foto[].url yang dipilih>"
 \`\`\`js
 window.DESAIN = {
   pola: "poster",                 // poster | oranye | editorial | monokrom
+  nuansa: "terang",               // terang (bawaan) | gelap: gelap HANYA untuk kemanusiaan/bencana/darurat
   foto: "foto.jpg",
   subjek: "subjek.png",           // hasil potong.py; kosongkan bila potongan jelek
-  warnaFoto: "duoton",            // asli | duoton | hitamputih | hangat | oranye (bawaan per pola)
+  warnaFoto: "",                  // kosongkan untuk bawaan pola; pilihan: asli, cerah, hangat, oranye-muda, duoton, hitamputih, oranye
   fokus: "50% 35%",               // titik fokus foto (x% y%)
   perbesar: 1,                    // 1–2; perbesar foto ke arah fokus untuk menggeser orang menjauh dari teks
   judul: [                        // 2–5 baris; tiap baris satu gaya
@@ -328,6 +329,11 @@ Berlaku untuk setiap konten gambar. Tujuannya: orang berhenti menggulir, pesan t
 - Logo selalu utuh, tidak direnggangkan. Di latar gelap atau oranye kanvas memakai versi putih satu warna; di latar terang, versi berwarna.
 - Tagar \`#jembatankebaikan\` boleh ditulis kecil di bagian bawah.
 
+**Nuansa sesuai jenis program**
+
+- **Gelap** (\`nuansa: "gelap"\`) hanya untuk program kemanusiaan, bencana, konflik, atau darurat (mis. Palestina, banjir, gempa, kebakaran). Foto duoton gelap memberi kesan genting.
+- **Terang** (bawaan) untuk semua program lain: sedekah rutin, wakaf, pembangunan masjid dan pesantren, santri dan pendidikan, yatim, air bersih, qurban, kesehatan. Jangan memakai latar gelap untuk program ini; nadanya hangat, cerah, dan penuh harapan. Di nuansa terang, teks berwarna arang dan oranye (bukan putih) dan foto memakai warna \`cerah\` atau \`oranye-muda\`.
+
 **Rahasia poster yang kuat** (dari poster referensi pemilik):
 
 1. **Foto adalah pahlawan.** Satu foto orang yang dekat, ekspresif, dan bercerita, memenuhi bidang atau dipotong latarnya. Foto diwarnai seragam dengan palet poster.
@@ -339,10 +345,10 @@ Berlaku untuk setiap konten gambar. Tujuannya: orang berhenti menggulir, pesan t
 
 **Pilih satu dari empat pola** (tulis pola yang dipakai di \`hasil\`):
 
-- **Pola poster: foto penuh + judul bertumpuk.** Foto memenuhi bidang dengan warna duoton arang-oranye-krem, digelapkan ke bawah. Bila ada \`subjek\`, latarnya dikaburkan dan orangnya tetap tajam. Judul bertumpuk putih-oranye di bawah, tombol dua bagian (label krem + CTA oranye), lalu baris kaki tagar dan situs. Cocok untuk cerita penerima manfaat dan kegiatan; paling aman untuk foto apa pun.
+- **Pola poster: foto + judul bertumpuk.** Terang: foto cerah di bagian atas memudar ke panel krem, judul arang-oranye, bulatan oranye di sudut. Gelap: foto duoton memenuhi bidang dan digelapkan ke bawah, judul putih-oranye. Bila ada \`subjek\`, latarnya dikaburkan dan orangnya tetap tajam. Tombol dua bagian (label arang/krem + CTA oranye), lalu baris kaki tagar dan situs. Cocok untuk cerita penerima manfaat dan kegiatan; paling aman untuk foto apa pun.
 - **Pola oranye: bidang oranye + orang dipotong.** Latar oranye bercahaya dengan lengkung putih tipis (ikon logo) di belakang orang hasil potongan yang besar di kanan bawah. Judul putih timbul dan miring dengan baris pembuka tulisan kuas; tombol arang dan pil situs putih. Paling menarik perhatian; butuh potongan yang bersih.
 - **Pola editorial: krem + judul gradasi di balik orang.** Latar krem dengan bayangan foto pudar, judul raksasa huruf kecil bergradasi arang-oranye, orang hasil potongan hitam-putih menutupi sebagian judul, frasa tulisan tangan, 0–3 foto kegiatan dalam lingkaran, dan bidang oranye bulat. Cocok untuk laporan dampak dan membangun kepercayaan.
-- **Pola monokrom: foto satu warna oranye.** Seluruh foto diwarnai oranye; bila ada \`subjek\`, latarnya dikaburkan. Judul ramping (gaya \`padat\`) rata kanan dengan baris putih dan arang berselang, CTA arang, dan baris ikon bergaris pemisah. Cocok untuk ajakan singkat dan angka (mis. "Seribu rupiah. Pahala tanpa henti.").
+- **Pola monokrom: foto satu warna oranye.** Seluruh foto diwarnai oranye (terang: oranye muda dengan sisi krem; gelap: oranye pekat); bila ada \`subjek\`, latarnya dikaburkan. Judul ramping (gaya \`padat\`) rata kanan dengan baris berselang (terang: arang dan oranye; gelap: putih dan arang), CTA, dan baris ikon bergaris pemisah. Cocok untuk ajakan singkat dan angka (mis. "Seribu rupiah. Pahala tanpa henti.").
 
 Feed dan story dalam satu paket memakai pola yang sama; kanvas menyusun ulang story secara vertikal.
 
@@ -367,7 +373,7 @@ Feed dan story dalam satu paket memakai pola yang sama; kanvas menyusun ulang st
 1. Render tanpa \`MASALAH\`.
 2. Perkecil ke 25%: judul dan CTA masih terbaca, ada satu kata yang jelas paling besar.
 3. Wajah tidak tertutup teks dan tidak terpotong tepi; potongan orang bertepi bersih.
-4. Warna, huruf, dan logo sesuai identitas merek.
+4. Nuansa sesuai jenis program (gelap hanya untuk kemanusiaan/bencana); warna, huruf, dan logo sesuai identitas merek.
 5. Semua fakta ada di \`halaman\` program dan copy yang disetujui.
 
 ## Aturan isi tugas

@@ -39,7 +39,10 @@
   }
 
   var WARNA = { putih: "#ffffff", oranye: "#ff7600", "oranye-gelap": "#d95400", arang: "#1f1f1f", krem: "#fff4e8" };
-  var PERLAKUAN = ["asli", "duoton", "hitamputih", "hangat", "oranye"];
+  var PERLAKUAN = ["asli", "cerah", "hangat", "oranye-muda", "duoton", "hitamputih", "oranye"];
+  var NUANSA = D.nuansa || "terang";
+  if (NUANSA !== "terang" && NUANSA !== "gelap") { MASALAH.push('nuansa "' + NUANSA + '" tidak ada. Pilihan: terang, gelap'); NUANSA = "terang"; }
+  var TERANG = NUANSA === "terang";
 
   /* Filter warna foto: duoton (arang-oranye-krem), oranye (monokrom), hitamputih, hangat. */
   document.body.insertAdjacentHTML("afterbegin",
@@ -54,6 +57,11 @@
     '<filter id="f-hangat" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values=".8"/>' +
     '<feColorMatrix type="matrix" values="1.08 0 0 0 .02  0 1 0 0 0  0 0 .84 0 0  0 0 0 1 0"/>' +
     '<feComponentTransfer><feFuncR type="linear" slope="1.1" intercept="-.04"/><feFuncG type="linear" slope="1.1" intercept="-.04"/><feFuncB type="linear" slope="1.1" intercept="-.04"/></feComponentTransfer></filter>' +
+    '<filter id="f-cerah" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="1.08"/>' +
+    '<feColorMatrix type="matrix" values="1.04 0 0 0 .02  0 1.01 0 0 .01  0 0 .94 0 0  0 0 0 1 0"/>' +
+    '<feComponentTransfer><feFuncR type="linear" slope="1.02" intercept=".05"/><feFuncG type="linear" slope="1.02" intercept=".04"/><feFuncB type="linear" slope="1" intercept=".03"/></feComponentTransfer></filter>' +
+    '<filter id="f-oranye-muda" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/>' +
+    '<feComponentTransfer><feFuncR type="table" tableValues=".86 .98 1 1"/><feFuncG type="table" tableValues=".36 .56 .76 .95"/><feFuncB type="table" tableValues=".1 .22 .46 .86"/></feComponentTransfer></filter>' +
     "</defs></svg>");
 
   /* ---------------- alat ---------------- */
@@ -135,7 +143,7 @@
   }
   function butir() {
     var svg = "<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>";
-    pasang(el("div", "penuh butir"), { backgroundImage: 'url("data:image/svg+xml;utf8,' + svg + '")' });
+    pasang(el("div", "penuh butir"), { opacity: TERANG ? ".1" : ".22", backgroundImage: 'url("data:image/svg+xml;utf8,' + svg + '")' });
   }
 
   /* ---------------- susunan judul ----------------
@@ -173,6 +181,7 @@
       });
       var sp = el("span", "", isi);
       gaya(sp, { fontFamily: '"' + g.fam + '"', fontWeight: String(g.w), textTransform: g.up ? "uppercase" : "none", letterSpacing: g.ls + "em", lineHeight: String(g.lh), color: WARNA[warna] || "#fff" });
+      if (o.terangLatar && (warna === "putih" || warna === "krem")) MASALAH.push('Baris judul "' + b.teks + '" berwarna ' + warna + " di latar terang; pakai arang atau oranye");
       if (!WARNA[warna] && warna !== "gradasi") MASALAH.push('Warna "' + warna + '" tidak ada. Pilihan: ' + Object.keys(WARNA).join(", ") + ", gradasi");
       row.appendChild(sp);
       box.appendChild(row);
@@ -286,39 +295,49 @@
 
   /* ================= Pola POSTER: foto penuh berwarna, judul bertumpuk (ref. 1 & 3) ================= */
   function polaPoster() {
-    var p = perlakuan(D.warnaFoto, "duoton");
+    var p = perlakuan(D.warnaFoto, TERANG ? "cerah" : "duoton");
     var src = wajib("foto");
-    foto(src, { left: 0, top: 0, width: W, height: H }, { perbesar: true, filter: filter(p, D.subjek ? "brightness(.6) blur(3px)" : "") });
-    if (D.subjek) foto(D.subjek, { left: 0, top: 0, width: W, height: H }, { perbesar: true, filter: filter(p, "brightness(1.06)") });
-    pasang(el("div", "penuh"), { background: "linear-gradient(180deg, rgba(18,12,8,.6) 0%, rgba(18,12,8,0) " + (story ? 22 : 24) + "%, rgba(18,12,8,0) " + (story ? 44 : 34) + "%, rgba(18,12,8,.82) " + (story ? 66 : 62) + "%, rgba(18,12,8,.96) 100%)" });
-    pasang(el("div", "penuh"), { background: "radial-gradient(circle at 100% 100%, rgba(255,118,0,.5), rgba(255,118,0,0) 48%)", mixBlendMode: "screen" });
+    var latar = TERANG ? "brightness(1.03) blur(3px)" : "brightness(.6) blur(3px)";
+    var bidang = TERANG ? { left: 0, top: 0, width: W, height: story ? 1020 : 640 } : { left: 0, top: 0, width: W, height: H };
+    if (TERANG) pasang(el("div", "penuh"), { background: "#fff4e8" });
+    foto(src, bidang, { perbesar: true, filter: filter(p, D.subjek ? latar : "") });
+    if (D.subjek) foto(D.subjek, bidang, { perbesar: true, filter: filter(p, TERANG ? "" : "brightness(1.06)") });
+    if (TERANG) {
+      pasang(el("div", ""), Object.assign({ background: "linear-gradient(180deg, rgba(255,246,236,.85) 0%, rgba(255,246,236,0) " + (story ? 26 : 24) + "%, rgba(255,246,236,0) 58%, #fff4e8 100%)" }, bidang));
+      pasang(el("div", ""), { right: -220, bottom: story ? -260 : -300, width: story ? 760 : 640, height: story ? 760 : 640, borderRadius: "50%", background: "radial-gradient(circle at 35% 35%, #ffa24d, #ff7600 60%)", opacity: ".95" });
+    } else {
+      pasang(el("div", "penuh"), { background: "linear-gradient(180deg, rgba(18,12,8,.6) 0%, rgba(18,12,8,0) " + (story ? 22 : 24) + "%, rgba(18,12,8,0) " + (story ? 44 : 34) + "%, rgba(18,12,8,.82) " + (story ? 66 : 62) + "%, rgba(18,12,8,.96) 100%)" });
+      pasang(el("div", "penuh"), { background: "radial-gradient(circle at 100% 100%, rgba(255,118,0,.5), rgba(255,118,0,0) 48%)", mixBlendMode: "screen" });
+    }
     butir();
 
+    var tinta = TERANG ? "var(--arang-gelap)" : "#fff";
     var kol = kolom({ left: M, right: M, top: story ? ATAS : 56, bottom: story ? BAWAH : 44, zIndex: 3 });
     var atas = masuk(kol, el("div", ""), { display: "flex", justifyContent: "space-between", alignItems: "flex-start" });
-    atas.appendChild(logoEl("putih"));
+    atas.appendChild(logoEl(TERANG ? "" : "putih"));
     var pj = pojokEl();
     if (pj) {
-      pj.style.color = "#fff";
+      pj.style.color = tinta;
       var tebal = pj.querySelector("b");
       if (tebal) tebal.style.color = "var(--oranye)";
       atas.appendChild(pj);
     }
     masuk(kol, el("div", ""), { flex: "1" });
-    var j = susun(barisJudul(), { lebar: story ? W - 2 * M : 700, tinggiMaks: story ? 620 : 400, warna: "putih", aksen: "oranye", bayang: true });
+    var j = susun(barisJudul(), { lebar: story ? W - 2 * M : 700, tinggiMaks: TERANG ? (story ? 480 : 300) : (story ? 620 : 400), warna: TERANG ? "arang" : "putih", aksen: "oranye", bayang: !TERANG, terangLatar: TERANG });
     masuk(kol, j);
-    var s = masuk(kol, subEl("rgba(255,255,255,.92)"), { marginTop: "24px" });
-    if (s) muatkan(s, story ? 44 : 36, 26, story ? 930 : 860, story ? 170 : 92, "Subjudul");
-    masuk(kol, barEl(), { marginTop: story ? "40px" : "28px", alignSelf: "flex-start" });
+    var s = masuk(kol, subEl(TERANG ? "var(--arang)" : "rgba(255,255,255,.92)"), { marginTop: "24px" });
+    if (s) muatkan(s, story ? 44 : 36, 26, story ? 930 : 760, story ? 170 : 92, "Subjudul");
+    var bar = masuk(kol, barEl(), { marginTop: story ? "40px" : "28px", alignSelf: "flex-start" });
+    if (TERANG && bar.querySelector(".label")) gaya(bar.querySelector(".label"), { background: "var(--arang-gelap)", color: "#fff" });
     var kaki = teks(el("div", "kaki"), "Kaki");
-    kaki.style.color = "rgba(255,255,255,.75)";
+    kaki.style.color = TERANG ? "rgba(31,31,31,.7)" : "rgba(255,255,255,.75)";
     kaki.innerHTML = "<span>" + (D.tagar === false ? "" : "#jembatankebaikan") + "</span><span>" + esc(D.situs || "") + "</span>";
-    masuk(kol, kaki, { marginTop: story ? "34px" : "22px", paddingTop: "14px", borderTop: "2px solid rgba(255,255,255,.28)" });
+    masuk(kol, kaki, { marginTop: story ? "34px" : "22px", paddingTop: "14px", borderTop: "2px solid " + (TERANG ? "rgba(31,31,31,.15)" : "rgba(255,255,255,.28)") });
   }
 
   /* ================= Pola ORANYE: bidang oranye + orang dipotong (ref. 5) ================= */
   function polaOranye() {
-    pasang(el("div", "penuh"), { background: "radial-gradient(120% 90% at 82% 12%, #ffa443 0%, #ff7d0f 36%, #ec6400 68%, #b54600 100%)" });
+    pasang(el("div", "penuh"), { background: "radial-gradient(120% 90% at 82% 12%, #ffa443 0%, #ff7d0f 36%, #ec6400 68%, " + (TERANG ? "#e05a00" : "#b54600") + " 100%)" });
     pasang(el("div", "penuh"), { background: "conic-gradient(from 198deg at 96% -4%, rgba(255,255,255,0) 0deg, rgba(255,255,255,.17) 7deg, rgba(255,255,255,0) 15deg, rgba(255,255,255,0) 22deg, rgba(255,255,255,.12) 28deg, rgba(255,255,255,0) 36deg, rgba(255,255,255,0) 360deg)", mixBlendMode: "screen" });
     var lk = story ? { left: 170, top: 820, width: 740, height: 1300 } : { left: 560, top: 230, width: 470, height: 900 };
     pasang(el("div", ""), { left: lk.left - 60, top: lk.top - 60, width: lk.width + 120, height: lk.width + 120, borderRadius: "50%", background: "radial-gradient(circle, rgba(255,226,190,.55), rgba(255,200,140,0) 68%)" });
@@ -415,25 +434,32 @@
 
   /* ================= Pola MONOKROM: foto satu warna oranye, teks di sisi (ref. 4) ================= */
   function polaMonokrom() {
-    var p = perlakuan(D.warnaFoto, "oranye");
-    foto(wajib("foto"), { left: 0, top: 0, width: W, height: H }, { perbesar: true, filter: filter(p, D.subjek ? "blur(7px) brightness(.95)" : "") });
-    if (D.subjek) foto(D.subjek, { left: 0, top: 0, width: W, height: H }, { perbesar: true, filter: filter(p, "brightness(1.04)") });
-    pasang(el("div", "penuh"), { background: story ? "linear-gradient(180deg, rgba(120,40,0,0) 35%, rgba(120,40,0,.55) 62%, rgba(110,35,0,.9) 100%)"
-      : "linear-gradient(90deg, rgba(120,40,0,0) 28%, rgba(130,45,0,.62) 78%, rgba(120,40,0,.75) 100%), linear-gradient(0deg, rgba(100,35,0,.7) 0%, rgba(100,35,0,0) 26%)" });
+    var p = perlakuan(D.warnaFoto, TERANG ? "oranye-muda" : "oranye");
+    foto(wajib("foto"), { left: 0, top: 0, width: W, height: H }, { perbesar: true, filter: filter(p, D.subjek ? (TERANG ? "blur(7px) brightness(1.04)" : "blur(7px) brightness(.95)") : "") });
+    if (D.subjek) foto(D.subjek, { left: 0, top: 0, width: W, height: H }, { perbesar: true, filter: filter(p, TERANG ? "" : "brightness(1.04)") });
+    if (TERANG) {
+      pasang(el("div", "penuh"), { background: story ? "linear-gradient(180deg, rgba(255,244,232,.7) 0%, rgba(255,244,232,0) 20%, rgba(255,244,232,0) 36%, rgba(255,240,226,.82) 58%, rgba(255,244,232,.95) 100%)"
+        : "linear-gradient(90deg, rgba(255,244,232,0) 30%, rgba(255,242,228,.8) 70%, rgba(255,244,232,.92) 100%), linear-gradient(180deg, rgba(255,244,232,.7) 0%, rgba(255,244,232,0) 22%)" });
+    } else {
+      pasang(el("div", "penuh"), { background: story ? "linear-gradient(180deg, rgba(120,40,0,0) 35%, rgba(120,40,0,.55) 62%, rgba(110,35,0,.9) 100%)"
+        : "linear-gradient(90deg, rgba(120,40,0,0) 28%, rgba(130,45,0,.62) 78%, rgba(120,40,0,.75) 100%), linear-gradient(0deg, rgba(100,35,0,.7) 0%, rgba(100,35,0,0) 26%)" });
+    }
     butir();
-    pasang(logoEl("putih"), { left: M, top: story ? ATAS : 56, zIndex: 4 });
+    var tinta = TERANG ? "var(--arang-gelap)" : "#fff";
+    pasang(logoEl(TERANG ? "" : "putih"), { left: M, top: story ? ATAS : 56, zIndex: 4 });
     var lebar = story ? W - 2 * M : 460;
     var kol = kolom(story ? { left: M, right: M, top: ATAS + 120, bottom: BAWAH, zIndex: 3, alignItems: "flex-end" }
       : { right: M, width: lebar, top: 56, bottom: 56, zIndex: 3, alignItems: "flex-end" });
     masuk(kol, el("div", ""), { flex: "1" });
-    masuk(kol, susun(barisJudul(), { lebar: lebar, tinggiMaks: story ? 560 : 430, rata: "kanan", warna: "putih", aksen: "arang", aksenLain: "arang", bayang: true }));
-    var s = masuk(kol, subEl("#fff", "right"), { marginTop: "22px" });
+    masuk(kol, susun(barisJudul(), TERANG ? { lebar: lebar, tinggiMaks: story ? 560 : 430, rata: "kanan", warna: "arang", aksen: "oranye", aksenLain: "arang", terangLatar: true }
+      : { lebar: lebar, tinggiMaks: story ? 560 : 430, rata: "kanan", warna: "putih", aksen: "arang", aksenLain: "arang", bayang: true }));
+    var s = masuk(kol, subEl(TERANG ? "var(--arang)" : "#fff", "right"), { marginTop: "22px" });
     if (s) muatkan(s, story ? 44 : 34, 24, story ? 800 : 460, story ? 160 : 90, "Subjudul");
-    masuk(kol, pilEl("var(--arang-gelap)", "#fff"), { marginTop: story ? "36px" : "26px" });
+    masuk(kol, TERANG ? pilEl("var(--oranye)", "#fff") : pilEl("var(--arang-gelap)", "#fff"), { marginTop: story ? "36px" : "26px" });
     masuk(kol, el("div", ""), { flex: story ? "0 0 70px" : "0.55" });
-    var f = fiturEl("#fff");
+    var f = fiturEl(tinta);
     if (f) masuk(kol, f);
-    else if (D.tagar !== false) masuk(kol, teks(el("div", "kaki", "#jembatankebaikan"), "Kaki"), { color: "rgba(255,255,255,.85)" });
+    else if (D.tagar !== false) masuk(kol, teks(el("div", "kaki", "#jembatankebaikan"), "Kaki"), { color: TERANG ? "rgba(31,31,31,.7)" : "rgba(255,255,255,.85)" });
   }
 
   /* ---------------- pemeriksaan akhir ---------------- */

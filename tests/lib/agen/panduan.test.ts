@@ -157,7 +157,7 @@ describe("PANDUAN", () => {
   it("memuat SOP desain dengan identitas merek dan zona aman story", () => {
     expect(PANDUAN).toContain("## SOP desain");
     expect(PANDUAN).toContain("Pilih pola dari bagian \"SOP desain\"");
-    for (const t of ["#FF7600", "#333333", "Montserrat", "Source Sans Pro", "Pola poster", "Pola oranye", "Pola editorial", "Pola monokrom", "python3 potong.py foto.jpg subjek", "subjek-cek.jpg", "250 px teratas dan 340 px terbawah", "SOP desain: lolos"]) {
+    for (const t of ["#FF7600", "#333333", "Montserrat", "Source Sans Pro", "Pola poster", "Pola oranye", "Pola editorial", "Pola monokrom", "python3 potong.py foto.jpg subjek", "subjek-cek.jpg", "**Nuansa sesuai jenis program**", "nuansa: \"gelap\"", "hanya untuk program kemanusiaan, bencana", "250 px teratas dan 340 px terbawah", "SOP desain: lolos"]) {
       expect(PANDUAN).toContain(t);
     }
   });
