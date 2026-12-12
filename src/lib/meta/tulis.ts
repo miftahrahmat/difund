@@ -81,7 +81,7 @@ export async function pratinjau(
   )) as { data?: { body?: string }[] };
   const html = res?.data?.[0]?.body;
   if (!html) throw new MetaApiError("Meta API: pratinjau tidak tersedia");
-  const m = /src="([^"]+)"/.exec(html);
+  const m = /<iframe[^>]*\ssrc="([^"]+)"/.exec(html);
   if (!m) throw new MetaApiError("Meta API: pratinjau tidak memuat iframe");
   const src = m[1].replace(/&amp;/g, "&");
   let origin = "";

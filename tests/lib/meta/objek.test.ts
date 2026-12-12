@@ -55,7 +55,33 @@ describe("bacaMataUang", () => {
   });
 });
 
+describe("bacaMataUang tanpa currency", () => {
+  it("melempar", async () => {
+    const s = routed([["act_9?fields=currency", { id: "act_9" }]]);
+    await expect(bacaMataUang("9", F(s))).rejects.toThrow(
+      "Meta API: mata uang akun iklan tidak terbaca",
+    );
+  });
+});
+
 describe("bacaKampanyeProgram", () => {
+  it("mengikuti paging adset", async () => {
+    const s = routed([
+      ["act_9?fields=currency", { currency: "IDR" }],
+      ["/?ids=1&", { "1": { id: "1", name: "K1", effective_status: "ACTIVE", objective: "X" } }],
+      ["adsets?after=p2", { data: [{ id: "S2", name: "B", effective_status: "ACTIVE" }] }],
+      [
+        "1/adsets?fields=",
+        {
+          data: [{ id: "S1", name: "A", effective_status: "ACTIVE" }],
+          paging: { next: "https://graph.facebook.com/v1/1/adsets?after=p2" },
+        },
+      ],
+    ]);
+    const out = await bacaKampanyeProgram("9", ["1"], F(s));
+    expect(out[0].adset.map((a) => a.id)).toEqual(["S1", "S2"]);
+  });
+
   it("memetakan kampanye dan adset, anggaran ke satuan utama", async () => {
     const s = routed([
       ["act_9?fields=currency", { currency: "IDR" }],

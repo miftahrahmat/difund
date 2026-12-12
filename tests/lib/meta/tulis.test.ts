@@ -145,12 +145,26 @@ describe("pratinjau", () => {
     const spy = fake(json({ data: [{ body: '<iframe src="https://evil.example.com/x"></iframe>' }] }));
     await expect(
       pratinjau("C1", "INSTAGRAM_STORY", spy as unknown as typeof fetch),
-    ).rejects.toThrow();
+    ).rejects.toThrow("Meta API: alamat pratinjau tidak dipercaya");
+  });
+  it("data-src tidak dianggap src", async () => {
+    const spy = fake(
+      json({
+        data: [
+          {
+            body: '<iframe data-src="https://www.facebook.com/decoy" src="https://evil.example.com/x"></iframe>',
+          },
+        ],
+      }),
+    );
+    await expect(
+      pratinjau("C1", "INSTAGRAM_STORY", spy as unknown as typeof fetch),
+    ).rejects.toThrow("Meta API: alamat pratinjau tidak dipercaya");
   });
   it("data kosong melempar", async () => {
     const spy = fake(json({ data: [] }));
     await expect(
       pratinjau("C1", "INSTAGRAM_STORY", spy as unknown as typeof fetch),
-    ).rejects.toThrow();
+    ).rejects.toThrow("Meta API: pratinjau tidak tersedia");
   });
 });

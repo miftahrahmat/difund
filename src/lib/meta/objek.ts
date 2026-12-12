@@ -1,5 +1,5 @@
 import { dariSatuanMeta } from "./uang";
-import { getJson, graphUrl, actUrl } from "./graph";
+import { MetaApiError, actUrl, getAll, getJson, graphUrl } from "./graph";
 
 export type Level = "campaign" | "adset" | "ad";
 export type AdsetMeta = {
@@ -49,7 +49,9 @@ export async function bacaMataUang(
     actUrl(adAccountId, "", { fields: "currency" }),
     F(f),
   )) as { currency?: string };
-  return res?.currency ?? "IDR";
+  if (!res?.currency)
+    throw new MetaApiError("Meta API: mata uang akun iklan tidak terbaca");
+  return res.currency;
 }
 
 type Mentah = Record<string, unknown>;
@@ -72,13 +74,13 @@ export async function bacaKampanyeProgram(
   for (const id of campaignIds) {
     const k = res?.[id];
     if (!k) continue;
-    const sets = (await getJson(
+    const sets = await getAll<Mentah>(
       graphUrl(`${id}/adsets`, {
         fields:
           "id,name,effective_status,daily_budget,lifetime_budget,is_dynamic_creative",
       }),
       F(f),
-    )) as { data?: Mentah[] };
+    );
     out.push({
       id: String(k.id ?? id),
       nama: String(k.name ?? ""),
@@ -86,7 +88,7 @@ export async function bacaKampanyeProgram(
       objective: String(k.objective ?? ""),
       anggaranHarian: anggaran(k.daily_budget, mu),
       anggaranTotal: anggaran(k.lifetime_budget, mu),
-      adset: (sets?.data ?? []).map((s) => ({
+      adset: sets.map((s) => ({
         id: String(s.id ?? ""),
         nama: String(s.name ?? ""),
         status: String(s.effective_status ?? ""),
