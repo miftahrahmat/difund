@@ -5,8 +5,11 @@ import { labelStatusKeputusan, labelStatusTugas } from "../../lib/tugas/status";
 import { paragraf, waktuLabel } from "../../lib/laporan/tampil";
 import { Chip, PageHeader, btnPrimary, card } from "../ui";
 import { NADA } from "./KeputusanView";
+import { jenisMeta } from "../../lib/aksi/types";
+import type { KartuMetaData } from "../../lib/aksi/kartu";
 import type { VersiPaket } from "../../lib/konten/paket";
 import { ErrorBox } from "../ErrorBox";
+import { KartuMeta } from "./KartuMeta";
 import { PaketKonten } from "./PaketKonten";
 import { PersetujuanForm } from "./PersetujuanForm";
 import { labelPelaku, labelStatus } from "./Timeline";
@@ -21,8 +24,6 @@ const NADA_TUGAS: Record<TugasStatus, string> = {
   disetujui: "aktif",
   dibatalkan: "dilewati",
 };
-
-const JENIS_META = ["iklan baru", "jeda iklan", "ubah anggaran"];
 
 const nama = (n: Record<string, string>, id: string) => n[id] ?? id;
 
@@ -157,6 +158,8 @@ export function TugasDetailView({
   paket,
   galatPaket,
   briefAsal,
+  kartu,
+  galatKartu,
 }: {
   tugas: Tugas;
   namaProgram: string;
@@ -170,6 +173,9 @@ export function TugasDetailView({
   galatPaket?: string;
   /** Brief untuk tugas `konten gambar`: sub-tugas brief saudara, atau induk. */
   briefAsal?: { judul: string; isi: string } | null;
+  /** Hanya untuk tugas Meta (iklan baru, jeda iklan, ubah anggaran). */
+  kartu?: KartuMetaData | null;
+  galatKartu?: string;
 }) {
   const hasil = paragraf(t.hasil);
   return (
@@ -215,9 +221,14 @@ export function TugasDetailView({
         )}
       </section>
 
-      {JENIS_META.includes(t.jenis) && (
-        <p className="text-sm text-muted">Pemasangan ke Meta dan unggah gambar tersedia di langkah berikutnya.</p>
-      )}
+      {jenisMeta(t.jenis) && (galatKartu ? (
+        <section aria-labelledby="h-meta" className="flex flex-col gap-3">
+          <h2 id="h-meta" className="text-lg font-semibold">Pemasangan di Meta</h2>
+          <ErrorBox>{galatKartu}</ErrorBox>
+        </section>
+      ) : kartu ? (
+        <KartuMeta tugasId={t.id} statusTugas={t.status} data={kartu} />
+      ) : null)}
 
       {sub.length > 0 && (
         <section aria-labelledby="h-sub" className="flex flex-col gap-3">
@@ -245,7 +256,13 @@ export function TugasDetailView({
           {t.status === "disetujui" || t.status === "dibatalkan" ? (
             <p className="text-sm text-muted">Tugas ini sudah {labelStatusTugas(t.status).toLowerCase()}.</p>
           ) : (
-            <PersetujuanForm id={t.id} status={t.status} putaran={putaran} />
+            <PersetujuanForm
+              id={t.id}
+              status={t.status}
+              putaran={putaran}
+              tanpaSetujui={jenisMeta(t.jenis)}
+              iklanDisiapkan={kartu?.aksi?.status === "disiapkan"}
+            />
           )}
         </div>
       </section>

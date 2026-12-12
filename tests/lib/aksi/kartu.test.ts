@@ -1,0 +1,191 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { susunKartuMeta, type DepsKartu } from "../../../src/lib/aksi/kartu";
+import { AksiRepo } from "../../../src/lib/aksi/repo";
+import type { RincianAnggaran, RincianIklanBaru, RincianJeda } from "../../../src/lib/aksi/types";
+import type { Program } from "../../../src/lib/config/types";
+import { resetEnvCacheForTests } from "../../../src/lib/env";
+import { KontenRepo } from "../../../src/lib/konten/repo";
+import { FakeSheetsGateway } from "../../../src/lib/sheets/fakeGateway";
+import { TugasRepo } from "../../../src/lib/tugas/repo";
+import type { JenisTugas, Tugas } from "../../../src/lib/tugas/types";
+
+vi.mock("../../../src/lib/program/budget", async (orig) => ({
+  ...(await orig<typeof import("../../../src/lib/program/budget")>()),
+  bacaBiayaSejak: vi.fn(async () => [{ date: "2026-12-05", biaya: 300000 }]),
+}));
+
+const CFG = "cfg";
+const saved = { ...process.env };
+
+const program: Program = {
+  id: "sudan", nama: "Sudan", spreadsheetId: "s", metaAdAccountId: "77", metaResultActionType: "x",
+  metabaseCardIds: [1], metabaseProgramParam: "sudan-bantu", aktif: true, namaMitra: "", logoFileId: "",
+  budgetIklan: null, tanggalMulaiIklan: "", folderKontenId: "", metaPageId: "pg1", metaIgUserId: "ig1", urlTujuan: "",
+};
+
+type Rute = [string, unknown, number?];
+function routed(routes: Rute[]) {
+  return vi.fn(async (u: unknown) => {
+    const url = decodeURIComponent(String(u));
+    const r = routes.find(([k]) => url.includes(k));
+    if (!r) throw new Error(`tak terduga: ${url}`);
+    return new Response(JSON.stringify(r[1]), { status: r[2] ?? 200 });
+  });
+}
+const prev = (b: string) => ({ data: [{ body: `<iframe src="https://www.facebook.com/ads/api/preview_iframe.php?d=${b}" width="1"></iframe>` }] });
+const RUTE: Rute[] = [
+  ["/555?", { name: "AS 1", effective_status: "ACTIVE", campaign: { id: "1", name: "Kampanye 1" } }],
+  ["/pg1?", { name: "Yayasan Sudan" }],
+  ["/ig1?", { username: "sudan_id" }],
+  ["me/permissions", { data: [{ permission: "ads_management", status: "granted" }] }],
+  ["/cr1/previews?ad_format=MOBILE_FEED_STANDARD", prev("feed")],
+  ["/cr1/previews?ad_format=INSTAGRAM_STORY", prev("story")],
+  ["act_77?fields=currency", { currency: "IDR" }],
+  ["/777?", { name: "AS anggaran", daily_budget: "50000", campaign: { id: "1", name: "K" } }],
+  ["/888?", { name: "Iklan A", effective_status: "ACTIVE" }],
+];
+
+let gw: FakeSheetsGateway;
+let d: DepsKartu;
+let fetchMock: ReturnType<typeof routed>;
+let kontenTugasId: string;
+
+const tugasMeta = (jenis: JenisTugas): Tugas => ({
+  id: "tgs_meta", keputusanId: "k", indukId: "", programId: "sudan", jenis, peran: "pengelola iklan", judul: "J", isi: "",
+  status: "menunggu persetujuan", hasil: "", catatanPemilik: "", dibuat: "", diubah: "",
+});
+const iklan = (): RincianIklanBaru => ({
+  kontenTugasId, versi: 1, adsetId: "555", namaIklan: "Iklan", urlTujuan: "https://www.amalsholeh.com/sudan-bantu", cta: "LEARN_MORE",
+});
+
+beforeEach(async () => {
+  Object.assign(process.env, {
+    OWNER_EMAIL: "o@x.id", AUTH_SECRET: "s", AUTH_GOOGLE_ID: "i", AUTH_GOOGLE_SECRET: "g",
+    TOKEN_ENC_KEY: "a".repeat(64), CONFIG_SPREADSHEET_ID: CFG, META_ACCESS_TOKEN: "m",
+    METABASE_URL: "http://mb", METABASE_API_KEY: "k", CRON_SECRET: "c",
+  });
+  resetEnvCacheForTests();
+  gw = new FakeSheetsGateway();
+  gw.seedTab(CFG, "Program", [["id"]]);
+  fetchMock = routed(RUTE);
+  d = {
+    konten: new KontenRepo(gw, CFG),
+    tugas: new TugasRepo(gw, CFG),
+    config: { listKampanye: vi.fn(async () => []) } as never,
+    fetchImpl: fetchMock as unknown as typeof fetch,
+    aksi: new AksiRepo(gw, CFG),
+    sheets: gw,
+  };
+  const [kt] = await d.tugas.createMany([
+    { keputusanId: "k", indukId: "", programId: "sudan", jenis: "konten gambar", peran: "desainer", judul: "G", isi: "", status: "disetujui" },
+  ]);
+  kontenTugasId = kt.id;
+  const baris = (versi: number, teks: string) => ({
+    id: `knt_${versi}`, tugasId: kt.id, versi, ukuran: "1080x1080" as const, driveFileId: `f${versi}`, namaFile: `v${versi}.png`,
+    tautanDesain: "", fotoDipakai: [], teksUtama: teks, judul: "j", deskripsi: "", cta: "c", dibuat: "2026-12-10T00:00:00.000Z",
+  });
+  await d.konten.appendMany([baris(1, "teks v1"), baris(2, "teks v2")]);
+});
+afterEach(() => {
+  process.env = { ...saved };
+  resetEnvCacheForTests();
+});
+
+describe("susunKartuMeta", () => {
+  it("tanpa aksi: aksi null, galat kosong, Meta tidak dipanggil", async () => {
+    for (const j of ["iklan baru", "jeda iklan", "ubah anggaran"] as const) {
+      const k = await susunKartuMeta(d, tugasMeta(j), program);
+      expect(k.jenis).toBe(j);
+      expect(k.aksi).toBeNull();
+      expect(k.galat).toEqual([]);
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("iklan baru rencana: paket = versi terkunci (bukan terbaru), adset dari Meta, pratinjau kosong", async () => {
+    await d.aksi.simpanRencana({ tugasId: "tgs_meta", programId: "sudan", jenis: "iklan baru", rincian: iklan() });
+    const k = await susunKartuMeta(d, tugasMeta("iklan baru"), program);
+    if (k.jenis !== "iklan baru") throw new Error("jenis");
+    expect(k.paket?.versi).toBe(1);
+    expect(k.paket?.teks.utama).toBe("teks v1");
+    expect(k.adset).toEqual({ nama: "AS 1", status: "ACTIVE", kampanye: "Kampanye 1" });
+    expect(k.page).toBe("Yayasan Sudan");
+    expect(k.instagram).toBe("@sudan_id");
+    expect(k.url).toBe("https://www.amalsholeh.com/sudan-bantu");
+    expect(k.cta).toBe("LEARN_MORE");
+    expect(k.pratinjau).toEqual({});
+    expect(k.galat).toEqual([]);
+  });
+
+  it("iklan baru disiapkan: pratinjau feed, story hanya bila ada hashStory", async () => {
+    const a = await d.aksi.simpanRencana({ tugasId: "tgs_meta", programId: "sudan", jenis: "iklan baru", rincian: iklan() });
+    await d.aksi.ubah(a.id, { status: "disiapkan", meta: { hashFeed: "h", creativeId: "cr1", adId: "ad1" } });
+    let k = await susunKartuMeta(d, tugasMeta("iklan baru"), program);
+    if (k.jenis !== "iklan baru") throw new Error("jenis");
+    expect(k.pratinjau.feed).toContain("facebook.com");
+    expect(k.pratinjau.story).toBeUndefined();
+
+    await d.aksi.ubah(a.id, { meta: { hashFeed: "h", hashStory: "hs", creativeId: "cr1", adId: "ad1" } });
+    k = await susunKartuMeta(d, tugasMeta("iklan baru"), program);
+    if (k.jenis !== "iklan baru") throw new Error("jenis");
+    expect(k.pratinjau.feed).toBeDefined();
+    expect(k.pratinjau.story).toContain("d=story");
+  });
+
+  it("Page kosong, dan galat Page jatuh ke ID mentah", async () => {
+    await d.aksi.simpanRencana({ tugasId: "tgs_meta", programId: "sudan", jenis: "iklan baru", rincian: iklan() });
+    let k = await susunKartuMeta(d, tugasMeta("iklan baru"), { ...program, metaPageId: "", metaIgUserId: "" });
+    if (k.jenis !== "iklan baru") throw new Error("jenis");
+    expect(k.page).toBe("Belum diisi di Pengaturan");
+    fetchMock.mockImplementation(async (u: unknown) => {
+      const url = decodeURIComponent(String(u));
+      if (url.includes("/pg1?")) return new Response(JSON.stringify({ error: { message: "x", code: 190 } }), { status: 400 });
+      return new Response(JSON.stringify({ name: "n", effective_status: "ACTIVE", campaign: { id: "1", name: "K" } }));
+    });
+    k = await susunKartuMeta(d, tugasMeta("iklan baru"), program);
+    if (k.jenis !== "iklan baru") throw new Error("jenis");
+    expect(k.page).toBe("pg1");
+  });
+
+  it("Meta galat saat membaca ad set: adset null, galat berisi pesan, tidak melempar", async () => {
+    await d.aksi.simpanRencana({ tugasId: "tgs_meta", programId: "sudan", jenis: "iklan baru", rincian: iklan() });
+    fetchMock.mockImplementation(async (u: unknown) => {
+      const url = decodeURIComponent(String(u));
+      if (url.includes("/555?")) return new Response(JSON.stringify({ error: { message: "Service unavailable", code: 2 } }), { status: 400 });
+      return new Response(JSON.stringify({ name: "x" }));
+    });
+    const k = await susunKartuMeta(d, tugasMeta("iklan baru"), program);
+    if (k.jenis !== "iklan baru") throw new Error("jenis");
+    expect(k.adset).toBeNull();
+    expect(k.galat.length).toBeGreaterThan(0);
+    expect(k.galat.join(" ")).toContain("Service unavailable");
+    expect(k.paket?.versi).toBe(1);
+  });
+
+  it("jeda iklan: target nama dan status; galat Meta masuk galat", async () => {
+    const r: RincianJeda = { level: "ad", targetId: "888", alasan: "CPA tinggi" };
+    await d.aksi.simpanRencana({ tugasId: "tgs_meta", programId: "sudan", jenis: "jeda iklan", rincian: r });
+    let k = await susunKartuMeta(d, tugasMeta("jeda iklan"), program);
+    expect(k).toMatchObject({ jenis: "jeda iklan", target: { nama: "Iklan A", status: "ACTIVE" }, galat: [] });
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ error: { message: "mati", code: 2 } }), { status: 400 }));
+    k = await susunKartuMeta(d, tugasMeta("jeda iklan"), program);
+    expect(k).toMatchObject({ jenis: "jeda iklan", target: null });
+    expect(k.galat.join(" ")).toContain("mati");
+  });
+
+  it("ubah anggaran: tempat dan usulan; sisa budget dari hitungBudget atau null", async () => {
+    const r: RincianAnggaran = { level: "adset", targetId: "777", anggaranHarianBaru: 75000, alasan: "naik" };
+    await d.aksi.simpanRencana({ tugasId: "tgs_meta", programId: "sudan", jenis: "ubah anggaran", rincian: r });
+    let k = await susunKartuMeta(d, tugasMeta("ubah anggaran"), program);
+    if (k.jenis !== "ubah anggaran") throw new Error("jenis");
+    expect(k.tempat).toEqual({ level: "adset", id: "777", nama: "AS anggaran", harianSekarang: 50000 });
+    expect(k.usulan).toBe(75000);
+    expect(k.mataUang).toBe("IDR");
+    expect(k.sisaBudgetProgram).toBeNull();
+    expect(k.galat).toEqual([]);
+
+    k = await susunKartuMeta(d, tugasMeta("ubah anggaran"), { ...program, budgetIklan: 1000000, tanggalMulaiIklan: "2026-12-01" });
+    if (k.jenis !== "ubah anggaran") throw new Error("jenis");
+    expect(k.sisaBudgetProgram).toBe(700000);
+  });
+});

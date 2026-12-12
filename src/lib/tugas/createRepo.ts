@@ -1,6 +1,7 @@
 import { AksiRepo } from "../aksi/repo";
 import { createSheetsContext } from "../config/createRepo";
 import type { ConfigRepo } from "../config/repo";
+import type { SheetsGateway } from "../sheets/gateway";
 import { getEnv } from "../env";
 import { KontenRepo } from "../konten/repo";
 import { LaporanRepo } from "../laporan/repo";
@@ -15,6 +16,8 @@ export async function createKerjaRepo(): Promise<{
   konten: KontenRepo;
   aksi: AksiRepo;
   config: ConfigRepo;
+  /** Gateway yang sama dengan repo di atas (mis. untuk membaca biaya iklan). */
+  sheets: SheetsGateway;
 }> {
   const { gw, repo } = await createSheetsContext();
   const id = getEnv().CONFIG_SPREADSHEET_ID;
@@ -26,5 +29,6 @@ export async function createKerjaRepo(): Promise<{
     konten: new KontenRepo(gw, id),
     aksi: new AksiRepo(gw, id),
     config: repo,
+    sheets: gw,
   };
 }
