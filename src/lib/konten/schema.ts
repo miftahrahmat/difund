@@ -35,7 +35,7 @@ const schema = z.object({
             .max(MAKS_BASE64, "Berkas lebih dari 8 MB")
             .regex(/^[A-Za-z0-9+/]+={0,2}$/, "Berkas harus berupa base64")
             .optional(),
-          ukuran: z.enum(UKURAN_KONTEN, { error: "Ukuran harus 1080x1080 atau 1080x1920" }),
+          ukuran: z.enum(UKURAN_KONTEN, { error: "Ukuran harus 1080x1080, 1080x1350, atau 1080x1920" }),
           tautanDesain,
         })
         .refine((g) => (g.urlEkspor === undefined) !== (g.berkas === undefined), {

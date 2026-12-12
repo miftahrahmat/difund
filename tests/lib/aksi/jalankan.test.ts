@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { UkuranKonten } from "../../../src/lib/konten/types";
 import {
   arsipkanBilaPerlu,
   jalankanAksi,
@@ -128,7 +129,7 @@ beforeEach(async () => {
     { keputusanId: "k", indukId: "", programId: "sudan", jenis: "konten gambar", peran: "desainer", judul: "G", isi: "", status: "disetujui" },
   ]);
   kontenTugas = kt;
-  const baris = (id: string, versi: number, ukuran: "1080x1080" | "1080x1920", namaFile: string, driveFileId: string) => ({
+  const baris = (id: string, versi: number, ukuran: UkuranKonten, namaFile: string, driveFileId: string) => ({
     id, tugasId: kt.id, versi, ukuran, driveFileId, namaFile, tautanDesain: "", fotoDipakai: [],
     teksUtama: `Utama v${versi}`, judul: `Judul v${versi}`, deskripsi: "Desk", cta: "Donasi", dibuat: "2026-12-10T00:00:00.000Z",
   });
@@ -169,6 +170,17 @@ const tolak = (p: Promise<unknown>, pesan: string) => expect(p).rejects.toThrow(
 const pathPost = () => meta.posts().map((c) => c.path);
 
 describe("siapkanIklan", () => {
+  it("feed memakai gambar 4:5 (1080x1350) bila ada", async () => {
+    await d.repos.konten.appendMany([
+      {
+        id: "knt_45", tugasId: kontenTugas.id, versi: 2, ukuran: "1080x1350", driveFileId: "f_potret", namaFile: "v2-1080x1350-1.png",
+        tautanDesain: "", fotoDipakai: [], teksUtama: "Utama v2", judul: "Judul v2", deskripsi: "Desk", cta: "Donasi", dibuat: "2026-12-10T00:00:00.000Z",
+      },
+    ]);
+    const { t } = await iklanBaru();
+    await siapkanIklan(d, t.id);
+    expect(unduh.mock.calls.map((c) => c[0])).toEqual(["f_potret", "f_story"]);
+  });
   it("sukses dua ukuran: adimages ×2, adcreatives (asset_feed_spec), ads PAUSED; aksi disiapkan; tugas tetap menunggu", async () => {
     const { t } = await iklanBaru();
     const a = await siapkanIklan(d, t.id);

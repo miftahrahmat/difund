@@ -113,7 +113,7 @@ describe("PANDUAN", () => {
       "https://indit.amalsholeh.com/aset/desain",
       "berkas.txt",
       "node render.cjs",
-      "1080x1080",
+      "1080x1350",
       "1080x1920",
       "Gambar orang, kegiatan, atau penerima manfaat harus foto asli dari Link konten",
       "Fakta program hanya dari `halaman` di detail program",
@@ -134,7 +134,7 @@ describe("PANDUAN", () => {
   });
   it("galat konten gambar: 5xx cek versi dulu, 400 ukuran render ulang", () => {
     expect(PANDUAN).toContain("5xx dari `POST` konten: `GET /api/agen/tugas/<id>/konten` dulu; kirim ulang hanya bila versi baru belum ada.");
-    expect(PANDUAN).toContain("400 karena ukuran tidak sesuai: render ulang dengan `node render.cjs . 1080x1080 1080x1920`, lalu kirim sekali lagi.");
+    expect(PANDUAN).toContain("400 karena ukuran tidak sesuai: render ulang dengan `node render.cjs . 1080x1350 1080x1920`, lalu kirim sekali lagi.");
     expect(PANDUAN).not.toContain("ekspor ulang");
   });
   it("sub-tugas konten gambar (peran desainer) diizinkan dan larangan lama hilang", () => {

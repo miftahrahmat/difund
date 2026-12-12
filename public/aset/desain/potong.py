@@ -3,7 +3,8 @@
 Pakai:  python3 potong.py <foto> [nama-keluar]
         contoh: python3 potong.py foto.jpg subjek
 Hasil:  subjek.png          ukuran sama dengan foto (untuk efek kedalaman di pola poster/monokrom)
-        subjek-pangkas.png  dipangkas rapat ke subjek (untuk pola oranye/editorial)
+        subjek-pangkas.png  dipangkas rapat ke subjek (untuk pola oranye/editorial/monokrom)
+        subjek-kotak.js     letak potongan di foto (dibaca kanvas.js; biarkan di folder)
         subjek-cek.jpg      pratinjau di atas oranye; LIHAT berkas ini sebelum memakai potongan
 Butuh:  numpy, Pillow, onnxruntime (sudah ada di sesi) dan model/u2netp.onnx dari kit.
 Model:  U-2-Net (u2netp), lisensi Apache-2.0, https://github.com/xuebinqin/U-2-Net
@@ -50,6 +51,9 @@ def main():
     pad = int(max(W, H) * 0.01)
     kotak = (max(0, xs.min() - pad), max(0, ys.min() - pad), min(W, xs.max() + pad), min(H, ys.max() + pad))
     penuh.crop(kotak).save(nama + "-pangkas.png")
+    # letak potongan di foto: dipakai kanvas.js untuk menaruh latar kabur tepat di belakang orang yang tajam
+    with open(nama + "-kotak.js", "w") as f:
+        f.write("window.KOTAK_SUBJEK = {x:%d,y:%d,w:%d,h:%d,W:%d,H:%d};\n" % (kotak[0], kotak[1], kotak[2] - kotak[0], kotak[3] - kotak[1], W, H))
 
     cek = Image.new("RGBA", (W, H), (255, 118, 0, 255))
     cek.alpha_composite(penuh)
@@ -57,7 +61,7 @@ def main():
     cek.thumbnail((900, 900))
     cek.save(nama + "-cek.jpg", quality=85)
 
-    print(f"{nama}.png, {nama}-pangkas.png ({kotak[2]-kotak[0]}x{kotak[3]-kotak[1]}), {nama}-cek.jpg")
+    print(f"{nama}.png, {nama}-pangkas.png, {nama}-kotak.js ({kotak[2]-kotak[0]}x{kotak[3]-kotak[1]}), {nama}-cek.jpg")
     print(f"luas subjek: {luas:.0%} dari foto")
     if luas < 0.04:
         print("MASALAH: subjek sangat kecil di foto; hasil potongan akan pecah bila diperbesar")
