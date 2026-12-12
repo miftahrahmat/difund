@@ -1,4 +1,5 @@
 /* Kit desain Amal Sholeh. Dipakai oleh kanvas.html; jangan diubah oleh agen. */
+@font-face { font-family: "Montserrat"; font-weight: 500; src: url("font/montserrat-latin-500-normal.woff2") format("woff2"); }
 @font-face { font-family: "Montserrat"; font-weight: 700; src: url("font/montserrat-latin-700-normal.woff2") format("woff2"); }
 @font-face { font-family: "Montserrat"; font-weight: 800; src: url("font/montserrat-latin-800-normal.woff2") format("woff2"); }
 @font-face { font-family: "Montserrat"; font-weight: 900; src: url("font/montserrat-latin-900-normal.woff2") format("woff2"); }
@@ -58,6 +59,8 @@ body { -webkit-font-smoothing: antialiased; }
 .logo .x { font: 700 30px "Montserrat", sans-serif; }
 .logo.putih img { filter: brightness(0) invert(1); }
 .logo.putih .x { color: #fff; }
+.logo.hitam img { filter: brightness(0); opacity: .9; }
+.logo.hitam .x { color: #1f1f1f; }
 .logo.pita { background: #fff; padding: 16px 24px; border-radius: 18px; }
 .story .logo img { height: 74px; }
 
@@ -72,6 +75,11 @@ body { -webkit-font-smoothing: antialiased; }
 .pil svg { width: 32px; height: 32px; }
 .story .pil { font-size: 42px; padding: 28px 48px; }
 
+.ajak { display: inline-flex; align-items: center; gap: 14px; white-space: nowrap; font: 900 36px "Montserrat", sans-serif; letter-spacing: .01em; text-transform: uppercase; }
+.ajak svg { width: 34px; height: 34px; }
+.story .ajak { font-size: 44px; }
+.story .ajak svg { width: 40px; height: 40px; }
+.sub.garis { font-family: "Montserrat", sans-serif; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; line-height: 1.15; }
 .kotak { display: inline-flex; align-items: center; gap: 18px; white-space: nowrap; font: 800 36px "Montserrat", sans-serif; padding: 22px 34px; border-radius: 16px; background: var(--arang-gelap); color: #fff; box-shadow: 0 14px 30px rgba(80,25,0,.28); }
 .kotak svg { width: 38px; height: 38px; }
 .story .kotak { font-size: 42px; padding: 26px 40px; }
@@ -93,6 +101,9 @@ body { -webkit-font-smoothing: antialiased; }
 .fitur span { font: 700 22px/1.1 "Montserrat", sans-serif; letter-spacing: .04em; text-transform: uppercase; }
 .fitur.rapat .it { gap: 10px; padding: 0 14px; }
 .fitur.rapat svg { width: 40px; height: 40px; }
+.fitur.tumpuk .it { flex-direction: column; gap: 8px; text-align: center; padding: 0 16px; }
+.fitur.tumpuk .it:first-child { padding-left: 0; }
+.fitur.tumpuk .it:last-child { padding-right: 0; }
 .story .fitur svg { width: 60px; height: 60px; }
 .story .fitur span { font-size: 25px; }
 

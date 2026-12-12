@@ -112,6 +112,10 @@ async function ukurKontras({ gambar, daftar }) {
       await page.goto("file://" + path.join(folder, "kanvas.html") + "?ukuran=" + ukuran);
       await page.waitForFunction(() => window.SIAP === true, null, { timeout: 30000 });
       const masalah = (await page.evaluate(() => window.MASALAH || [])).concat(galatHalaman);
+      const kotakKanvas = await page.locator("#k").boundingBox();
+      if (!kotakKanvas || Math.round(kotakKanvas.width) !== w || Math.round(kotakKanvas.height) !== h) {
+        masalah.push(`Kanvas berukuran ${kotakKanvas ? Math.round(kotakKanvas.width) + "x" + Math.round(kotakKanvas.height) : "?"}, seharusnya ${ukuran}; periksa kanvas.css/kanvas.js`);
+      }
       const keluar = path.join(folder, `hasil-${ukuran}.png`);
       await page.locator("#k").screenshot({ path: keluar });
 
