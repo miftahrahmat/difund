@@ -8,3 +8,8 @@ export function slugProgram(p: Pick<Program, "id" | "metabaseProgramParam">): st
 export function urlHalamanProgram(p: Pick<Program, "id" | "metabaseProgramParam">): string {
   return `https://www.amalsholeh.com/${slugProgram(p)}`;
 }
+
+/** URL tujuan iklan: isian program, atau halaman program bila kosong. */
+export function urlTujuanProgram(p: Pick<Program, "id" | "metabaseProgramParam" | "urlTujuan">): string {
+  return p.urlTujuan || urlHalamanProgram(p);
+}

@@ -30,6 +30,9 @@ const programA = {
   budgetIklan: 1000,
   tanggalMulaiIklan: "2026-11-01",
   folderKontenId: "SECRET-FOLDER-ID",
+  metaPageId: "",
+  metaIgUserId: "",
+  urlTujuan: "",
 };
 const programB = { ...programA, id: "B", nama: "Program B", aktif: false };
 const listPrograms = vi.fn();

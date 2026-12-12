@@ -20,6 +20,12 @@ export type Program = {
   tanggalMulaiIklan: ISODate | "";
   /** ID folder Google Drive berisi foto asli dan konten program. */
   folderKontenId: string;
+  /** ID Page Facebook yang dipakai iklan; "" = belum diisi. */
+  metaPageId: string;
+  /** ID akun Instagram untuk iklan; "" = tampil atas nama Page. */
+  metaIgUserId: string;
+  /** URL tujuan iklan; "" = halaman program amalsholeh.com. */
+  urlTujuan: string;
 };
 
 export type Kampanye = { programId: string; metaCampaignId: string; nama: string };

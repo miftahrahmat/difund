@@ -25,6 +25,9 @@ const program = {
   metabaseCardIds: [1], metabaseProgramParam: "slug-a", aktif: true, namaMitra: "Mitra",
   logoFileId: "logo1", budgetIklan: 1000 as number | null, tanggalMulaiIklan: "2026-11-01",
   folderKontenId: "fold1",
+  metaPageId: "",
+  metaIgUserId: "",
+  urlTujuan: "",
 };
 let gw: FakeSheetsGateway;
 let repo: { getProgram: ReturnType<typeof vi.fn>; listPrograms: ReturnType<typeof vi.fn>; listKampanye: ReturnType<typeof vi.fn> };
