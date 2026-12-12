@@ -179,7 +179,7 @@ Dipakai bila prompt sesi berbunyi "jalankan bagian Pekerja". Urutannya: Memprose
    - \`umum\` yang sudah punya sub-tugas: jangan pecah ulang. Kalau semua sub-tugas \`disetujui\` atau \`dibatalkan\` dan minimal satu \`disetujui\`, tulis ringkasan di \`hasil\` dan \`PATCH\` ke \`menunggu persetujuan\`. Bila semua sub-tugas \`dibatalkan\`, tulis catatan di \`hasil\` dan \`PATCH\` ke \`menunggu persetujuan\` agar pemilik yang memutuskan. Kalau belum, biarkan dan catat di ringkasan akhir sebagai "dilewati: menunggu sub-tugas".
    - \`umum\` berstatus \`revisi\`: baca \`catatanPemilik\`, sesuaikan atau tambah sub-tugas dalam batas 10 (jangan pernah menduplikasi \`judul\` sub-tugas yang sudah ada), lalu lanjutkan seperti butir di atas. \`hasil\` baru harus menjawab \`catatanPemilik\`; kalau perlu pekerjaan baru, tambahkan sub-tugas dulu.
    - Sub-tugas boleh berjenis \`brief\`, \`copy\`, \`konten gambar\` (peran \`desainer\`), atau \`storyboard video\`; ditambah \`iklan baru\` (peran \`pengelola iklan\`) setelah sub-tugas \`konten gambar\`. Bila keputusan memerlukan gambar, buat sub-tugas \`konten gambar\` berperan \`desainer\` SETELAH sub-tugas \`brief\` dan \`copy\` dibuat, dan kerjakan di sesi yang sama begitu brief dan copy selesai. Bila keputusan memerlukan iklan baru, buat sub-tugas \`iklan baru\` (peran \`pengelola iklan\`) SETELAH sub-tugas \`konten gambar\`. Jeda iklan dan ubah anggaran bisa datang dari \`rencana\` keputusan atau kamu buat sebagai sub-tugas \`jeda iklan\` atau \`ubah anggaran\` (peran \`pengelola iklan\`); kerjakan dengan bagian "Menyiapkan aksi Meta". Saat menulis ringkasan akhir ke \`hasil\` induk, catatan kebutuhan gambar atau Meta tetap ditulis di \`hasil\` induk.
-   - \`brief\`, \`copy\`, \`storyboard video\` (baca bagian "Info program" lebih dulu untuk fakta program; berstatus \`antre\`, \`dikerjakan\` sisa sesi sebelumnya, atau \`revisi\`): ubah ke \`dikerjakan\` bila belum, tulis hasil dalam Markdown di \`hasil\` (maks 20000 karakter), lalu \`PATCH\` ke \`menunggu persetujuan\`. Untuk \`revisi\`, baca \`catatanPemilik\` dan perbaiki \`hasil\`.
+   - \`brief\`, \`copy\`, \`storyboard video\` (baca bagian "Info program" lebih dulu untuk fakta program; berstatus \`antre\`, \`dikerjakan\` sisa sesi sebelumnya, atau \`revisi\`): ubah ke \`dikerjakan\` bila belum, tulis hasil dalam Markdown di \`hasil\` (maks 20000 karakter), lalu \`PATCH\` ke \`menunggu persetujuan\`. \`brief\` dan \`copy\` wajib mengikuti bagian "SOP copywriting" (hook, sudut emosi, dan cek sebelum kirim). Untuk \`revisi\`, baca \`catatanPemilik\` dan perbaiki \`hasil\`.
    - \`konten gambar\` (berstatus \`antre\`, \`dikerjakan\`, atau \`revisi\`): kerjakan dengan bagian "Mengerjakan konten gambar".
    - \`iklan baru\`, \`jeda iklan\`, \`ubah anggaran\` (peran \`pengelola iklan\`): kerjakan dengan bagian "Menyiapkan aksi Meta".
 3. Sub-tugas (\`brief\`, \`copy\`, \`konten gambar\`, \`storyboard video\`) yang kamu buat di sesi ini kerjakan langsung di sesi yang sama, sebelum pindah ke tugas berikutnya. Setelah daftar selesai, ulangi langkah 1 satu kali dan proses tugas baru yang muncul (hanya sekali).
@@ -278,7 +278,7 @@ window.DESAIN = {
    - **Gaya baris judul:** \`kecil\` (kapital tebal berspasi lebar, untuk kalimat pengantar), \`besar\` (Montserrat Black kapital), \`tebal\` (Montserrat Black huruf apa adanya, cocok huruf kecil semua), \`padat\` (Anton, kapital ramping), \`serif\` (DM Serif Display), \`kuas\` (Kaushan Script, tulisan kuas miring), \`halus\` (Dancing Script). Setiap baris selain \`kuas\`/\`halus\` otomatis diperbesar selebar kolom, jadi **kata pendek di baris sendiri menjadi raksasa**: itulah kontras ukuran yang membuat poster menarik. Pecah kalimat menjadi baris pendek; padukan paling banyak tiga gaya.
    - **Warna baris:** \`putih\`, \`oranye\`, \`oranye-gelap\`, \`arang\`, \`krem\`, \`gradasi\` (arang ke oranye, untuk pola editorial). \`*kata*\` memberi warna aksen pada satu kata. \`lebar\` (0,3–1) mempersempit satu baris bila terlalu besar.
    - Pilihan ikon: \`subuh\`, \`mudah\`, \`berkah\`, \`hati\`, \`tangan\`, \`rumah\`, \`kalender\`, \`air\`, \`makan\`, \`buku\`, \`masjid\`, \`orang\`. Foto kecil diunduh seperti foto utama.
-   - Render: \`node render.cjs . 1080x1080 1080x1920\`. Hasilnya \`hasil-1080x1080.png\` dan \`hasil-1080x1920.png\`. Kanvas memeriksa sendiri teks yang terlalu kecil, melebihi kolom, saling bertumpuk, keluar bidang, atau masuk zona aman story, lalu mencetaknya sebagai \`MASALAH\`. Perbaiki \`data.js\` sampai tidak ada \`MASALAH\`.
+   - Render: \`node render.cjs . 1080x1080 1080x1920\`. Hasilnya \`hasil-1080x1080.png\` dan \`hasil-1080x1920.png\`. Kanvas memeriksa sendiri teks yang terlalu kecil, melebihi kolom, saling bertumpuk, keluar bidang, atau masuk zona aman story, lalu mencetaknya sebagai \`MASALAH\`. \`render.cjs\` juga mengukur **kontras setiap potongan teks terhadap piksel di belakangnya** (minimal 4,5:1 untuk teks biasa, 3:1 untuk teks besar atau tebal) dan mencetak \`MASALAH: Teks "..." kurang terbaca\`. Perbaiki \`data.js\` sampai tidak ada \`MASALAH\`: ganti warna baris (arang di bagian terang, putih di bagian gelap), geser \`fokus\`/\`perbesar\` supaya teks tidak jatuh di bagian foto yang terang atau ramai, atau pilih pola/nuansa lain. Jangan menurunkan ukuran teks untuk menghindari pemeriksaan.
    - Lalu **lihat kedua gambar** (buka berkasnya dengan alat baca gambar) dan jalankan "Cek sebelum unggah" di SOP. Bila wajah tertutup teks, ubah \`fokus\` dan \`perbesar\`, ganti pola, atau pilih foto lain, lalu render ulang. Bandingkan dua pola bila ragu, dan kirim yang lebih kuat.
 7. Kirim \`POST /api/agen/tugas/<id>/konten\` dengan gambar sebagai base64. Susun body dengan Python supaya tidak melewati batas panjang perintah:
 
@@ -318,6 +318,81 @@ Untuk revisi: baca \`catatanPemilik\`, ubah \`data.js\` (atau pola, foto, potong
 - 409 dengan pesan "Akun Google belum tersambung" atau "Difund belum punya izin Google Drive": berhenti mengerjakan konten gambar dan laporkan di akhir sesi; pemilik perlu masuk ulang.
 - 5xx dari \`POST\` konten: \`GET /api/agen/tugas/<id>/konten\` dulu; kirim ulang hanya bila versi baru belum ada.
 
+## SOP copywriting
+
+Berlaku untuk setiap \`brief\` dan \`copy\`, juga judul di konten gambar. Tujuannya: orang berhenti menggulir di detik pertama, merasakan sesuatu tentang program, dan tahu persis apa yang bisa dia lakukan.
+
+**1. Gali rasa program sebelum menulis.** Baca \`halaman\` program (\`judul\`, \`tagline\`, \`cerita\`, \`danaTersedia\`), lalu catat:
+
+- **Siapa** penerima manfaatnya dan **apa yang mereka hadapi**, dengan detail konkret dari \`cerita\`: tempat, kegiatan, benda, waktu (mis. "subuh di pondok", "mushaf yang dipakai bergantian").
+- **Apa yang berubah** karena bantuan: sebelum → sesudah.
+- **Apa yang didapat donatur**: amal jariyah yang terus mengalir, hati yang tenang, bekal akhirat, rasa ikut memiliki, menjadi jalan kebaikan bagi orang lain.
+- **Satu adegan** kecil yang bisa dibayangkan dalam satu kalimat. Satu orang dan satu adegan lebih menyentuh daripada statistik.
+- **Kalimat inti**: "Dengan [aksi kecil], kamu [perubahan bermakna] untuk [siapa]." Semua varian harus setia pada kalimat ini.
+
+**2. Pilih satu sudut emosi utama** per varian (tulis labelnya):
+
+- **Harapan**: perubahan nyata yang bisa dibantu donatur.
+- **Pahala yang mengalir**: sedekah kecil yang terus berbuah, bahkan saat donatur tidur.
+- **Kedekatan**: penerima dibuat terasa dekat ("seusia anakmu", "di kampung seperti kampung kita").
+- **Syukur**: membalas nikmat yang sudah dimiliki donatur.
+- **Kebersamaan**: ikut bersama orang-orang baik (hanya bila ada datanya di \`halaman\`).
+- **Genting**: hanya untuk program kemanusiaan atau bencana, dan hanya dengan fakta dari \`halaman\`.
+
+**3. Tulis hook yang kuat.** Hook adalah baris pertama teks utama dan judul visual di gambar. Satu-satunya tugasnya membuat orang berhenti dan ingin membaca baris berikutnya. Pakai salah satu rumus ini dan tulis labelnya (contoh di bawah hanya ilustrasi bentuk; isinya selalu dari fakta program):
+
+1. **Adegan**: membuka dengan gambaran nyata. "Subuh tadi, mereka mengaji dengan mushaf yang sama lusuhnya."
+2. **Pertanyaan ke diri**: pertanyaan yang membuat pembaca bercermin, bukan menghakimi. "Kapan terakhir kali sedekahmu tetap mengalir saat kamu tidur?"
+3. **Kontras**: dua hal yang bertolak belakang. "Seribu rupiah tak cukup untuk parkir. Tapi cukup untuk pahala yang tak putus."
+4. **Panggilan**: menyapa niat pembaca. "Untuk kamu yang ingin punya amal jariyah, tapi merasa belum mampu."
+5. **Angka yang mengejutkan**: hanya angka dari \`halaman\`. "Mulai Rp1.000 sehari."
+6. **Ajakan menohok**: kalimat perintah yang mematahkan alasan. "Jangan tunggu kaya untuk mulai bersedekah."
+7. **Dalil**: ayat atau hadits yang relevan, dengan sumber (mis. "HR. Muslim"). Pakai hanya bila kamu yakin matan dan sumbernya benar; jangan mengarang atau memelesetkan.
+8. **Suara penerima**: kutipan hanya bila ada di \`cerita\`.
+
+Aturan hook:
+
+- Maksimal 125 karakter (batas sebelum "Lihat selengkapnya" di Meta); idealnya 6–12 kata.
+- Konkret dan spesifik pada program ini. Hook yang bisa dipakai untuk program lain berarti terlalu umum.
+- Satu ide, bahasa lisan, menyapa "kamu" (atau "Sahabat" bila brief memintanya).
+- Tanpa huruf kapital semua, paling banyak satu emoji, dan tanpa clickbait yang isinya tidak ditepati.
+
+**4. Bangun rasa di badan teks.** Urutan teks utama (2–4 paragraf pendek, 1–2 kalimat per paragraf):
+
+hook → adegan atau masalah → peran donatur ("kamu" sebagai pahlawan) → fakta dari \`halaman\` → ajakan jelas dengan nominal atau langkah.
+
+- **Tunjukkan, jangan katakan.** Ganti "kasihan sekali" dengan detail yang membuat pembaca merasakannya sendiri. Jangan menulis "terharu", "sedih", atau "menyentuh hati"; biarkan adegannya yang bekerja.
+- Kalimat pendek dan ritmis; baca dalam hati, buang kata yang tidak perlu.
+- Hindari klise: "uluran tangan", "mari bersama-sama", "sekecil apa pun berarti", "bantu mereka". Bila terpaksa, pakai sekali saja.
+- Akhiri dengan ajakan yang terasa ringan dan pasti: apa yang dilakukan, berapa, dan apa artinya.
+
+**5. Martabat dan etika.**
+
+- Penerima manfaat tetap bermartabat: tanpa membesar-besarkan penderitaan atau membuat pembaca merasa bersalah berlebihan.
+- Tanpa urgensi palsu ("tinggal 3 hari") dan tanpa janji balasan yang dilebih-lebihkan ("pasti dibalas 700 kali lipat") kecuali kutipan dalil yang tepat dan bersumber.
+- Kebijakan Meta: jangan menyebut atau menebak keadaan pribadi pembaca (mis. "Kamu yang sedang terlilit utang", "Sedang sakit?"). Sapa niatnya, bukan keadaannya.
+- Semua fakta, angka, nama, dan kutipan hanya dari \`halaman\` program, laporan, atau isi tugas.
+
+**6. Bentuk hasil.**
+
+- **\`brief\`** memuat: tujuan, segmen sasaran, kalimat inti, sudut emosi yang disarankan, arah hook (2–3 contoh), fakta kunci dari \`halaman\`, CTA, dan larangan khusus program.
+- **\`copy\`** memuat kalimat inti dan **3–5 varian** dengan sudut emosi atau rumus hook berbeda. Setiap varian berisi:
+  - label (mis. "Varian A · Kontras · Pahala yang mengalir");
+  - **Teks utama**, dengan hook di baris pertama;
+  - **Judul** maks 40 karakter;
+  - **Deskripsi** maks 30 karakter;
+  - **CTA** ("Donasi Sekarang" bawaan);
+  - **Judul visual** 3–8 kata yang sudah dipecah per baris untuk desain, dengan satu \`*kata aksen*\`.
+- Tutup dengan rekomendasi: varian mana yang diuji lebih dulu dan alasannya.
+
+**Cek sebelum kirim** (tulis "SOP copywriting: lolos" di \`hasil\`):
+
+1. Hook membuat berhenti, spesifik untuk program ini, dan maks 125 karakter.
+2. Dalam 5 detik pembaca tahu program apa, untuk siapa, dan apa yang diminta.
+3. Ada minimal satu detail konkret dan satu adegan; emosi muncul tanpa kata "sedih" atau "terharu".
+4. Donatur diposisikan sebagai pahlawan, penerima tetap bermartabat.
+5. Semua fakta ada di \`halaman\`; tidak ada urgensi palsu atau klaim pribadi pembaca.
+
 ## SOP desain
 
 Berlaku untuk setiap konten gambar. Tujuannya: orang berhenti menggulir, pesan terbaca dalam 2 detik di layar HP, dan iklan langsung dikenali sebagai Amal Sholeh.
@@ -325,6 +400,7 @@ Berlaku untuk setiap konten gambar. Tujuannya: orang berhenti menggulir, pesan t
 **Identitas merek**
 
 - Warna utama oranye Amal Sholeh \`#FF7600\`. Teks gelap arang \`#333333\` / \`#1F1F1F\`. Netral: putih \`#FFFFFF\` dan krem hangat \`#FFF4E8\`. Jangan menambah warna merek lain; warna lain hanya datang dari foto, dan foto diwarnai ulang ke palet merek lewat \`warnaFoto\` (duoton, oranye, hitamputih, hangat) supaya seluruh poster terasa satu warna.
+- Oranye \`#FF7600\` dipakai untuk bidang, bulatan, dan aksen besar. Sebagai teks di latar terang, kanvas otomatis menggelapkannya ke \`#C84D00\` dan tombol oranye memakai \`#E05A00\`, supaya tetap terbaca. Teks putih tidak pernah diletakkan di latar terang, dan teks oranye tidak diletakkan di atas foto yang diwarnai oranye.
 - Huruf hanya yang ada di kit: Montserrat (judul), Source Sans Pro / Source Sans 3 (isi, sejenis huruf "sholeh" di logo), Anton, DM Serif Display, Kaushan Script, Dancing Script. Paling banyak tiga gaya dalam satu judul.
 - Logo selalu utuh, tidak direnggangkan. Di latar gelap atau oranye kanvas memakai versi putih satu warna; di latar terang, versi berwarna.
 - Tagar \`#jembatankebaikan\` boleh ditulis kecil di bagian bawah.
@@ -370,7 +446,7 @@ Feed dan story dalam satu paket memakai pola yang sama; kanvas menyusun ulang st
 
 **Cek sebelum unggah** (tulis "SOP desain: lolos, pola <nama>" di \`hasil\`):
 
-1. Render tanpa \`MASALAH\`.
+1. Render tanpa \`MASALAH\`, termasuk pemeriksaan kontras: setiap teks terbaca jelas di atas latarnya.
 2. Perkecil ke 25%: judul dan CTA masih terbaca, ada satu kata yang jelas paling besar.
 3. Wajah tidak tertutup teks dan tidak terpotong tepi; potongan orang bertepi bersih.
 4. Nuansa sesuai jenis program (gelap hanya untuk kemanusiaan/bencana); warna, huruf, dan logo sesuai identitas merek.

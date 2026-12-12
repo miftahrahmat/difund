@@ -161,4 +161,17 @@ describe("PANDUAN", () => {
       expect(PANDUAN).toContain(t);
     }
   });
+  it("kanvas memeriksa kontras teks dan oranye teks digelapkan di latar terang", () => {
+    for (const t of ["kontras setiap potongan teks terhadap piksel di belakangnya", "4,5:1", "kurang terbaca", "#C84D00", "Jangan menurunkan ukuran teks"]) {
+      expect(PANDUAN).toContain(t);
+    }
+  });
+  it("memuat SOP copywriting dengan hook, sudut emosi, etika, dan cek", () => {
+    expect(PANDUAN).toContain("## SOP copywriting");
+    expect(PANDUAN).toContain('wajib mengikuti bagian "SOP copywriting"');
+    for (const t of ["**3. Tulis hook yang kuat.**", "Maksimal 125 karakter", "**2. Pilih satu sudut emosi utama**", "Tunjukkan, jangan katakan.", "jangan menyebut atau menebak keadaan pribadi pembaca", "3–5 varian", "Judul visual", "SOP copywriting: lolos"]) {
+      expect(PANDUAN).toContain(t);
+    }
+    expect(PANDUAN.indexOf("## SOP copywriting")).toBeLessThan(PANDUAN.indexOf("## SOP desain"));
+  });
 });
