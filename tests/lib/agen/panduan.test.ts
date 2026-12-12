@@ -174,4 +174,9 @@ describe("PANDUAN", () => {
     }
     expect(PANDUAN.indexOf("## SOP copywriting")).toBeLessThan(PANDUAN.indexOf("## SOP desain"));
   });
+  it("desainer memakai kata dari copywriter, bukan menulis sendiri", () => {
+    for (const t of ["**Semua kata di gambar dan teks iklan berasal dari copywriter.**", "diambil dari **Judul visual** varian itu", "tidak menulis kalimat baru", "varian copy yang dipakai, dan perubahan teks bila ada"]) {
+      expect(PANDUAN).toContain(t);
+    }
+  });
 });

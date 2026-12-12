@@ -229,6 +229,8 @@ Contoh body aksi (nilai fiktif): iklan baru, jeda iklan, ubah anggaran.
 
 1. \`PATCH\` status tugas ke \`dikerjakan\`.
 2. Baca brief dan copy dari sub-tugas saudara: \`GET /api/agen/tugas/<indukId>\` lalu ambil \`hasil\` dari sub-tugas \`brief\` dan \`copy\` di \`subTugas\` (bila tidak ada sub-tugas \`brief\`, pakai \`isi\` tugas induk). Lalu baca detail program lewat \`GET /api/agen/program/<id>\`.
+   - **Semua kata di gambar dan teks iklan berasal dari copywriter.** Pakai varian yang disetujui pemilik (bila \`copy\` belum disetujui, pakai varian yang direkomendasikan copywriter). \`judul\` dan \`subjudul\` di \`data.js\` diambil dari **Judul visual** varian itu; \`teks.utama\`, \`teks.judul\`, \`teks.deskripsi\`, dan \`teks.cta\` disalin dari varian yang sama. Desainer hanya boleh memecah baris, memilih kata aksen, dan memendekkan bila tidak muat; tidak menulis kalimat baru. Copy lama tanpa Judul visual: ambil dari hook varian itu.
+   - Bila teks harus diubah (terlalu panjang, melanggar SOP), tulis perubahannya dan alasannya di \`hasil\`. Bila copy tidak bisa dipakai sama sekali, jangan mengarang: tulis di \`hasil\` bahwa copy perlu direvisi.
 3. Pilih foto dari \`foto\` yang sesuai brief. Catat nama berkasnya.
 4. Siapkan kit desain di folder kerja baru. Kit berisi kanvas HTML, huruf merek, skrip render, dan pemotong latar foto; semuanya diambil dari Difund (sesi ini tidak bisa membuka situs lain). Jangan memakai Canva.
 
@@ -302,7 +304,7 @@ curl -sS -X POST -H "Content-Type: application/json" --data-binary @body.json ht
    - \`teks.utama\` (wajib, maks 2000 karakter), \`teks.judul\` (wajib, maks 255), \`teks.deskripsi\` (opsional, maks 255), \`teks.cta\` (wajib, maks 40).
    - \`fotoDipakai\`: nama berkas foto asli yang dipakai, maks 10. Kosongkan bila tidak ada foto.
    - Berhasil dengan 201 dan \`{ "versi", "konten" }\`. Hanya tugas \`konten gambar\` berstatus \`antre\`, \`dikerjakan\`, atau \`revisi\` yang diterima (409 bila lain).
-8. \`PATCH\` \`hasil\` dengan ringkasan singkat (apa yang dibuat, foto yang dipakai), lalu \`PATCH\` status ke \`menunggu persetujuan\`. Difund menolak (409) bila belum ada konten yang diunggah setelah revisi terakhir.
+8. \`PATCH\` \`hasil\` dengan ringkasan singkat (apa yang dibuat, foto yang dipakai, varian copy yang dipakai, dan perubahan teks bila ada), lalu \`PATCH\` status ke \`menunggu persetujuan\`. Difund menolak (409) bila belum ada konten yang diunggah setelah revisi terakhir.
 
 Untuk revisi: baca \`catatanPemilik\`, ubah \`data.js\` (atau pola, foto, potongan, dan teksnya), render ulang, \`POST\` konten lagi (jadi versi baru), lalu ajukan lagi. Bila catatan pemilik berbeda dengan SOP desain, ikuti catatan pemilik.
 
@@ -417,7 +419,7 @@ Berlaku untuk setiap konten gambar. Tujuannya: orang berhenti menggulir, pesan t
 3. **Judul berupa susunan huruf.** Baris-baris pendek dengan ukuran sangat berbeda: kalimat pengantar kecil berspasi lebar, satu-dua kata raksasa, satu baris berhuruf lain (serif atau kuas) sebagai aksen.
 4. **Sedikit kata.** Judul 3–8 kata, subjudul satu kalimat, satu CTA. Tidak ada blok paragraf.
 
-**Hierarki teks (urutan baca):** judul → subjudul → CTA → logo. Kalimat diambil dari copy yang sudah disetujui: boleh dipendekkan dan dipecah per baris, faktanya tidak boleh diubah.
+**Hierarki teks (urutan baca):** judul → subjudul → CTA → logo. Semua kalimat diambil dari Judul visual dan teks varian copy yang dipakai (lihat langkah 2 "Mengerjakan konten gambar"): boleh dipendekkan dan dipecah per baris, faktanya tidak boleh diubah, dan desainer tidak menulis kalimat baru.
 
 **Pilih satu dari empat pola** (tulis pola yang dipakai di \`hasil\`):
 
