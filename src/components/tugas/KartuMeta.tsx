@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { setujuiDanJalankan, siapkanDiMeta, tayangkan } from "../../app/(admin)/tugas/aksi-actions";
 import type { ActionResult } from "../../app/(admin)/tugas/actions";
 import type { KartuMetaData } from "../../lib/aksi/kartu";
-import type { MetaIds, RincianAnggaran, RincianJeda } from "../../lib/aksi/types";
+import type { AdsetBaru, MetaIds, RincianAnggaran, RincianJeda } from "../../lib/aksi/types";
 import { rupiah } from "../../lib/format";
 import type { TugasStatus } from "../../lib/tugas/types";
 import { ErrorBox } from "../ErrorBox";
@@ -28,6 +28,7 @@ function Baris({ label, children }: { label: string; children: React.ReactNode }
 function IdMeta({ meta }: { meta: MetaIds }) {
   const baris: [string, string | undefined][] = [
     ["Creative", meta.creativeId],
+    ["Ad set baru", meta.adsetBaruId],
     ["Iklan", meta.adId],
   ];
   const ada = baris.filter(([, v]) => v);
@@ -58,6 +59,50 @@ function Pratinjau({ judul, src, lebar, tinggi }: { judul: string; src: string; 
         className="max-w-full rounded-lg border border-line bg-white"
       />
     </figure>
+  );
+}
+
+const LABEL_GENDER: Record<AdsetBaru["gender"], string> = { semua: "Semua", pria: "Pria", wanita: "Wanita" };
+const LABEL_PENEMPATAN: Record<AdsetBaru["penempatan"], string> = {
+  otomatis: "Otomatis (Advantage+)",
+  instagram: "Instagram saja",
+  facebook: "Facebook saja",
+};
+
+function uangHarian(n: number, mataUang: string): string {
+  return !mataUang || mataUang.toUpperCase() === "IDR" ? rupiah(n) : `${mataUang} ${n}`;
+}
+
+type DataIklan = Extract<KartuMetaData, { jenis: "iklan baru" }>;
+
+/** Baris rencana ad set baru: target, anggaran, dan pengaturan yang disalin dari ad set acuan. */
+function RincianAdsetBaru({ data }: { data: NonNullable<DataIklan["adsetBaru"]> }) {
+  const a = data.rincian;
+  return (
+    <>
+      <Baris label="Ad set">
+        Ad set baru: {a.nama}
+        <span className="ml-1 text-muted">(dibuat PAUSED saat Siapkan di Meta)</span>
+      </Baris>
+      <Baris label="Kampanye">
+        {data.kampanye || "Tidak terbaca dari Meta"}
+        {data.objective && <span className="ml-1 text-muted">· {data.objective}</span>}
+      </Baris>
+      <Baris label="Target">
+        Umur {a.umurMin}–{a.umurMaks}
+        {a.umurMaks === 65 ? "+" : ""} · {LABEL_GENDER[a.gender]} · lokasi sama dengan ad set acuan
+      </Baris>
+      <Baris label="Penempatan">{LABEL_PENEMPATAN[a.penempatan]}</Baris>
+      <Baris label="Anggaran harian">
+        {a.anggaranHarian === null ? "Memakai anggaran kampanye" : `${uangHarian(a.anggaranHarian, data.mataUang)} per hari`}
+      </Baris>
+      {data.sisaBudgetProgram !== null && <Baris label="Sisa budget program">{rupiah(data.sisaBudgetProgram)}</Baris>}
+      <Baris label="Disalin dari">
+        {data.acuan || "Ad set acuan"}
+        <span className="ml-1 text-muted">· ID {a.acuanAdsetId} (tujuan optimasi, piksel, atribusi, lokasi)</span>
+      </Baris>
+      <Baris label="Alasan agen">{a.alasan}</Baris>
+    </>
   );
 }
 
@@ -116,7 +161,15 @@ export function KartuMeta({ tugasId, statusTugas, data }: Props) {
         ? "Jalankan sekarang? Target akan dijeda di Meta."
         : "Jalankan sekarang? Anggaran harian di Meta akan berubah.",
     );
-  const tombolTayang = () => tombol("Tayangkan", () => tayangkan(tugasId), KONFIRMASI_TAYANG);
+  const adsetBaru = data.jenis === "iklan baru" ? data.adsetBaru : null;
+  const konfirmasiTayang = adsetBaru
+    ? `Tayangkan ad set baru dan iklannya sekarang? Ad set mulai memakai anggaran${
+        adsetBaru.rincian.anggaranHarian === null
+          ? " kampanye"
+          : ` ${uangHarian(adsetBaru.rincian.anggaranHarian, adsetBaru.mataUang)} per hari`
+      }.`
+    : KONFIRMASI_TAYANG;
+  const tombolTayang = () => tombol("Tayangkan", () => tayangkan(tugasId), konfirmasiTayang);
 
   let isi: React.ReactNode;
   let aksiTombol: React.ReactNode = null;
@@ -139,7 +192,11 @@ export function KartuMeta({ tugasId, statusTugas, data }: Props) {
     isi = (
       <>
         <p className="text-sm">
-          {status === "selesai" ? "Aksi sudah dijalankan di Meta." : "Iklan PAUSED di Meta sudah diarsipkan."}
+          {status === "selesai"
+            ? "Aksi sudah dijalankan di Meta."
+            : aksi.meta.adsetBaruId
+              ? "Iklan dan ad set baru PAUSED di Meta sudah diarsipkan."
+              : "Iklan PAUSED di Meta sudah diarsipkan."}
         </p>
         {aksi.pesan && <p className="break-words text-sm text-muted">{aksi.pesan}</p>}
         <dl className="flex flex-col gap-1.5 text-sm"><IdMeta meta={aksi.meta} /></dl>
@@ -161,10 +218,19 @@ export function KartuMeta({ tugasId, statusTugas, data }: Props) {
           <p className="text-sm text-muted">Versi konten yang dikunci tidak ditemukan.</p>
         )}
         <dl className="flex flex-col gap-1.5 text-sm">
-          <Baris label="Ad set">
-            {data.adset ? `${data.adset.nama} (${data.adset.status})` : "Tidak terbaca dari Meta"}
-          </Baris>
-          <Baris label="Kampanye">{data.adset?.kampanye || "Tidak terbaca dari Meta"}</Baris>
+          {data.adsetBaru ? (
+            <>
+              <RincianAdsetBaru data={data.adsetBaru} />
+              {data.adset && <Baris label="Ad set di Meta">{`${data.adset.nama} (${data.adset.status})`}</Baris>}
+            </>
+          ) : (
+            <>
+              <Baris label="Ad set">
+                {data.adset ? `${data.adset.nama} (${data.adset.status})` : "Tidak terbaca dari Meta"}
+              </Baris>
+              <Baris label="Kampanye">{data.adset?.kampanye || "Tidak terbaca dari Meta"}</Baris>
+            </>
+          )}
           <Baris label="Page Facebook">{data.page}</Baris>
           <Baris label="Instagram">{data.instagram}</Baris>
           <Baris label="URL tujuan"><span className="break-all">{data.url}</span></Baris>
@@ -172,7 +238,11 @@ export function KartuMeta({ tugasId, statusTugas, data }: Props) {
         </dl>
         {disiapkan && (
           <>
-            <p className="text-sm">Iklan sudah dibuat di Meta dengan status PAUSED (belum tayang).</p>
+            <p className="text-sm">
+              {data.adsetBaru
+                ? "Ad set baru dan iklan sudah dibuat di Meta dengan status PAUSED (belum tayang)."
+                : "Iklan sudah dibuat di Meta dengan status PAUSED (belum tayang)."}
+            </p>
             {(data.pratinjau.feed || data.pratinjau.story) && (
               <div className="flex flex-col items-start gap-4 lg:flex-row">
                 {data.pratinjau.feed && (

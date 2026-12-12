@@ -194,9 +194,17 @@ Mulai dengan \`GET /api/agen/program/<id>/meta\` (struktur kampanye dan ad set) 
 1. **Iklan baru** (\`iklan baru\`):
    - Kerjakan hanya bila ada tugas \`konten gambar\` di keputusan yang sama yang sudah \`disetujui\`. Bila belum, biarkan tugas \`antre\` dan sebut di akhir sesi.
    - Pilih ad set dari \`GET /api/agen/program/<id>/meta\`: aktif, bukan dynamic creative (\`dinamis\` false), dan sesuai segmen di brief.
+   - Bila tidak ada ad set yang sesuai segmen di brief atau keputusan rapat (misalnya brief menyasar perempuan 35–54 tetapi hanya ada ad set luas), usulkan **ad set baru** di kampanye program yang sudah ada dengan \`adsetBaru\` sebagai ganti \`adsetId\` (kirim tepat salah satunya):
+     - \`kampanyeId\`: kampanye program tempat ad set baru dibuat;
+     - \`acuanAdsetId\`: ad set lain di kampanye itu yang hasilnya paling baik; tujuan optimasi, piksel dan event konversi, atribusi, dan lokasi target disalin darinya (minat dan audiens khusus tidak disalin, jadi targetnya luas);
+     - \`nama\` berpola \`<Program> · <segmen>\`;
+     - \`umurMin\` dan \`umurMaks\` (18–65; 65 berarti 65 ke atas), \`gender\` (\`semua\` bawaan, \`pria\`, \`wanita\`), \`penempatan\` (\`otomatis\` bawaan, \`instagram\`, \`facebook\`);
+     - \`anggaranHarian\` dalam rupiah penuh hanya bila kampanye memakai anggaran per ad set (\`anggaranHarian\` kampanye di \`…/meta\` \`null\`); bila kampanye punya anggaran harian sendiri, kirim \`null\` atau jangan kirim (bila salah, ditolak 400). Jangan melebihi sisa \`budget\` program dibagi sisa hari kampanye;
+     - \`alasan\` dengan angka dari laporan atau keputusan rapat.
+   - Ad set baru dibuat PAUSED bersama iklannya saat pemilik menekan Siapkan di Meta, dan ikut tayang saat pemilik menekan Tayangkan. Jangan membuat ad set baru bila ad set yang ada sudah sesuai segmen.
    - \`namaIklan\` berpola \`<Program> · <segmen> · v<versi>\`.
-   - Kirim aksi dengan \`POST /api/agen/tugas/<id>/aksi\`: \`kontenTugasId\` (id tugas \`konten gambar\` yang disetujui), \`versi\` (selalu versi terbaru, yaitu yang disetujui pemilik; versi lama ditolak 400), \`adsetId\`, \`namaIklan\`, dan opsional \`urlTujuan\` serta \`cta\` (\`DONATE_NOW\` bawaan, atau \`LEARN_MORE\`, \`SIGN_UP\`). Bila \`objective\` kampanye ad set itu \`OUTCOME_SALES\`, kirim \`cta: "LEARN_MORE"\`: Meta menolak \`DONATE_NOW\` untuk kampanye Sales bila gambar feed dan story dipisah (Difund juga akan menggantinya otomatis dan mencatatnya di kartu).
-   - Isi \`hasil\` dengan alasan pemilihan ad set, lalu ajukan \`menunggu persetujuan\`.
+   - Kirim aksi dengan \`POST /api/agen/tugas/<id>/aksi\`: \`kontenTugasId\` (id tugas \`konten gambar\` yang disetujui), \`versi\` (selalu versi terbaru, yaitu yang disetujui pemilik; versi lama ditolak 400), \`adsetId\` atau \`adsetBaru\`, \`namaIklan\`, dan opsional \`urlTujuan\` serta \`cta\` (\`DONATE_NOW\` bawaan, atau \`LEARN_MORE\`, \`SIGN_UP\`). Bila \`objective\` kampanye ad set itu \`OUTCOME_SALES\`, kirim \`cta: "LEARN_MORE"\`: Meta menolak \`DONATE_NOW\` untuk kampanye Sales bila gambar feed dan story dipisah (Difund juga akan menggantinya otomatis dan mencatatnya di kartu).
+   - Isi \`hasil\` dengan alasan pemilihan ad set (atau alasan membuat ad set baru), lalu ajukan \`menunggu persetujuan\`.
 2. **Jeda iklan** (\`jeda iklan\`): tentukan \`level\` (\`campaign\`, \`adset\`, atau \`ad\`), \`targetId\`, dan \`alasan\` dari laporan (angka frekuensi, CPR, atau tren). Kirim aksi, lalu ajukan.
 3. **Ubah anggaran** (\`ubah anggaran\`):
    - sebut ad set atau kampanye (\`level\` \`adset\` atau \`campaign\`) dan \`targetId\`-nya;
@@ -204,14 +212,15 @@ Mulai dengan \`GET /api/agen/program/<id>/meta\` (struktur kampanye dan ad set) 
    - jangan mengusulkan perubahan lebih dari 30% sekaligus kecuali keputusan rapat menyebut angkanya;
    - tulis \`alasan\` dengan angka.
 4. **Galat:**
-   - 400 berarti perbaiki rincian sesuai pesan (misalnya target bukan milik program, konten belum disetujui, ID Page belum diisi, ad set dynamic creative, host URL tidak diizinkan, atau anggaran total) lalu kirim ulang sekali;
+   - 400 berarti perbaiki rincian sesuai pesan (misalnya target bukan milik program, konten belum disetujui, ID Page belum diisi, ad set dynamic creative, ad set acuan di kampanye lain, anggaran ad set baru tidak sesuai tempat anggaran kampanye, host URL tidak diizinkan, atau anggaran total) lalu kirim ulang sekali;
    - 409 berarti jangan diulang, sebut di akhir sesi;
    - 502 dari \`…/meta\` berarti coba sekali lagi di putaran berikutnya.
 
-Contoh body aksi (nilai fiktif): iklan baru, jeda iklan, ubah anggaran.
+Contoh body aksi (nilai fiktif): iklan baru di ad set yang ada, iklan baru di ad set baru, jeda iklan, ubah anggaran.
 
 \`\`\`json
 { "kontenTugasId": "tgs_1a2b3c4d", "versi": 2, "adsetId": "120250495092020339", "namaIklan": "Sedekah Subuh · Perempuan 35–54 · v2", "cta": "DONATE_NOW" }
+{ "kontenTugasId": "tgs_1a2b3c4d", "versi": 2, "adsetBaru": { "kampanyeId": "120250495092020300", "acuanAdsetId": "120250495092020339", "nama": "Sedekah Subuh · Perempuan 35–54", "umurMin": 35, "umurMaks": 54, "gender": "wanita", "penempatan": "otomatis", "anggaranHarian": 50000, "alasan": "Perempuan 35–54 menyumbang 48% transaksi 30 hari dengan CPR Rp5.100." }, "namaIklan": "Sedekah Subuh · Perempuan 35–54 · v2", "cta": "LEARN_MORE" }
 { "level": "ad", "targetId": "120250495092020400", "alasan": "Frekuensi 4,1 dan CPR naik 38% dalam 7 hari." }
 { "level": "adset", "targetId": "120250495092020339", "anggaranHarianBaru": 75000, "alasan": "CPR Rp6.200, 25% di bawah rata-rata program." }
 \`\`\`

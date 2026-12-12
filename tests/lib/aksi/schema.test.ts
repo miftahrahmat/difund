@@ -39,7 +39,9 @@ describe("parseAksiAgen iklan baru", () => {
   });
   it("adsetId dan kontenTugasId wajib", () => {
     expect(galat(parseAksiAgen("iklan baru", { ...iklan, adsetId: "" }))).toBe("ID ad set wajib diisi");
-    expect(galat(parseAksiAgen("iklan baru", { ...iklan, adsetId: undefined }))).toBe("ID ad set wajib diisi");
+    expect(galat(parseAksiAgen("iklan baru", { ...iklan, adsetId: undefined }))).toBe(
+      "Isi salah satu: adsetId (ad set yang sudah ada) atau adsetBaru (ad set baru)",
+    );
     expect(galat(parseAksiAgen("iklan baru", { ...iklan, adsetId: "12a" }))).toBe("ID ad set harus berupa angka");
     expect(galat(parseAksiAgen("iklan baru", { ...iklan, kontenTugasId: " " }))).toBe("ID tugas konten wajib diisi");
     expect(galat(parseAksiAgen("iklan baru", { ...iklan, kontenTugasId: null }))).toBe("ID tugas konten wajib diisi");
@@ -52,6 +54,64 @@ describe("parseAksiAgen iklan baru", () => {
   it("body bukan objek ditolak", () => {
     expect(parseAksiAgen("iklan baru", null).ok).toBe(false);
     expect(parseAksiAgen("iklan baru", [1]).ok).toBe(false);
+  });
+});
+
+describe("parseAksiAgen iklan baru dengan adsetBaru", () => {
+  const tanpaAdset = { kontenTugasId: iklan.kontenTugasId, versi: iklan.versi, namaIklan: iklan.namaIklan };
+  const baru = {
+    kampanyeId: 1200,
+    acuanAdsetId: "1201",
+    nama: "Sudan · Perempuan 35–54",
+    umurMin: 35,
+    umurMaks: 54,
+    gender: "wanita",
+    alasan: "Perempuan 35–54 menyumbang 48% transaksi",
+  };
+  it("sah: default penempatan otomatis, anggaranHarian null, adsetId kosong", () => {
+    const r = parseAksiAgen("iklan baru", { ...tanpaAdset, adsetBaru: baru });
+    expect(r).toEqual({
+      ok: true,
+      data: {
+        kontenTugasId: "tgs_abc",
+        versi: 2,
+        adsetId: "",
+        namaIklan: "Sudan 35-54 v2",
+        urlTujuan: "",
+        cta: "DONATE_NOW",
+        adsetBaru: { ...baru, kampanyeId: "1200", penempatan: "otomatis", anggaranHarian: null },
+      },
+    });
+  });
+  it("gender default semua, anggaranHarian diterima", () => {
+    const tanpaGender = { ...baru, gender: undefined };
+    const r = parseAksiAgen("iklan baru", { ...tanpaAdset, adsetBaru: { ...tanpaGender, anggaranHarian: 50000, penempatan: "instagram" } });
+    expect(r.ok && r.data).toMatchObject({ adsetBaru: { gender: "semua", anggaranHarian: 50000, penempatan: "instagram" } });
+  });
+  it("tepat salah satu dari adsetId dan adsetBaru", () => {
+    const pesan = "Isi salah satu: adsetId (ad set yang sudah ada) atau adsetBaru (ad set baru)";
+    expect(galat(parseAksiAgen("iklan baru", { ...iklan, adsetBaru: baru }))).toBe(pesan);
+    expect(galat(parseAksiAgen("iklan baru", tanpaAdset))).toBe(pesan);
+  });
+  it("umur 18–65 dan minimal ≤ maksimal", () => {
+    const g = (o: object) => galat(parseAksiAgen("iklan baru", { ...tanpaAdset, adsetBaru: { ...baru, ...o } }));
+    expect(g({ umurMin: 17 })).toBe("Umur minimal harus bilangan bulat 18–65");
+    expect(g({ umurMaks: 66 })).toBe("Umur maksimal harus bilangan bulat 18–65");
+    expect(g({ umurMin: 55, umurMaks: 54 })).toBe("Umur minimal tidak boleh lebih dari umur maksimal");
+  });
+  it("gender, penempatan, anggaran, dan ID diperiksa", () => {
+    const g = (o: object) => galat(parseAksiAgen("iklan baru", { ...tanpaAdset, adsetBaru: { ...baru, ...o } }));
+    expect(g({ gender: "lainnya" })).toBe("Gender harus semua, pria, atau wanita");
+    expect(g({ penempatan: "audience_network" })).toBe("Penempatan harus otomatis, instagram, atau facebook");
+    expect(g({ anggaranHarian: 0 })).toBe("Anggaran harian ad set harus bilangan bulat > 0");
+    expect(g({ acuanAdsetId: "x1" })).toBe("ID ad set acuan harus berupa angka");
+    expect(g({ kampanyeId: "" })).toBe("ID kampanye wajib diisi");
+    expect(g({ alasan: "" })).toBe("Alasan wajib diisi");
+  });
+  it("nama dan alasan ad set dengan data pribadi ditolak", () => {
+    const g = (o: object) => galat(parseAksiAgen("iklan baru", { ...tanpaAdset, adsetBaru: { ...baru, ...o } }));
+    expect(g({ nama: "hubungi 081234567890" })).toBe("Isi tidak boleh memuat email atau nomor telepon");
+    expect(g({ alasan: "tanya a@b.co" })).toBe("Isi tidak boleh memuat email atau nomor telepon");
   });
 });
 

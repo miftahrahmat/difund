@@ -4,6 +4,7 @@ import { buatTautanBerkas } from "../drive/tautan";
 import { susunPaket, type VersiPaket } from "../konten/paket";
 import { periksaAksesMeta } from "../meta/akses";
 import type { CtaMeta } from "../meta/creative";
+import { bacaAcuanAdset } from "../meta/adset";
 import { getJson, graphUrl } from "../meta/graph";
 import { bacaMataUang, kampanyeDari, tempatAnggaran, type TempatAnggaran } from "../meta/objek";
 import { pratinjau } from "../meta/tulis";
@@ -13,7 +14,7 @@ import type { SheetsGateway } from "../sheets/gateway";
 import type { Tugas } from "../tugas/types";
 import { kunciAktif } from "./jalankan";
 import type { AksiRepo } from "./repo";
-import type { AksiMeta, RincianAnggaran, RincianIklanBaru, RincianJeda } from "./types";
+import type { AdsetBaru, AksiMeta, RincianAnggaran, RincianIklanBaru, RincianJeda } from "./types";
 import type { DepsValidasi } from "./validasi";
 
 export type KartuMetaData = KartuMetaIsi & {
@@ -27,6 +28,15 @@ type KartuMetaIsi =
       aksi: AksiMeta | null;
       paket: VersiPaket | null;
       adset: { nama: string; status: string; kampanye: string } | null;
+      /** Rencana ad set baru (null bila iklan masuk ad set yang sudah ada). */
+      adsetBaru: {
+        rincian: AdsetBaru;
+        kampanye: string;
+        objective: string;
+        acuan: string;
+        mataUang: string;
+        sisaBudgetProgram: number | null;
+      } | null;
       page: string;
       instagram: string;
       url: string;
@@ -60,6 +70,16 @@ async function coba<T>(galat: string[], baca: () => Promise<T>): Promise<T | nul
   }
 }
 
+/** Sisa budget iklan program (null bila budget atau tanggal mulai belum diisi). */
+async function sisaBudget(d: DepsKartu, program: Program, galat: string[]): Promise<number | null> {
+  const mulai = program.tanggalMulaiIklan;
+  if (program.budgetIklan === null || mulai === "") return null;
+  return coba(galat, async () => {
+    const hari = await bacaBiayaSejak(d.sheets, program.spreadsheetId, mulai);
+    return hitungBudget(program.budgetIklan, mulai, hari)?.sisa ?? null;
+  });
+}
+
 async function kartuIklanBaru(d: DepsKartu, aksi: AksiMeta | null, program: Program): Promise<KartuMetaIsi> {
   const galat: string[] = [];
   const kosong: KartuMetaIsi = {
@@ -67,6 +87,7 @@ async function kartuIklanBaru(d: DepsKartu, aksi: AksiMeta | null, program: Prog
     aksi,
     paket: null,
     adset: null,
+    adsetBaru: null,
     page: program.metaPageId ? program.metaPageId : BELUM_DIISI,
     instagram: program.metaIgUserId,
     url: urlTujuanProgram(program),
@@ -76,19 +97,15 @@ async function kartuIklanBaru(d: DepsKartu, aksi: AksiMeta | null, program: Prog
   };
   if (!aksi) return { ...kosong, page: "", instagram: "", url: "" };
   const r = aksi.rincian as RincianIklanBaru;
+  // Ad set baru hanya bisa dibaca dari Meta setelah Siapkan di Meta membuatnya.
+  const adsetId = r.adsetBaru ? (aksi.meta.adsetBaruId ?? "") : r.adsetId;
 
-  const [paket, adset, akses, feed, story] = await Promise.all([
+  const [paket, adset, akses, feed, story, adsetBaru] = await Promise.all([
     coba(galat, async () => {
       const baris = await d.konten.list({ tugasId: r.kontenTugasId });
       return susunPaket(baris, buatTautanBerkas).find((v) => v.versi === r.versi) ?? null;
     }),
-    coba(galat, async () => {
-      const a = (await getJson(
-        graphUrl(r.adsetId, { fields: "name,effective_status,campaign{id,name}" }),
-        d.fetchImpl,
-      )) as { name?: string; effective_status?: string; campaign?: { name?: string } };
-      return { nama: String(a.name ?? ""), status: String(a.effective_status ?? ""), kampanye: String(a.campaign?.name ?? "") };
-    }),
+    adsetId ? coba(galat, () => bacaAdset(d, adsetId)) : Promise.resolve(null),
     program.metaPageId || program.metaIgUserId ? coba(galat, () => periksaAksesMeta(program, d.fetchImpl)) : Promise.resolve(null),
     aksi.status === "disiapkan" && aksi.meta.creativeId
       ? coba(galat, () => pratinjau(aksi.meta.creativeId as string, "MOBILE_FEED_STANDARD", d.fetchImpl))
@@ -96,6 +113,7 @@ async function kartuIklanBaru(d: DepsKartu, aksi: AksiMeta | null, program: Prog
     aksi.status === "disiapkan" && aksi.meta.creativeId && aksi.meta.hashStory
       ? coba(galat, () => pratinjau(aksi.meta.creativeId as string, "INSTAGRAM_STORY", d.fetchImpl))
       : Promise.resolve(null),
+    r.adsetBaru ? rencanaAdsetBaru(d, program, r.adsetBaru, galat) : Promise.resolve(null),
   ]);
 
   const page = !program.metaPageId
@@ -114,12 +132,43 @@ async function kartuIklanBaru(d: DepsKartu, aksi: AksiMeta | null, program: Prog
     aksi,
     paket,
     adset,
+    adsetBaru,
     page,
     instagram,
     url: r.urlTujuan || urlTujuanProgram(program),
     cta: r.cta,
     pratinjau: { ...(feed ? { feed } : {}), ...(story ? { story } : {}) },
     galat,
+  };
+}
+
+async function bacaAdset(d: DepsKartu, id: string): Promise<{ nama: string; status: string; kampanye: string }> {
+  const a = (await getJson(graphUrl(id, { fields: "name,effective_status,campaign{id,name}" }), d.fetchImpl)) as {
+    name?: string;
+    effective_status?: string;
+    campaign?: { name?: string };
+  };
+  return { nama: String(a.name ?? ""), status: String(a.effective_status ?? ""), kampanye: String(a.campaign?.name ?? "") };
+}
+
+async function rencanaAdsetBaru(
+  d: DepsKartu,
+  program: Program,
+  a: AdsetBaru,
+  galat: string[],
+): Promise<NonNullable<Extract<KartuMetaIsi, { jenis: "iklan baru" }>["adsetBaru"]>> {
+  const [acuan, mataUang, sisa] = await Promise.all([
+    coba(galat, () => bacaAcuanAdset(a.acuanAdsetId, d.fetchImpl)),
+    a.anggaranHarian === null ? Promise.resolve(null) : coba(galat, () => bacaMataUang(program.metaAdAccountId, d.fetchImpl)),
+    sisaBudget(d, program, galat),
+  ]);
+  return {
+    rincian: a,
+    kampanye: acuan?.kampanye.nama ?? "",
+    objective: acuan?.kampanye.objective ?? "",
+    acuan: acuan?.nama ?? "",
+    mataUang: mataUang ?? "",
+    sisaBudgetProgram: sisa,
   };
 }
 
@@ -135,16 +184,10 @@ async function kartuAnggaran(d: DepsKartu, aksi: AksiMeta | null, program: Progr
   const galat: string[] = [];
   if (!aksi) return { jenis: "ubah anggaran", aksi, tempat: null, usulan: 0, mataUang: "", sisaBudgetProgram: null, galat };
   const r = aksi.rincian as RincianAnggaran;
-  const mulai = program.tanggalMulaiIklan;
   const mataUang = await coba(galat, () => bacaMataUang(program.metaAdAccountId, d.fetchImpl));
   const [tempat, sisa] = await Promise.all([
     mataUang === null ? Promise.resolve(null) : coba(galat, () => tempatAnggaran(r.level, r.targetId, mataUang, d.fetchImpl)),
-    program.budgetIklan !== null && mulai !== ""
-      ? coba(galat, async () => {
-          const hari = await bacaBiayaSejak(d.sheets, program.spreadsheetId, mulai);
-          return hitungBudget(program.budgetIklan, mulai, hari)?.sisa ?? null;
-        })
-      : Promise.resolve(null),
+    sisaBudget(d, program, galat),
   ]);
   return {
     jenis: "ubah anggaran",

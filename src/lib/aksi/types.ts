@@ -7,10 +7,32 @@ export type JenisAksi = (typeof JENIS_AKSI)[number];
 export const STATUS_AKSI = ["rencana", "diproses", "disiapkan", "selesai", "gagal", "diarsipkan"] as const;
 export type StatusAksi = (typeof STATUS_AKSI)[number];
 
+export const GENDER_ADSET = ["semua", "pria", "wanita"] as const;
+export const PENEMPATAN_ADSET = ["otomatis", "instagram", "facebook"] as const;
+
+/**
+ * Ad set baru (PAUSED) di kampanye program. Pengaturan pengiriman (tujuan optimasi, piksel, atribusi, lokasi)
+ * disalin dari `acuanAdsetId`, ad set lain di kampanye yang sama; umur, gender, dan penempatan dari rencana.
+ */
+export type AdsetBaru = {
+  kampanyeId: string;
+  acuanAdsetId: string;
+  nama: string;
+  umurMin: number;
+  umurMaks: number;
+  gender: (typeof GENDER_ADSET)[number];
+  penempatan: (typeof PENEMPATAN_ADSET)[number];
+  /** Satuan utama mata uang akun (rupiah). Wajib bila kampanye tidak memakai anggaran kampanye; null bila memakai. */
+  anggaranHarian: number | null;
+  alasan: string;
+};
+
+/** Tepat satu dari `adsetId` (ad set yang sudah ada) atau `adsetBaru`; `adsetId` kosong bila ad set baru. */
 export type RincianIklanBaru = {
   kontenTugasId: string;
   versi: number;
   adsetId: string;
+  adsetBaru?: AdsetBaru;
   namaIklan: string;
   urlTujuan: string;
   cta: CtaMeta;
@@ -24,7 +46,15 @@ export type RincianAnggaran = {
   alasan: string;
 };
 /** `cta`: tombol yang dipakai creative tersimpan (bisa beda dari rincian bila Meta menolak tombol rencana). */
-export type MetaIds = { hashFeed?: string; hashStory?: string; creativeId?: string; cta?: CtaMeta; adId?: string };
+/** `adsetBaruId`: ad set yang dibuat Difund untuk aksi ini (hanya bila rincian memakai `adsetBaru`). */
+export type MetaIds = {
+  hashFeed?: string;
+  hashStory?: string;
+  creativeId?: string;
+  cta?: CtaMeta;
+  adsetBaruId?: string;
+  adId?: string;
+};
 
 export type AksiMeta = {
   id: string;

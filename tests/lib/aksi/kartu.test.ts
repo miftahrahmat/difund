@@ -43,6 +43,8 @@ const RUTE: Rute[] = [
   ["act_77?fields=currency", { currency: "IDR" }],
   ["/777?", { name: "AS anggaran", daily_budget: "50000", campaign: { id: "1", name: "K" } }],
   ["/888?", { name: "Iklan A", effective_status: "ACTIVE" }],
+  ["/700?fields=name,campaign_id", { name: "Broad 25-65", campaign_id: "1", campaign: { id: "1", name: "Kampanye 1", objective: "OUTCOME_SALES" } }],
+  ["/as9?", { name: "Sudan · Perempuan", effective_status: "PAUSED", campaign: { id: "1", name: "Kampanye 1" } }],
 ];
 
 let gw: FakeSheetsGateway;
@@ -185,6 +187,33 @@ describe("susunKartuMeta", () => {
     k = await susunKartuMeta(d, tugasMeta("jeda iklan"), program);
     expect(k).toMatchObject({ jenis: "jeda iklan", target: null });
     expect(k.galat.join(" ")).toContain("mati");
+  });
+
+  it("iklan baru dengan ad set baru: rencana dari acuan; ad set Meta hanya dibaca setelah dibuat", async () => {
+    const r: RincianIklanBaru = {
+      ...iklan(),
+      adsetId: "",
+      adsetBaru: {
+        kampanyeId: "1", acuanAdsetId: "700", nama: "Sudan · Perempuan", umurMin: 35, umurMaks: 54, gender: "wanita",
+        penempatan: "otomatis", anggaranHarian: 50000, alasan: "a",
+      },
+    };
+    const a = await d.aksi.simpanRencana({ tugasId: "tgs_meta", programId: "sudan", jenis: "iklan baru", rincian: r });
+    const p = { ...program, budgetIklan: 1000000, tanggalMulaiIklan: "2026-12-01" };
+    let k = await susunKartuMeta(d, tugasMeta("iklan baru"), p);
+    if (k.jenis !== "iklan baru") throw new Error("jenis");
+    expect(k.adset).toBeNull();
+    expect(k.adsetBaru).toEqual({
+      rincian: r.adsetBaru, kampanye: "Kampanye 1", objective: "OUTCOME_SALES", acuan: "Broad 25-65", mataUang: "IDR",
+      sisaBudgetProgram: 700000,
+    });
+    expect(k.galat).toEqual([]);
+    expect(fetchMock.mock.calls.some(([u]) => decodeURIComponent(String(u)).includes("/as9?"))).toBe(false);
+
+    await d.aksi.ubah(a.id, { status: "disiapkan", meta: { creativeId: "cr1", adsetBaruId: "as9", adId: "ad1" } });
+    k = await susunKartuMeta(d, tugasMeta("iklan baru"), p);
+    if (k.jenis !== "iklan baru") throw new Error("jenis");
+    expect(k.adset).toEqual({ nama: "Sudan · Perempuan", status: "PAUSED", kampanye: "Kampanye 1" });
   });
 
   it("ubah anggaran: tempat dan usulan; sisa budget dari hitungBudget atau null", async () => {
