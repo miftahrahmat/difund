@@ -141,6 +141,18 @@ describe("pratinjau", () => {
     expect(src).toBe("https://www.facebook.com/ads/api/preview_iframe.php?d=1&t=2");
     expect(spy.mock.calls[0][0] as string).toContain("C1/previews?ad_format=MOBILE_FEED_STANDARD");
   });
+  it("subdomain facebook.com lain (business) diterima", async () => {
+    const spy = fake(json({ data: [{ body: '<iframe src="https://business.facebook.com/ads/api/preview_iframe.php?d=1"></iframe>' }] }));
+    await expect(pratinjau("C1", "INSTAGRAM_STORY", spy as unknown as typeof fetch)).resolves.toBe(
+      "https://business.facebook.com/ads/api/preview_iframe.php?d=1",
+    );
+  });
+  it("host mirip facebook ditolak dan disebut di pesan", async () => {
+    const spy = fake(json({ data: [{ body: '<iframe src="https://evilfacebook.com/x"></iframe>' }] }));
+    await expect(pratinjau("C1", "INSTAGRAM_STORY", spy as unknown as typeof fetch)).rejects.toThrow(
+      "Meta API: alamat pratinjau tidak dipercaya (evilfacebook.com)",
+    );
+  });
   it("host lain ditolak", async () => {
     const spy = fake(json({ data: [{ body: '<iframe src="https://evil.example.com/x"></iframe>' }] }));
     await expect(
