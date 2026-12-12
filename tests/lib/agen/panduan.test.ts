@@ -152,4 +152,11 @@ describe("PANDUAN", () => {
       '409 dengan pesan "Akun Google belum tersambung" atau "Difund belum punya izin Google Drive": berhenti mengerjakan konten gambar dan laporkan di akhir sesi; pemilik perlu masuk ulang.',
     );
   });
+  it("memuat SOP desain dengan identitas merek dan zona aman story", () => {
+    expect(PANDUAN).toContain("## SOP desain");
+    expect(PANDUAN).toContain("mengikuti bagian \"SOP desain\"");
+    for (const t of ["#FF7600", "#333333", "Montserrat", "Source Sans Pro", "Pola A", "Pola B", "Pola C", "250 px teratas dan 340 px terbawah", "SOP desain: lolos"]) {
+      expect(PANDUAN).toContain(t);
+    }
+  });
 });

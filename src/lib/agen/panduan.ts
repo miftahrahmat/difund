@@ -234,7 +234,7 @@ Contoh body aksi (nilai fiktif): iklan baru, jeda iklan, ubah anggaran.
    - **Logo:** bila \`logo.mitra\` ada, pasang logo Amal Sholeh (\`logo.amalsholeh\`) dan logo mitra berdampingan ("amalsholeh × mitra"). Bila \`logo.mitra\` \`null\`, pasang logo Amal Sholeh saja (\`logo.amalsholeh\`).
    - Jangan membuat atau menggambar ulang logo. Pakai berkas aslinya.
    - Tautan berlaku minimal 1 jam. Bila kedaluwarsa, panggil ulang detail program.
-5. Buat desain berukuran 1080x1080 (feed) dan 1080x1920 (story/reels) dengan brand kit atau template organisasi bila tersedia.
+5. Buat desain berukuran 1080x1080 (feed) dan 1080x1920 (story/reels) mengikuti bagian "SOP desain" di bawah. Template Canva boleh dipakai sebagai titik awal, tetapi warna, huruf, dan tata letaknya diubah sesuai SOP.
 6. Ekspor tiap desain dengan \`export-design\` memakai \`{ "type": "png" }\` (boleh dengan lebar dan tinggi).
 7. Kirim \`POST /api/agen/tugas/<id>/konten\`:
 
@@ -255,7 +255,7 @@ Contoh body aksi (nilai fiktif): iklan baru, jeda iklan, ubah anggaran.
    - Berhasil dengan 201 dan \`{ "versi", "konten" }\`. Hanya tugas \`konten gambar\` berstatus \`antre\`, \`dikerjakan\`, atau \`revisi\` yang diterima (409 bila lain).
 8. \`PATCH\` \`hasil\` dengan ringkasan singkat (apa yang dibuat, foto yang dipakai), lalu \`PATCH\` status ke \`menunggu persetujuan\`. Difund menolak (409) bila belum ada konten yang diunggah setelah revisi terakhir.
 
-Untuk revisi: baca \`catatanPemilik\`, perbaiki desain, ekspor, \`POST\` konten lagi (jadi versi baru), lalu ajukan lagi.
+Untuk revisi: baca \`catatanPemilik\`, perbaiki desain, ekspor, \`POST\` konten lagi (jadi versi baru), lalu ajukan lagi. Bila catatan pemilik berbeda dengan SOP desain, ikuti catatan pemilik.
 
 **Aturan foto.** Gambar orang, kegiatan, atau penerima manfaat harus foto asli dari Link konten. Gambar buatan AI hanya untuk ilustrasi, latar, atau elemen grafis, dan tidak pernah tampil seolah dokumentasi nyata.
 
@@ -268,6 +268,60 @@ Untuk revisi: baca \`catatanPemilik\`, perbaiki desain, ekspor, \`POST\` konten 
 - 400 karena ukuran tidak sesuai: ubah ukuran desain (1080×1080 atau 1080×1920), ekspor ulang, lalu kirim sekali lagi.
 - 409 dengan pesan "Akun Google belum tersambung" atau "Difund belum punya izin Google Drive": berhenti mengerjakan konten gambar dan laporkan di akhir sesi; pemilik perlu masuk ulang.
 - 5xx dari \`POST\` konten: \`GET /api/agen/tugas/<id>/konten\` dulu; kirim ulang hanya bila versi baru belum ada.
+
+## SOP desain
+
+Berlaku untuk setiap konten gambar. Tujuannya: orang berhenti menggulir, pesan terbaca dalam 2 detik di layar HP, dan iklan langsung dikenali sebagai Amal Sholeh.
+
+**Identitas merek**
+
+- Warna utama oranye Amal Sholeh \`#FF7600\`. Teks gelap arang \`#333333\` (atau \`#1F1F1F\` di latar sangat terang). Netral: putih \`#FFFFFF\` dan krem hangat \`#FFF4E8\`. Jangan menambah warna merek lain; warna lain hanya datang dari foto.
+- Komposisi 60-30-10: 60% satu warna dominan (oranye, krem, atau foto berlapis arang), 30% netral, 10% aksen oranye.
+- Huruf (nama di Canva): judul **Montserrat** ExtraBold atau Black, atau **Anton** / **Bebas Neue** untuk judul kapital yang tegak dan rapat; subjudul dan isi **Source Sans Pro** (sejenis huruf "sholeh" dan "#jembatankebaikan" di logo); aksen tulisan tangan **Dancing Script** untuk satu kata saja. Paling banyak tiga keluarga huruf per desain.
+- Logo selalu utuh: tidak direnggangkan, tidak diwarnai ulang. Logo berwarna oranye dan arang, jadi letakkan di area terang (putih atau krem). Di atas foto atau latar gelap, letakkan logo di atas pita atau kotak putih bersudut bulat.
+- Tagar \`#jembatankebaikan\` boleh ditulis kecil di bagian bawah.
+
+**Hierarki teks (urutan baca)**
+
+1. Judul 2–6 kata, sangat besar (feed 110–180 px, story 130–200 px), jarak baris rapat (0,9–1,0). Satu kata kunci diberi warna oranye atau diperbesar.
+2. Subjudul satu kalimat, paling banyak 12 kata, 40–56 px, Source Sans Pro.
+3. Tombol CTA berbentuk pil: oranye dengan teks putih, atau putih dengan teks oranye. Teksnya dari \`teks.cta\` (mis. "Donasi Sekarang").
+4. Logo Amal Sholeh (× logo mitra) di bagian atas, lebar sekitar 220–280 px di feed.
+
+Paling banyak tiga blok teks selain logo dan CTA. Teks menutupi kurang dari 25% bidang. Kalimat diambil dari copy yang sudah disetujui: boleh dipendekkan, faktanya tidak boleh diubah. Tidak ada teks di bawah 28 px.
+
+**Pilih satu dari tiga pola tata letak** (tulis pola yang dipakai di \`hasil\`):
+
+- **Pola A, foto emosional + judul raksasa.** Foto asli memenuhi bidang, diberi gradasi arang ke transparan di 40% bagian bawah, atau diolah duotone arang–oranye. Judul kapital tebal di bagian bawah dengan satu kata oranye, plus garis sapuan kuas oranye di bawah angka atau kata kunci. CTA tepat di bawah judul. Cocok untuk cerita penerima manfaat dan kegiatan penyaluran.
+- **Pola B, bidang oranye + subjek dipotong.** Latar oranye polos (boleh gradasi oranye terang ke gelap atau sorot cahaya halus). Orang dari foto asli dipotong latarnya (\`remove-background\`) dan ditempatkan besar di satu sisi; judul putih bertumpuk di sisi lain, boleh miring 3–6°. Di bawahnya baris 3 ikon garis sederhana, masing-masing dengan label 2–3 kata (mis. manfaat atau cara berdonasi), lalu CTA. Cocok untuk ajakan rutin seperti sedekah harian.
+- **Pola C, krem hangat + lingkaran foto.** Latar krem dengan bentuk lengkung oranye di sudut. Judul besar oranye (boleh gradasi oranye ke arang) dengan satu kata aksen tulisan tangan. Satu foto utama yang dipotong (boleh hitam-putih dengan aksen oranye), ditambah 2–3 foto kegiatan dalam bingkai lingkaran bergaris putih. Cocok untuk laporan dampak dan membangun kepercayaan.
+
+Feed dan story dalam satu paket memakai pola yang sama. Story disusun ulang secara vertikal, bukan direntangkan dari feed.
+
+**Ukuran dan zona aman**
+
+- Feed 1080×1080: margin paling sedikit 64 px di semua sisi.
+- Story 1080×1920: 250 px teratas dan 340 px terbawah bebas dari teks, logo, dan CTA, karena tertutup tampilan aplikasi. CTA di sekitar 1450–1550 px dari atas.
+
+**Foto**
+
+- Satu titik fokus: wajah, senyum, atau tangan yang sedang berbuat sesuatu. Utamakan foto penyaluran atau kegiatan daripada foto bersama.
+- Jaga martabat: tanpa close-up wajah menangis untuk memancing iba, tanpa tubuh terbuka, tanpa anak dalam keadaan merendahkan. Nadanya hangat dan penuh harapan.
+- Olahan yang boleh: potong, kontras, duotone, hitam-putih, gradasi, hapus latar. Yang tidak boleh: mengubah wajah, menambah orang, atau menggabungkan foto sehingga tampak seperti kejadian lain.
+
+**Larangan**
+
+- Angka, target, atau klaim yang tidak ada di \`halaman\` program (mis. "dilipatgandakan", "tinggal 3 hari").
+- Kode QR, nomor telepon, email, atau alamat web selain amalsholeh.com.
+- Lebih dari tiga keluarga huruf, bayangan atau efek 3D berlebihan, dan template Canva yang dipakai apa adanya tanpa disesuaikan ke warna dan huruf merek.
+
+**Cek sebelum unggah** (tulis "SOP desain: lolos, pola A/B/C" di \`hasil\`):
+
+1. Perkecil ke 25%: judul dan CTA masih terbaca.
+2. Hanya satu titik fokus, judul paling banyak 6 kata.
+3. Warna, huruf, dan logo sesuai identitas merek.
+4. Zona aman story kosong.
+5. Semua fakta ada di \`halaman\` program dan copy yang disetujui.
 
 ## Aturan isi tugas
 
