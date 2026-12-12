@@ -84,13 +84,15 @@ export async function pratinjau(
   const m = /<iframe[^>]*\ssrc="([^"]+)"/.exec(html);
   if (!m) throw new MetaApiError("Meta API: pratinjau tidak memuat iframe");
   const src = m[1].replace(/&amp;/g, "&");
-  let origin = "";
+  let u: URL | null = null;
   try {
-    origin = new URL(src).origin;
+    u = new URL(src);
   } catch {
-    /* tetap kosong */
+    /* tetap null */
   }
-  if (origin !== "https://www.facebook.com")
-    throw new MetaApiError("Meta API: alamat pratinjau tidak dipercaya");
+  // Meta memakai beberapa subdomain facebook.com untuk pratinjau (www, business, …); host lain ditolak.
+  const host = u?.hostname ?? "";
+  const dipercaya = u?.protocol === "https:" && !u.port && (host === "facebook.com" || host.endsWith(".facebook.com"));
+  if (!dipercaya) throw new MetaApiError(`Meta API: alamat pratinjau tidak dipercaya (${host || "tidak terbaca"})`);
   return src;
 }
