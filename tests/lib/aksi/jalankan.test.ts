@@ -585,3 +585,111 @@ describe("arsipkanBilaPerlu", () => {
     expect(meta.fn).not.toHaveBeenCalled();
   });
 });
+
+describe("iklan baru dengan ad set baru", () => {
+  const ACUAN = {
+    name: "Broad 25-65",
+    campaign_id: "2",
+    campaign: { id: "2", name: "K2", objective: "OUTCOME_SALES" },
+    optimization_goal: "OFFSITE_CONVERSIONS",
+    billing_event: "IMPRESSIONS",
+    bid_strategy: "LOWEST_COST_WITHOUT_CAP",
+    promoted_object: { pixel_id: "px", custom_event_type: "PURCHASE" },
+    targeting: { geo_locations: { countries: ["ID"] }, age_min: 25, age_max: 65 },
+  };
+  const RUTE: Rute[] = [
+    { k: "/700?fields=name,campaign_id", res: ACUAN },
+    { m: "POST", k: "act_77/adsets", res: { id: "as9" } },
+    { m: "POST", k: "as9", res: { success: true } },
+    ...RUTE_DASAR,
+  ];
+  const rincian = (): RincianIklanBaru => ({
+    ...rincianIklan(),
+    adsetId: "",
+    adsetBaru: {
+      kampanyeId: "2", acuanAdsetId: "700", nama: "Sudan · Perempuan 35–54", umurMin: 35, umurMaks: 54,
+      gender: "wanita", penempatan: "instagram", anggaranHarian: 75000, alasan: "CPR perempuan 35–54 terendah",
+    },
+  });
+  async function aksiBaru(patch: Partial<Pick<AksiMeta, "meta" | "status" | "pesan">> = {}) {
+    const t = await tugasMeta("iklan baru");
+    let a = await d.repos.aksi.simpanRencana({ tugasId: t.id, programId: "sudan", jenis: "iklan baru", rincian: rincian() });
+    if (Object.keys(patch).length > 0) a = (await d.repos.aksi.ubah(a.id, patch)) as AksiMeta;
+    return { t, a };
+  }
+  beforeEach(() => pasangFetch(RUTE));
+
+  it("siapkan: ad set baru PAUSED dari acuan, lalu iklan PAUSED di ad set itu", async () => {
+    const { t } = await aksiBaru();
+    const a = await siapkanIklan(d, t.id);
+    expect(pathPost()).toEqual(["act_77/adimages", "act_77/adimages", "act_77/adcreatives", "act_77/adsets", "act_77/ads"]);
+    const adset = meta.posts()[3].body;
+    expect(adset.get("status")).toBe("PAUSED");
+    expect(adset.get("campaign_id")).toBe("2");
+    expect(adset.get("name")).toBe("Sudan · Perempuan 35–54");
+    expect(adset.get("daily_budget")).toBe("75000");
+    expect(adset.get("optimization_goal")).toBe("OFFSITE_CONVERSIONS");
+    expect(JSON.parse(adset.get("promoted_object") ?? "{}")).toEqual({ pixel_id: "px", custom_event_type: "PURCHASE" });
+    expect(JSON.parse(adset.get("targeting") ?? "{}")).toEqual({
+      geo_locations: { countries: ["ID"] },
+      age_min: 35,
+      age_max: 54,
+      genders: [2],
+      publisher_platforms: ["instagram"],
+      targeting_automation: { advantage_audience: 0 },
+    });
+    expect(meta.posts()[4].body.get("adset_id")).toBe("as9");
+    expect(a).toMatchObject({ status: "disiapkan", meta: { creativeId: "cr1", adsetBaruId: "as9", adId: "ad1" } });
+  });
+
+  it("gagal membuat iklan: ad set baru tersimpan, coba lagi tanpa ad set ganda", async () => {
+    pasangFetch([{ m: "POST", k: "act_77/ads", res: { error: { message: "Service temporarily unavailable", code: 2 } }, status: 400 }, ...RUTE]);
+    const { t } = await aksiBaru();
+    const a = await siapkanIklan(d, t.id);
+    expect(a).toMatchObject({ status: "gagal", meta: { adsetBaruId: "as9" } });
+    expect(a.pesan).toContain("Buat iklan di ad set: Meta API: Service temporarily unavailable");
+    pasangFetch(RUTE);
+    expect(await siapkanIklan(d, t.id)).toMatchObject({ status: "disiapkan", meta: { adsetBaruId: "as9", adId: "ad1" } });
+    expect(pathPost()).toEqual(["act_77/ads"]);
+  });
+
+  it("galat saat membuat ad set diberi nama langkahnya", async () => {
+    pasangFetch([{ m: "POST", k: "act_77/adsets", res: { error: { message: "Invalid parameter", code: 100 } }, status: 400 }, ...RUTE]);
+    const { t } = await aksiBaru();
+    const a = await siapkanIklan(d, t.id);
+    expect(a.pesan).toBe("Buat ad set baru: Meta API: Invalid parameter (kode 100)");
+    expect(a.meta.adsetBaruId).toBeUndefined();
+    expect(pathPost()).not.toContain("act_77/ads");
+  });
+
+  it("tayangkan: ad set baru ACTIVE dulu, lalu iklan", async () => {
+    const { t } = await aksiBaru({ status: "disiapkan", meta: { creativeId: "cr1", adsetBaruId: "as9", adId: "ad1" } });
+    const a = await tayangkanIklan(d, t.id);
+    expect(meta.posts().map((c) => [c.path, c.body.get("status")])).toEqual([
+      ["as9", "ACTIVE"],
+      ["ad1", "ACTIVE"],
+    ]);
+    expect(a).toMatchObject({ status: "selesai", pesan: "Ad set baru dan iklan ditayangkan (ad set ID as9, iklan ID ad1)" });
+  });
+
+  it("tayangkan tanpa ad set baru tersimpan ditolak", async () => {
+    const { t } = await aksiBaru({ status: "disiapkan", meta: { creativeId: "cr1", adId: "ad1" } });
+    await tolak(tayangkanIklan(d, t.id), "Siapkan iklan di Meta dulu");
+  });
+
+  it("arsip: iklan lalu ad set baru diarsipkan; ad set baru tanpa iklan juga", async () => {
+    const { t } = await aksiBaru({ status: "disiapkan", meta: { creativeId: "cr1", adsetBaruId: "as9", adId: "ad1" } });
+    await arsipkanBilaPerlu(d, t.id);
+    expect(meta.posts().map((c) => [c.path, c.body.get("status")])).toEqual([
+      ["ad1", "ARCHIVED"],
+      ["as9", "ARCHIVED"],
+    ]);
+    expect((await d.repos.aksi.getByTugas(t.id))?.status).toBe("diarsipkan");
+
+    pasangFetch(RUTE);
+    const { t: t2 } = await aksiBaru({ status: "gagal", meta: { creativeId: "cr1", adsetBaruId: "as9" } });
+    await arsipkanBilaPerlu(d, t2.id);
+    expect(pathPost()).toEqual(["as9"]);
+    expect((await d.repos.aksi.getByTugas(t2.id))?.status).toBe("diarsipkan");
+  });
+});

@@ -2,11 +2,12 @@ import type { ConfigRepo } from "../config/repo";
 import { urlTujuanProgram } from "../config/slug";
 import type { Program } from "../config/types";
 import type { KontenRepo } from "../konten/repo";
+import { bacaAcuanAdset } from "../meta/adset";
 import { MetaApiError, getJson, graphUrl } from "../meta/graph";
 import { AnggaranTidakDidukung, bacaMataUang, kampanyeDari, tempatAnggaran, type Level } from "../meta/objek";
 import type { TugasRepo } from "../tugas/repo";
 import type { Tugas } from "../tugas/types";
-import { jenisMeta, jenisRincian, type AksiMeta, type RincianAnggaran, type RincianIklanBaru, type RincianJeda } from "./types";
+import { jenisMeta, jenisRincian, type AdsetBaru, type AksiMeta, type RincianAnggaran, type RincianIklanBaru, type RincianJeda } from "./types";
 
 export class AksiDitolak extends Error {
   constructor(message: string) {
@@ -20,6 +21,8 @@ export type DepsValidasi = { konten: KontenRepo; tugas: TugasRepo; config: Confi
 const HOST_AMALSHOLEH = ["amalsholeh.com", "www.amalsholeh.com"];
 const BUKAN_MILIK_ADSET = "Ad set bukan milik kampanye program ini";
 const BUKAN_MILIK_TARGET = "Target bukan milik kampanye program ini";
+const BUKAN_MILIK_KAMPANYE = "Kampanye bukan milik program ini";
+const ACUAN_BEDA = "Ad set acuan harus berada di kampanye yang sama";
 
 /** Kode 100 = objek tidak ada / tidak bisa dibaca / field tidak cocok (mis. ID salah ketik atau level salah). */
 async function bacaTarget<T>(baca: () => Promise<T>, pesanBukanMilik: string): Promise<T> {
@@ -80,6 +83,10 @@ async function validasiIklanBaru(
   const urlTujuan = r.urlTujuan || urlTujuanProgram(program);
   periksaUrl(urlTujuan, program);
 
+  if (r.adsetBaru) {
+    await validasiAdsetBaru(d, kampanye, r.adsetBaru);
+    return { ...r, urlTujuan };
+  }
   const adset = await bacaTarget(
     async () =>
       (await getJson(
@@ -93,6 +100,19 @@ async function validasiIklanBaru(
     throw new AksiDitolak("Ad set memakai dynamic creative; pilih ad set lain");
   }
   return { ...r, urlTujuan };
+}
+
+/** Kampanye milik program, ad set acuan di kampanye itu, dan anggaran harian sesuai tempat anggaran kampanye. */
+async function validasiAdsetBaru(d: DepsValidasi, kampanye: Set<string>, a: AdsetBaru): Promise<void> {
+  if (!milikProgram(kampanye, a.kampanyeId)) throw new AksiDitolak(BUKAN_MILIK_KAMPANYE);
+  const acuan = await bacaTarget(() => bacaAcuanAdset(a.acuanAdsetId, d.fetchImpl), ACUAN_BEDA);
+  if (acuan.campaignId.trim() !== a.kampanyeId.trim()) throw new AksiDitolak(ACUAN_BEDA);
+  if (acuan.kampanye.anggaranKampanye && a.anggaranHarian !== null) {
+    throw new AksiDitolak("Kampanye ini memakai anggaran kampanye: kosongkan anggaranHarian ad set baru");
+  }
+  if (!acuan.kampanye.anggaranKampanye && a.anggaranHarian === null) {
+    throw new AksiDitolak("Kampanye ini memakai anggaran per ad set: isi anggaranHarian ad set baru");
+  }
 }
 
 async function pastikanTargetMilikProgram(

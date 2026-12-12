@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AksiDitolak, validasiAksi, type DepsValidasi } from "../../../src/lib/aksi/validasi";
-import type { RincianAnggaran, RincianIklanBaru, RincianJeda } from "../../../src/lib/aksi/types";
+import type { AdsetBaru, RincianAnggaran, RincianIklanBaru, RincianJeda } from "../../../src/lib/aksi/types";
 import type { Program } from "../../../src/lib/config/types";
 import { resetEnvCacheForTests } from "../../../src/lib/env";
 import { KontenRepo } from "../../../src/lib/konten/repo";
@@ -28,6 +28,9 @@ function routed(routes: Rute[]) {
 }
 
 const RUTE: Rute[] = [
+  ["/600?fields=name,campaign_id", { name: "Broad", campaign_id: "2", campaign: { id: "2", name: "K2", objective: "OUTCOME_SALES", daily_budget: "50000" }, targeting: { geo_locations: { countries: ["ID"] } } }],
+  ["/601?fields=name,campaign_id", { name: "Broad K1", campaign_id: "1", campaign: { id: "1", name: "K1", objective: "OUTCOME_SALES" }, targeting: { geo_locations: { countries: ["ID"] } } }],
+  ["/602?fields=name,campaign_id", { error: { message: "Unsupported get request", code: 100 } }, 400],
   ["/555?", { campaign_id: "1", is_dynamic_creative: false, name: "AS 1", effective_status: "ACTIVE" }],
   ["/556?", { campaign_id: "9", is_dynamic_creative: false, name: "AS lain", effective_status: "ACTIVE" }],
   ["/557?", { campaign_id: "2", is_dynamic_creative: true, name: "AS dinamis", effective_status: "ACTIVE" }],
@@ -179,6 +182,46 @@ describe("validasiAksi iklan baru", () => {
     const p = validasiAksi(d, tugasMeta("iklan baru"), program, iklan({ adsetId: "500" }));
     await expect(p).rejects.toThrow("Meta API: Service temporarily unavailable");
     await expect(p).rejects.not.toBeInstanceOf(AksiDitolak);
+  });
+});
+
+describe("validasiAksi iklan baru dengan ad set baru", () => {
+  const baru = (o: Partial<AdsetBaru> = {}): RincianIklanBaru =>
+    iklan({
+      adsetId: "",
+      adsetBaru: {
+        kampanyeId: "2", acuanAdsetId: "600", nama: "Sudan · Perempuan 35–54", umurMin: 35, umurMaks: 54,
+        gender: "wanita", penempatan: "otomatis", anggaranHarian: null, alasan: "a", ...o,
+      },
+    });
+  it("sah: kampanye milik program, acuan di kampanye itu, anggaran kampanye; hanya GET", async () => {
+    const r = await validasiAksi(d, tugasMeta("iklan baru"), program, baru());
+    expect(r).toMatchObject({ adsetId: "", urlTujuan: "https://www.amalsholeh.com/sudan-bantu" });
+    expect(semuaGet()).toBe(true);
+  });
+  it("kampanye anggaran per ad set wajib anggaranHarian", async () => {
+    await expect(
+      validasiAksi(d, tugasMeta("iklan baru"), program, baru({ kampanyeId: "1", acuanAdsetId: "601", anggaranHarian: 50000 })),
+    ).resolves.toBeTruthy();
+    await tolak(
+      validasiAksi(d, tugasMeta("iklan baru"), program, baru({ kampanyeId: "1", acuanAdsetId: "601" })),
+      "Kampanye ini memakai anggaran per ad set: isi anggaranHarian ad set baru",
+    );
+  });
+  it("kampanye beranggaran kampanye menolak anggaranHarian", async () => {
+    await tolak(
+      validasiAksi(d, tugasMeta("iklan baru"), program, baru({ anggaranHarian: 50000 })),
+      "Kampanye ini memakai anggaran kampanye: kosongkan anggaranHarian ad set baru",
+    );
+  });
+  it("kampanye di luar program ditolak tanpa membaca Meta", async () => {
+    await tolak(validasiAksi(d, tugasMeta("iklan baru"), program, baru({ kampanyeId: "9" })), "Kampanye bukan milik program ini");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it("acuan di kampanye lain atau tidak terbaca ditolak", async () => {
+    const pesan = "Ad set acuan harus berada di kampanye yang sama";
+    await tolak(validasiAksi(d, tugasMeta("iklan baru"), program, baru({ acuanAdsetId: "601" })), pesan);
+    await tolak(validasiAksi(d, tugasMeta("iklan baru"), program, baru({ acuanAdsetId: "602" })), pesan);
   });
 });
 
