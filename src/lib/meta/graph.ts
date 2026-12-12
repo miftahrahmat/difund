@@ -24,10 +24,8 @@ export function sumAction(list: Action[] | undefined, type: string): number {
     .reduce((acc, a) => acc + num(a.value), 0);
 }
 
-export async function getJson(url: string, fetchImpl: typeof fetch): Promise<unknown> {
-  const res = await fetchWithRetry(fetchImpl, url, {
-    headers: { Authorization: `Bearer ${getEnv().META_ACCESS_TOKEN}` },
-  });
+/** Baca respons Graph: galat Meta, non-JSON, atau !ok menjadi MetaApiError. */
+async function bacaRespons(res: Response): Promise<unknown> {
   let body: unknown;
   try {
     body = await res.json();
@@ -47,6 +45,34 @@ export async function getJson(url: string, fetchImpl: typeof fetch): Promise<unk
   if (!res.ok)
     throw new MetaApiError(`Meta API: permintaan gagal (HTTP ${res.status})`);
   return body;
+}
+
+export async function getJson(url: string, fetchImpl: typeof fetch): Promise<unknown> {
+  const res = await fetchWithRetry(fetchImpl, url, {
+    headers: { Authorization: `Bearer ${getEnv().META_ACCESS_TOKEN}` },
+  });
+  return bacaRespons(res);
+}
+
+/** POST form-urlencoded ke Graph. Tanpa retry: tulisan tidak boleh terkirim ganda. */
+export async function postForm(
+  path: string,
+  form: Record<string, string>,
+  fetchImpl: typeof fetch,
+): Promise<unknown> {
+  const env = getEnv();
+  const res = await fetchImpl(
+    `https://graph.facebook.com/${env.META_API_VERSION}/${path}`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${env.META_ACCESS_TOKEN}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: new URLSearchParams(form).toString(),
+    },
+  );
+  return bacaRespons(res);
 }
 
 export async function getAll<T>(url: string, fetchImpl: typeof fetch): Promise<T[]> {
