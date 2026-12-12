@@ -38,3 +38,10 @@ export function attentionLogs(logs: LogEntry[], now: Date): LogEntry[] {
       new Date(l.waktu).getTime() >= weekAgo,
   );
 }
+
+/** Entri Log terbaru per program dari tarikan data saja (log aksi Meta bukan tarikan). Log terurut terbaru dulu. */
+export function tarikanTerakhir(logs: LogEntry[]): Map<string, LogEntry> {
+  const per = new Map<string, LogEntry>();
+  for (const l of logs) if (l.jenis !== "meta" && !per.has(l.programId)) per.set(l.programId, l);
+  return per;
+}

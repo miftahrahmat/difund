@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../src/auth", () => ({ auth: vi.fn() }));
 vi.mock("../../src/lib/tugas/createRepo", () => ({ createKerjaRepo: vi.fn() }));
@@ -212,5 +212,85 @@ describe("galat lain", () => {
       expect(JSON.stringify(r)).not.toContain("SECRET123");
       expect(JSON.stringify(r)).not.toContain("1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789");
     }
+  });
+});
+
+describe("tugas Meta: iklan PAUSED diarsipkan dulu saat revisi atau batal", () => {
+  let fetchMock: ReturnType<typeof vi.fn>;
+  const pasangFetch = (body: unknown, status = 200) => {
+    fetchMock = vi.fn(async () => new Response(JSON.stringify(body), { status }));
+    vi.stubGlobal("fetch", fetchMock);
+  };
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  async function iklanDisiapkan() {
+    const [t] = await repos.tugas.createMany([
+      {
+        keputusanId: "kep_x", indukId: "", programId: "sudan", jenis: "iklan baru", peran: "pengelola iklan",
+        judul: "Iklan", isi: "", status: "menunggu persetujuan",
+      },
+    ]);
+    const a = await repos.aksi.simpanRencana({
+      tugasId: t.id,
+      programId: "sudan",
+      jenis: "iklan baru",
+      rincian: { kontenTugasId: "tgs_k", versi: 1, adsetId: "555", namaIklan: "Iklan", urlTujuan: "", cta: "DONATE_NOW" },
+    });
+    await repos.aksi.ubah(a.id, { status: "disiapkan", meta: { creativeId: "cr1", adId: "ad1" } });
+    return t;
+  }
+  const panggilanArsip = () =>
+    fetchMock.mock.calls.map(([u, init]) => [
+      new URL(String(u)).pathname.split("/").pop(),
+      (init as RequestInit).method,
+      new URLSearchParams(String((init as RequestInit).body)).get("status"),
+    ]);
+
+  it("mintaRevisiTugas: POST <adId> status=ARCHIVED, aksi diarsipkan, tugas revisi", async () => {
+    pasangFetch({ success: true });
+    const t = await iklanDisiapkan();
+    expect(await mintaRevisiTugas(t.id, "Ganti ad set")).toEqual({ ok: true });
+    expect(panggilanArsip()).toEqual([["ad1", "POST", "ARCHIVED"]]);
+    expect((await repos.aksi.getByTugas(t.id))?.status).toBe("diarsipkan");
+    expect((await repos.tugas.get(t.id))?.status).toBe("revisi");
+  });
+
+  it("batalkanTugas: arsip dulu, lalu dibatalkan", async () => {
+    pasangFetch({ success: true });
+    const t = await iklanDisiapkan();
+    expect(await batalkanTugas(t.id)).toEqual({ ok: true });
+    expect(panggilanArsip()).toEqual([["ad1", "POST", "ARCHIVED"]]);
+    expect((await repos.aksi.getByTugas(t.id))?.status).toBe("diarsipkan");
+    expect((await repos.tugas.get(t.id))?.status).toBe("dibatalkan");
+  });
+
+  it("pengarsipan gagal → galat jelas, tugas dan aksi tidak berubah", async () => {
+    pasangFetch({ error: { message: "Permissions error", code: 200 } }, 400);
+    const t = await iklanDisiapkan();
+    for (const r of [await mintaRevisiTugas(t.id, "Ganti ad set"), await batalkanTugas(t.id)]) {
+      expect(r).toEqual({ ok: false, error: "Gagal mengarsipkan iklan di Meta: Meta API: Permissions error" });
+    }
+    expect((await repos.tugas.get(t.id))?.status).toBe("menunggu persetujuan");
+    expect((await repos.aksi.getByTugas(t.id))?.status).toBe("disiapkan");
+  });
+
+  it("revisi tanpa catatan ditolak sebelum menyentuh Meta", async () => {
+    pasangFetch({ success: true });
+    const t = await iklanDisiapkan();
+    expect(await mintaRevisiTugas(t.id, "  ")).toEqual({ ok: false, error: "Catatan revisi wajib diisi" });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect((await repos.aksi.getByTugas(t.id))?.status).toBe("disiapkan");
+  });
+
+  it("tugas Meta tetap tidak bisa disetujui lewat tombol Setujui biasa, tanpa panggilan Meta", async () => {
+    pasangFetch({ success: true });
+    const t = await iklanDisiapkan();
+    expect(await setujuiTugas(t.id)).toEqual({
+      ok: false,
+      error: "Tugas Meta disetujui lewat tombol di kartu, bukan tombol Setujui",
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

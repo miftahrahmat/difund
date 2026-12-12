@@ -3,12 +3,15 @@
 import { revalidatePath } from "next/cache";
 import { auth } from "../../../auth";
 import { isOwner } from "../../../lib/auth/isOwner";
+import { arsipkanBilaPerlu } from "../../../lib/aksi/jalankan";
+import { jenisMeta } from "../../../lib/aksi/types";
 import { getEnv } from "../../../lib/env";
 import { safeMessage } from "../../../lib/safeMessage";
 import {
   AlurTidakBoleh,
   buatKeputusanPemilik,
   konfirmasiKeputusan,
+  periksaUbahStatusPemilik,
   tolakKeputusan,
   ubahStatusTugasPemilik,
   type Repos,
@@ -74,9 +77,30 @@ export async function tolakKeputusanAction(id: string): Promise<ActionResult> {
   });
 }
 
+/**
+ * Tugas Meta yang direvisi atau dibatalkan: iklan PAUSED yang sudah dibuat diarsipkan dulu di Meta.
+ * Aturan status dan catatan diperiksa sebelumnya. Mengembalikan pesan galat bila pengarsipan gagal
+ * (tidak ada yang berubah), atau null bila boleh lanjut.
+ */
+async function arsipkanIklanDulu(r: Repos, id: string, ke: TugasStatus, catatan?: string): Promise<string | null> {
+  if (ke !== "revisi" && ke !== "dibatalkan") return null;
+  const t = await r.tugas.get(id);
+  if (!t || !jenisMeta(t.jenis)) return null;
+  periksaUbahStatusPemilik(t, ke, catatan);
+  try {
+    await arsipkanBilaPerlu({ repos: r, fetchImpl: fetch, now: () => new Date() }, id);
+  } catch (e) {
+    if (e instanceof AlurTidakBoleh) throw e;
+    return `Gagal mengarsipkan iklan di Meta: ${safeMessage(e)}`;
+  }
+  return null;
+}
+
 async function ubahTugas(id: string, ke: TugasStatus, catatan?: string): Promise<ActionResult> {
   if (!(await pemilik())) return { ok: false, error: "Belum login" };
   return jalankan(async (r) => {
+    const galatArsip = await arsipkanIklanDulu(r, id, ke, catatan);
+    if (galatArsip) return { ok: false, error: galatArsip };
     const hasil = await ubahStatusTugasPemilik(r, id, ke, catatan);
     if (!hasil) return { ok: false, error: TIDAK_ADA };
     // pembatalan induk ikut membatalkan sub-tugas: segarkan semua halaman /tugas

@@ -19,7 +19,7 @@ import { combineDays, loadProgramMonth, type ProgramMonth } from "../../lib/repo
 import { LoadError } from "../../components/loadError";
 import { DailyChart } from "../../components/DailyChart";
 import { CardHeader, Chip, IconTile, Kpi, KpiGroup, card, td, th, type Tone } from "../../components/ui";
-import { attentionLogs, scheduledRunMissing } from "./attention";
+import { attentionLogs, scheduledRunMissing, tarikanTerakhir } from "./attention";
 
 export const dynamic = "force-dynamic";
 
@@ -76,8 +76,7 @@ export default async function Beranda() {
   const nama = (id: string) =>
     id === "-" ? "Semua program" : (programs.find((p) => p.id === id)?.nama ?? id);
 
-  const lastPer = new Map<string, LogEntry>();
-  for (const l of logs) if (!lastPer.has(l.programId)) lastPer.set(l.programId, l);
+  const lastPer = tarikanTerakhir(logs);
   const perhatian = attentionLogs(logs, now);
   const missed = scheduledRunMissing(logs, now);
   const nPerhatian = perhatian.length + (missed ? 1 : 0);
@@ -167,7 +166,7 @@ export default async function Beranda() {
                   <Chip status={l.status} />
                 </div>
                 <p className="text-xs text-muted">
-                  {fmtWaktu(l.waktu)} · {l.tanggalMulai} s/d {l.tanggalSelesai}
+                  {fmtWaktu(l.waktu)} · {l.jenis === "meta" ? "Aksi Meta" : `${l.tanggalMulai} s/d ${l.tanggalSelesai}`}
                 </p>
                 <p className="mt-1 break-words text-red-700">{l.pesan}</p>
               </div>

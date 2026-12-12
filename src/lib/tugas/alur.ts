@@ -202,6 +202,28 @@ export async function ubahTugasAgen(
 }
 
 /**
+ * Aturan perubahan status oleh pemilik, tanpa menulis apa pun. Mengembalikan catatan revisi yang sudah dirapikan
+ * ("" bila bukan revisi). Dipakai juga sebelum mengarsipkan iklan Meta agar iklan tidak diarsipkan untuk
+ * perubahan yang akan ditolak.
+ */
+export function periksaUbahStatusPemilik(
+  cur: Pick<Tugas, "status" | "jenis">,
+  ke: TugasStatus,
+  catatan?: string,
+  opsi?: { olehEksekusiMeta?: boolean },
+): string {
+  if (!bolehPemilikUbahStatus(cur.status, ke)) throw new AlurTidakBoleh("Perubahan status tidak diizinkan");
+  if (ke === "disetujui" && jenisMeta(cur.jenis) && opsi?.olehEksekusiMeta !== true) {
+    throw new AlurTidakBoleh("Tugas Meta disetujui lewat tombol di kartu, bukan tombol Setujui");
+  }
+  if (ke !== "revisi") return "";
+  const catatanRevisi = (catatan ?? "").trim();
+  if (catatanRevisi.length === 0) throw new AlurTidakBoleh("Catatan revisi wajib diisi");
+  if (catatanRevisi.length > 1000) throw new AlurTidakBoleh("Catatan revisi maksimal 1000 karakter");
+  return catatanRevisi;
+}
+
+/**
  * `catatan` = catatan revisi (wajib untuk revisi). `opsi.catatan` masuk riwayat saat disetujui.
  * Tugas Meta hanya bisa disetujui oleh eksekusi aksi (`opsi.olehEksekusiMeta`), bukan tombol Setujui biasa.
  */
@@ -214,16 +236,7 @@ export async function ubahStatusTugasPemilik(
 ): Promise<Tugas | null> {
   const cur = await r.tugas.get(id);
   if (!cur) return null;
-  if (!bolehPemilikUbahStatus(cur.status, ke)) throw new AlurTidakBoleh("Perubahan status tidak diizinkan");
-  if (ke === "disetujui" && jenisMeta(cur.jenis) && opsi?.olehEksekusiMeta !== true) {
-    throw new AlurTidakBoleh("Tugas Meta disetujui lewat tombol di kartu, bukan tombol Setujui");
-  }
-  let catatanRevisi = "";
-  if (ke === "revisi") {
-    catatanRevisi = (catatan ?? "").trim();
-    if (catatanRevisi.length === 0) throw new AlurTidakBoleh("Catatan revisi wajib diisi");
-    if (catatanRevisi.length > 1000) throw new AlurTidakBoleh("Catatan revisi maksimal 1000 karakter");
-  }
+  const catatanRevisi = periksaUbahStatusPemilik(cur, ke, catatan, opsi);
   const baru = await r.tugas.update(id, {
     status: ke,
     catatanPemilik: ke === "revisi" ? catatanRevisi : undefined,
