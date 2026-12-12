@@ -38,4 +38,23 @@ describe("parseKontenAgen", () => {
     b.teks.utama = "hubungi a@b.com";
     expect(parseKontenAgen(b)).toEqual({ ok: false, error: "Isi tidak boleh memuat email atau nomor telepon" });
   });
+  it("menerima berkas base64 tanpa urlEkspor", () => {
+    const b = { ...ok(), gambar: [{ berkas: Buffer.from("isi").toString("base64"), ukuran: "1080x1920" }] };
+    expect(parseKontenAgen(b)).toMatchObject({ ok: true, data: { gambar: [{ ukuran: "1080x1920", tautanDesain: "" }] } });
+  });
+  it.each([
+    ["tanpa berkas dan urlEkspor", { ukuran: "1080x1080" }],
+    ["berkas dan urlEkspor sekaligus", { berkas: "aXNp", urlEkspor: "https://export-download.canva.com/a.png", ukuran: "1080x1080" }],
+  ])("menolak gambar %s", (_n, g) => {
+    expect(parseKontenAgen({ ...ok(), gambar: [g] })).toEqual({
+      ok: false,
+      error: "Isi tepat satu: berkas (base64 PNG/JPEG) atau urlEkspor",
+    });
+  });
+  it("menolak berkas yang bukan base64", () => {
+    expect(parseKontenAgen({ ...ok(), gambar: [{ berkas: "bukan base64!", ukuran: "1080x1080" }] })).toEqual({
+      ok: false,
+      error: "Berkas harus berupa base64",
+    });
+  });
 });

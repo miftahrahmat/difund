@@ -122,4 +122,14 @@ describe("simpanKonten", () => {
     const hasil = await simpanKonten({ repos: r, drive, fetchImpl: f }, t.id, input());
     expect(hasil!.versi).toBe(3);
   });
+  it("berkas base64 disimpan tanpa fetch", async () => {
+    const t = await tugas();
+    const f = vi.fn();
+    const hasil = await simpanKonten({ repos: r, drive, fetchImpl: f as never }, t.id, {
+      ...input(),
+      gambar: [{ berkas: png(1080, 1080).toString("base64"), ukuran: "1080x1080", tautanDesain: "" }],
+    });
+    expect(f).not.toHaveBeenCalled();
+    expect(hasil!.konten.map((k) => k.namaFile)).toEqual(["v1-1080x1080-1.png"]);
+  });
 });

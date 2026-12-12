@@ -13,6 +13,9 @@ import { createKerjaRepo } from "../../../../../../lib/tugas/createRepo";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+/** Sampai 4 gambar base64 (maks 8 MB tiap gambar) ditambah teks. */
+const MAKS_BODY_KONTEN = 48_000_000;
+
 const bad = (message: string, status = 400) => NextResponse.json({ error: message }, { status });
 
 export async function GET(
@@ -43,7 +46,7 @@ export async function POST(
   const denied = agentGuard(request);
   if (denied) return denied;
 
-  const body = await bacaBodyJson(request);
+  const body = await bacaBodyJson(request, MAKS_BODY_KONTEN);
   if (!body.ok) return body.response;
   const parsed = parseKontenAgen(body.value);
   if (!parsed.ok) return bad(parsed.error);

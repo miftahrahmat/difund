@@ -179,7 +179,7 @@ Dipakai bila prompt sesi berbunyi "jalankan bagian Pekerja". Urutannya: Memprose
    - \`umum\` yang sudah punya sub-tugas: jangan pecah ulang. Kalau semua sub-tugas \`disetujui\` atau \`dibatalkan\` dan minimal satu \`disetujui\`, tulis ringkasan di \`hasil\` dan \`PATCH\` ke \`menunggu persetujuan\`. Bila semua sub-tugas \`dibatalkan\`, tulis catatan di \`hasil\` dan \`PATCH\` ke \`menunggu persetujuan\` agar pemilik yang memutuskan. Kalau belum, biarkan dan catat di ringkasan akhir sebagai "dilewati: menunggu sub-tugas".
    - \`umum\` berstatus \`revisi\`: baca \`catatanPemilik\`, sesuaikan atau tambah sub-tugas dalam batas 10 (jangan pernah menduplikasi \`judul\` sub-tugas yang sudah ada), lalu lanjutkan seperti butir di atas. \`hasil\` baru harus menjawab \`catatanPemilik\`; kalau perlu pekerjaan baru, tambahkan sub-tugas dulu.
    - Sub-tugas boleh berjenis \`brief\`, \`copy\`, \`konten gambar\` (peran \`desainer\`), atau \`storyboard video\`; ditambah \`iklan baru\` (peran \`pengelola iklan\`) setelah sub-tugas \`konten gambar\`. Bila keputusan memerlukan gambar, buat sub-tugas \`konten gambar\` berperan \`desainer\` SETELAH sub-tugas \`brief\` dan \`copy\` dibuat, dan kerjakan di sesi yang sama begitu brief dan copy selesai. Bila keputusan memerlukan iklan baru, buat sub-tugas \`iklan baru\` (peran \`pengelola iklan\`) SETELAH sub-tugas \`konten gambar\`. Jeda iklan dan ubah anggaran bisa datang dari \`rencana\` keputusan atau kamu buat sebagai sub-tugas \`jeda iklan\` atau \`ubah anggaran\` (peran \`pengelola iklan\`); kerjakan dengan bagian "Menyiapkan aksi Meta". Saat menulis ringkasan akhir ke \`hasil\` induk, catatan kebutuhan gambar atau Meta tetap ditulis di \`hasil\` induk.
-   - \`brief\`, \`copy\`, \`storyboard video\` (baca bagian "Info program" lebih dulu untuk fakta program; berstatus \`antre\`, \`dikerjakan\` sisa sesi sebelumnya, atau \`revisi\`): ubah ke \`dikerjakan\` bila belum, tulis hasil dalam Markdown di \`hasil\` (maks 20000 karakter), lalu \`PATCH\` ke \`menunggu persetujuan\`. Untuk \`revisi\`, baca \`catatanPemilik\` dan perbaiki \`hasil\`.
+   - \`brief\`, \`copy\`, \`storyboard video\` (baca bagian "Info program" lebih dulu untuk fakta program; berstatus \`antre\`, \`dikerjakan\` sisa sesi sebelumnya, atau \`revisi\`): ubah ke \`dikerjakan\` bila belum, tulis hasil dalam Markdown di \`hasil\` (maks 20000 karakter), lalu \`PATCH\` ke \`menunggu persetujuan\`. \`brief\` dan \`copy\` wajib mengikuti bagian "SOP copywriting" (hook, sudut emosi, dan cek sebelum kirim). Untuk \`revisi\`, baca \`catatanPemilik\` dan perbaiki \`hasil\`.
    - \`konten gambar\` (berstatus \`antre\`, \`dikerjakan\`, atau \`revisi\`): kerjakan dengan bagian "Mengerjakan konten gambar".
    - \`iklan baru\`, \`jeda iklan\`, \`ubah anggaran\` (peran \`pengelola iklan\`): kerjakan dengan bagian "Menyiapkan aksi Meta".
 3. Sub-tugas (\`brief\`, \`copy\`, \`konten gambar\`, \`storyboard video\`) yang kamu buat di sesi ini kerjakan langsung di sesi yang sama, sebelum pindah ke tugas berikutnya. Setelah daftar selesai, ulangi langkah 1 satu kali dan proses tugas baru yang muncul (hanya sekali).
@@ -230,32 +230,81 @@ Contoh body aksi (nilai fiktif): iklan baru, jeda iklan, ubah anggaran.
 1. \`PATCH\` status tugas ke \`dikerjakan\`.
 2. Baca brief dan copy dari sub-tugas saudara: \`GET /api/agen/tugas/<indukId>\` lalu ambil \`hasil\` dari sub-tugas \`brief\` dan \`copy\` di \`subTugas\` (bila tidak ada sub-tugas \`brief\`, pakai \`isi\` tugas induk). Lalu baca detail program lewat \`GET /api/agen/program/<id>\`.
 3. Pilih foto dari \`foto\` yang sesuai brief. Catat nama berkasnya.
-4. Unggah foto dan logo ke Canva dengan \`upload-asset-from-url\` (isi nama dan \`url\` dari Difund).
-   - **Logo:** bila \`logo.mitra\` ada, pasang logo Amal Sholeh (\`logo.amalsholeh\`) dan logo mitra berdampingan ("amalsholeh × mitra"). Bila \`logo.mitra\` \`null\`, pasang logo Amal Sholeh saja (\`logo.amalsholeh\`).
-   - Jangan membuat atau menggambar ulang logo. Pakai berkas aslinya.
-   - Tautan berlaku minimal 1 jam. Bila kedaluwarsa, panggil ulang detail program.
-5. Buat desain berukuran 1080x1080 (feed) dan 1080x1920 (story/reels) mengikuti bagian "SOP desain" di bawah. Template Canva boleh dipakai sebagai titik awal, tetapi warna, huruf, dan tata letaknya diubah sesuai SOP.
-6. Ekspor tiap desain dengan \`export-design\` memakai \`{ "type": "png" }\` (boleh dengan lebar dan tinggi).
-7. Kirim \`POST /api/agen/tugas/<id>/konten\`:
+4. Siapkan kit desain di folder kerja baru. Kit berisi kanvas HTML, huruf merek, skrip render, dan pemotong latar foto; semuanya diambil dari Difund (sesi ini tidak bisa membuka situs lain). Jangan memakai Canva.
 
-\`\`\`json
-{
-  "gambar": [
-    { "urlEkspor": "<URL dari export-design>", "ukuran": "1080x1080", "tautanDesain": "<URL edit desain Canva>" },
-    { "urlEkspor": "<URL dari export-design>", "ukuran": "1080x1920", "tautanDesain": "<URL edit desain Canva>" }
-  ],
-  "teks": { "utama": "...", "judul": "...", "deskripsi": "...", "cta": "..." },
-  "fotoDipakai": ["nama-berkas-foto.jpg"]
-}
+\`\`\`bash
+mkdir -p desain && cd desain
+B=https://indit.amalsholeh.com/aset/desain
+curl -sSf $B/berkas.txt | while read -r f; do mkdir -p "$(dirname "$f")"; curl -sSfo "$f" "$B/$f"; done
+curl -sSfo logo-amalsholeh.png "<logo.amalsholeh>"
+curl -sSfo foto.jpg "<foto[].url yang dipilih>"
 \`\`\`
 
-   - \`gambar\`: 1–4 item. \`ukuran\` hanya \`1080x1080\` atau \`1080x1920\`. \`urlEkspor\` harus dari \`export-design\` (host export-download.canva.com), PNG atau JPEG, maksimal 8 MB, dan piksel persis sama dengan \`ukuran\`.
+   - **Logo:** bila \`logo.mitra\` ada, unduh juga sebagai \`logo-mitra.png\` dan isi \`logoMitra\`, sehingga kanvas memasang logo Amal Sholeh (\`logo.amalsholeh\`) dan logo mitra berdampingan ("amalsholeh × mitra"). Bila \`logo.mitra\` \`null\`, logo Amal Sholeh saja.
+   - Jangan membuat atau menggambar ulang logo. Pakai berkas aslinya.
+   - Tautan foto dan logo mitra berlaku minimal 1 jam. Bila kedaluwarsa, panggil ulang detail program.
+5. Potong latar foto utama: \`python3 potong.py foto.jpg subjek\`. Hasilnya \`subjek.png\`, \`subjek-pangkas.png\`, dan \`subjek-cek.jpg\`. **Lihat \`subjek-cek.jpg\`.** Pakai potongan (isi \`subjek: "subjek.png"\`) hanya bila orangnya utuh dan tepinya bersih; bila potongan memakan sebagian tubuh, menyisakan latar, skrip mencetak \`MASALAH\`, atau skrip gagal dijalankan, kosongkan \`subjek\` dan pilih pola \`poster\` atau \`monokrom\`. Foto kerumunan dari jauh biasanya gagal; foto 1–4 orang setengah badan biasanya berhasil.
+6. Pilih pola dari bagian "SOP desain" di bawah, lalu tulis \`data.js\` di folder yang sama. Kanvas menyusun desain 1080x1080 (feed) dan 1080x1920 (story/reels) sendiri; kamu mengisi data:
+
+\`\`\`js
+window.DESAIN = {
+  pola: "poster",                 // poster | oranye | editorial | monokrom
+  nuansa: "terang",               // terang (bawaan) | gelap: gelap HANYA untuk kemanusiaan/bencana/darurat
+  foto: "foto.jpg",
+  subjek: "subjek.png",           // hasil potong.py; kosongkan bila potongan jelek
+  warnaFoto: "",                  // kosongkan untuk bawaan pola; pilihan: asli, cerah, hangat, oranye-muda, duoton, hitamputih, oranye
+  fokus: "50% 35%",               // titik fokus foto (x% y%)
+  perbesar: 1,                    // 1–2; perbesar foto ke arah fokus untuk menggeser orang menjauh dari teks
+  judul: [                        // 2–5 baris; tiap baris satu gaya
+    { teks: "Sedekah kecilmu setiap subuh", gaya: "kecil" },
+    { teks: "Jadi *cahaya*", gaya: "besar" },
+    { teks: "bagi penghafal", gaya: "kecil" },
+    { teks: "Al-Qur'an", gaya: "serif", warna: "oranye" }
+  ],
+  subjudul: "Mulai Rp1.000, otomatis tiap subuh.", // satu kalimat, maks 14 kata
+  cta: "Donasi Sekarang",         // sama dengan teks.cta
+  label: "Sedekah Subuh",         // pola poster: label di kiri tombol, boleh kosong
+  situs: "amalsholeh.com",        // boleh kosong
+  pojok: "Setiap|Subuh",          // pola poster: dua kata di pojok kanan atas, boleh kosong
+  aksen: "",                      // pola editorial: frasa tulisan tangan, 2–3 kata
+  fotoKecil: [],                  // pola editorial: 0–3 foto kegiatan lain (nama berkas)
+  ikon: [],                       // pola monokrom: 0–3 { ikon, label 2 kata }
+  logo: "logo-amalsholeh.png",
+  logoMitra: null,                // "logo-mitra.png" bila ada mitra
+  tagar: true
+};
+\`\`\`
+
+   - **Gaya baris judul:** \`kecil\` (kapital tebal berspasi lebar, untuk kalimat pengantar), \`besar\` (Montserrat Black kapital), \`tebal\` (Montserrat Black huruf apa adanya, cocok huruf kecil semua), \`padat\` (Anton, kapital ramping), \`serif\` (DM Serif Display), \`kuas\` (Kaushan Script, tulisan kuas miring), \`halus\` (Dancing Script). Setiap baris selain \`kuas\`/\`halus\` otomatis diperbesar selebar kolom, jadi **kata pendek di baris sendiri menjadi raksasa**: itulah kontras ukuran yang membuat poster menarik. Pecah kalimat menjadi baris pendek; padukan paling banyak tiga gaya.
+   - **Warna baris:** \`putih\`, \`oranye\`, \`oranye-gelap\`, \`arang\`, \`krem\`, \`gradasi\` (arang ke oranye, untuk pola editorial). \`*kata*\` memberi warna aksen pada satu kata. \`lebar\` (0,3–1) mempersempit satu baris bila terlalu besar.
+   - Pilihan ikon: \`subuh\`, \`mudah\`, \`berkah\`, \`hati\`, \`tangan\`, \`rumah\`, \`kalender\`, \`air\`, \`makan\`, \`buku\`, \`masjid\`, \`orang\`. Foto kecil diunduh seperti foto utama.
+   - Render: \`node render.cjs . 1080x1080 1080x1920\`. Hasilnya \`hasil-1080x1080.png\` dan \`hasil-1080x1920.png\`. Kanvas memeriksa sendiri teks yang terlalu kecil, melebihi kolom, saling bertumpuk, keluar bidang, atau masuk zona aman story, lalu mencetaknya sebagai \`MASALAH\`. \`render.cjs\` juga mengukur **kontras setiap potongan teks terhadap piksel di belakangnya** (minimal 4,5:1 untuk teks biasa, 3:1 untuk teks besar atau tebal) dan mencetak \`MASALAH: Teks "..." kurang terbaca\`. Perbaiki \`data.js\` sampai tidak ada \`MASALAH\`: ganti warna baris (arang di bagian terang, putih di bagian gelap), geser \`fokus\`/\`perbesar\` supaya teks tidak jatuh di bagian foto yang terang atau ramai, atau pilih pola/nuansa lain. Jangan menurunkan ukuran teks untuk menghindari pemeriksaan.
+   - Lalu **lihat kedua gambar** (buka berkasnya dengan alat baca gambar) dan jalankan "Cek sebelum unggah" di SOP. Bila wajah tertutup teks, ubah \`fokus\` dan \`perbesar\`, ganti pola, atau pilih foto lain, lalu render ulang. Bandingkan dua pola bila ragu, dan kirim yang lebih kuat.
+7. Kirim \`POST /api/agen/tugas/<id>/konten\` dengan gambar sebagai base64. Susun body dengan Python supaya tidak melewati batas panjang perintah:
+
+\`\`\`bash
+python3 - <<'EOF' > body.json
+import base64, json
+g = lambda f: base64.b64encode(open(f, "rb").read()).decode()
+print(json.dumps({
+  "gambar": [
+    {"berkas": g("hasil-1080x1080.png"), "ukuran": "1080x1080"},
+    {"berkas": g("hasil-1080x1920.png"), "ukuran": "1080x1920"}
+  ],
+  "teks": {"utama": "...", "judul": "...", "deskripsi": "...", "cta": "..."},
+  "fotoDipakai": ["nama-berkas-foto.jpg"]
+}))
+EOF
+curl -sS -X POST -H "Content-Type: application/json" --data-binary @body.json https://indit.amalsholeh.com/api/agen/tugas/<id>/konten
+\`\`\`
+
+   - \`gambar\`: 1–4 item. \`ukuran\` hanya \`1080x1080\` atau \`1080x1920\`. Tiap item berisi \`"berkas"\` (base64 PNG atau JPEG tanpa baris baru, maksimal 8 MB, piksel persis sama dengan \`ukuran\`).
    - \`teks.utama\` (wajib, maks 2000 karakter), \`teks.judul\` (wajib, maks 255), \`teks.deskripsi\` (opsional, maks 255), \`teks.cta\` (wajib, maks 40).
    - \`fotoDipakai\`: nama berkas foto asli yang dipakai, maks 10. Kosongkan bila tidak ada foto.
    - Berhasil dengan 201 dan \`{ "versi", "konten" }\`. Hanya tugas \`konten gambar\` berstatus \`antre\`, \`dikerjakan\`, atau \`revisi\` yang diterima (409 bila lain).
 8. \`PATCH\` \`hasil\` dengan ringkasan singkat (apa yang dibuat, foto yang dipakai), lalu \`PATCH\` status ke \`menunggu persetujuan\`. Difund menolak (409) bila belum ada konten yang diunggah setelah revisi terakhir.
 
-Untuk revisi: baca \`catatanPemilik\`, perbaiki desain, ekspor, \`POST\` konten lagi (jadi versi baru), lalu ajukan lagi. Bila catatan pemilik berbeda dengan SOP desain, ikuti catatan pemilik.
+Untuk revisi: baca \`catatanPemilik\`, ubah \`data.js\` (atau pola, foto, potongan, dan teksnya), render ulang, \`POST\` konten lagi (jadi versi baru), lalu ajukan lagi. Bila catatan pemilik berbeda dengan SOP desain, ikuti catatan pemilik.
 
 **Aturan foto.** Gambar orang, kegiatan, atau penerima manfaat harus foto asli dari Link konten. Gambar buatan AI hanya untuk ilustrasi, latar, atau elemen grafis, dan tidak pernah tampil seolah dokumentasi nyata.
 
@@ -264,10 +313,85 @@ Untuk revisi: baca \`catatanPemilik\`, perbaiki desain, ekspor, \`POST\` konten 
 **Galat:**
 
 - \`foto\` kosong atau ada \`fotoGalat\`: buat desain tipografi atau ilustrasi saja, dan tulis alasannya di \`hasil\`.
-- 400 dari \`POST\` konten: baca pesannya. Bila tautan ekspor kedaluwarsa atau ditolak, ekspor ulang, lalu kirim sekali lagi.
-- 400 karena ukuran tidak sesuai: ubah ukuran desain (1080×1080 atau 1080×1920), ekspor ulang, lalu kirim sekali lagi.
+- 400 dari \`POST\` konten: baca pesannya, perbaiki berkas atau body, lalu kirim sekali lagi.
+- 400 karena ukuran tidak sesuai: render ulang dengan \`node render.cjs . 1080x1080 1080x1920\`, lalu kirim sekali lagi.
 - 409 dengan pesan "Akun Google belum tersambung" atau "Difund belum punya izin Google Drive": berhenti mengerjakan konten gambar dan laporkan di akhir sesi; pemilik perlu masuk ulang.
 - 5xx dari \`POST\` konten: \`GET /api/agen/tugas/<id>/konten\` dulu; kirim ulang hanya bila versi baru belum ada.
+
+## SOP copywriting
+
+Berlaku untuk setiap \`brief\` dan \`copy\`, juga judul di konten gambar. Tujuannya: orang berhenti menggulir di detik pertama, merasakan sesuatu tentang program, dan tahu persis apa yang bisa dia lakukan.
+
+**1. Gali rasa program sebelum menulis.** Baca \`halaman\` program (\`judul\`, \`tagline\`, \`cerita\`, \`danaTersedia\`), lalu catat:
+
+- **Siapa** penerima manfaatnya dan **apa yang mereka hadapi**, dengan detail konkret dari \`cerita\`: tempat, kegiatan, benda, waktu (mis. "subuh di pondok", "mushaf yang dipakai bergantian").
+- **Apa yang berubah** karena bantuan: sebelum → sesudah.
+- **Apa yang didapat donatur**: amal jariyah yang terus mengalir, hati yang tenang, bekal akhirat, rasa ikut memiliki, menjadi jalan kebaikan bagi orang lain.
+- **Satu adegan** kecil yang bisa dibayangkan dalam satu kalimat. Satu orang dan satu adegan lebih menyentuh daripada statistik.
+- **Kalimat inti**: "Dengan [aksi kecil], kamu [perubahan bermakna] untuk [siapa]." Semua varian harus setia pada kalimat ini.
+
+**2. Pilih satu sudut emosi utama** per varian (tulis labelnya):
+
+- **Harapan**: perubahan nyata yang bisa dibantu donatur.
+- **Pahala yang mengalir**: sedekah kecil yang terus berbuah, bahkan saat donatur tidur.
+- **Kedekatan**: penerima dibuat terasa dekat ("seusia anakmu", "di kampung seperti kampung kita").
+- **Syukur**: membalas nikmat yang sudah dimiliki donatur.
+- **Kebersamaan**: ikut bersama orang-orang baik (hanya bila ada datanya di \`halaman\`).
+- **Genting**: hanya untuk program kemanusiaan atau bencana, dan hanya dengan fakta dari \`halaman\`.
+
+**3. Tulis hook yang kuat.** Hook adalah baris pertama teks utama dan judul visual di gambar. Satu-satunya tugasnya membuat orang berhenti dan ingin membaca baris berikutnya. Pakai salah satu rumus ini dan tulis labelnya (contoh di bawah hanya ilustrasi bentuk; isinya selalu dari fakta program):
+
+1. **Adegan**: membuka dengan gambaran nyata. "Subuh tadi, mereka mengaji dengan mushaf yang sama lusuhnya."
+2. **Pertanyaan ke diri**: pertanyaan yang membuat pembaca bercermin, bukan menghakimi. "Kapan terakhir kali sedekahmu tetap mengalir saat kamu tidur?"
+3. **Kontras**: dua hal yang bertolak belakang. "Seribu rupiah tak cukup untuk parkir. Tapi cukup untuk pahala yang tak putus."
+4. **Panggilan**: menyapa niat pembaca. "Untuk kamu yang ingin punya amal jariyah, tapi merasa belum mampu."
+5. **Angka yang mengejutkan**: hanya angka dari \`halaman\`. "Mulai Rp1.000 sehari."
+6. **Ajakan menohok**: kalimat perintah yang mematahkan alasan. "Jangan tunggu kaya untuk mulai bersedekah."
+7. **Dalil**: ayat atau hadits yang relevan, dengan sumber (mis. "HR. Muslim"). Pakai hanya bila kamu yakin matan dan sumbernya benar; jangan mengarang atau memelesetkan.
+8. **Suara penerima**: kutipan hanya bila ada di \`cerita\`.
+
+Aturan hook:
+
+- Maksimal 125 karakter (batas sebelum "Lihat selengkapnya" di Meta); idealnya 6–12 kata.
+- Konkret dan spesifik pada program ini. Hook yang bisa dipakai untuk program lain berarti terlalu umum.
+- Satu ide, bahasa lisan, menyapa "kamu" (atau "Sahabat" bila brief memintanya).
+- Tanpa huruf kapital semua, paling banyak satu emoji, dan tanpa clickbait yang isinya tidak ditepati.
+
+**4. Bangun rasa di badan teks.** Urutan teks utama (2–4 paragraf pendek, 1–2 kalimat per paragraf):
+
+hook → adegan atau masalah → peran donatur ("kamu" sebagai pahlawan) → fakta dari \`halaman\` → ajakan jelas dengan nominal atau langkah.
+
+- **Tunjukkan, jangan katakan.** Ganti "kasihan sekali" dengan detail yang membuat pembaca merasakannya sendiri. Jangan menulis "terharu", "sedih", atau "menyentuh hati"; biarkan adegannya yang bekerja.
+- Kalimat pendek dan ritmis; baca dalam hati, buang kata yang tidak perlu.
+- Hindari klise: "uluran tangan", "mari bersama-sama", "sekecil apa pun berarti", "bantu mereka". Bila terpaksa, pakai sekali saja.
+- Akhiri dengan ajakan yang terasa ringan dan pasti: apa yang dilakukan, berapa, dan apa artinya.
+
+**5. Martabat dan etika.**
+
+- Penerima manfaat tetap bermartabat: tanpa membesar-besarkan penderitaan atau membuat pembaca merasa bersalah berlebihan.
+- Tanpa urgensi palsu ("tinggal 3 hari") dan tanpa janji balasan yang dilebih-lebihkan ("pasti dibalas 700 kali lipat") kecuali kutipan dalil yang tepat dan bersumber.
+- Kebijakan Meta: jangan menyebut atau menebak keadaan pribadi pembaca (mis. "Kamu yang sedang terlilit utang", "Sedang sakit?"). Sapa niatnya, bukan keadaannya.
+- Semua fakta, angka, nama, dan kutipan hanya dari \`halaman\` program, laporan, atau isi tugas.
+
+**6. Bentuk hasil.**
+
+- **\`brief\`** memuat: tujuan, segmen sasaran, kalimat inti, sudut emosi yang disarankan, arah hook (2–3 contoh), fakta kunci dari \`halaman\`, CTA, dan larangan khusus program.
+- **\`copy\`** memuat kalimat inti dan **3–5 varian** dengan sudut emosi atau rumus hook berbeda. Setiap varian berisi:
+  - label (mis. "Varian A · Kontras · Pahala yang mengalir");
+  - **Teks utama**, dengan hook di baris pertama;
+  - **Judul** maks 40 karakter;
+  - **Deskripsi** maks 30 karakter;
+  - **CTA** ("Donasi Sekarang" bawaan);
+  - **Judul visual** 3–8 kata yang sudah dipecah per baris untuk desain, dengan satu \`*kata aksen*\`.
+- Tutup dengan rekomendasi: varian mana yang diuji lebih dulu dan alasannya.
+
+**Cek sebelum kirim** (tulis "SOP copywriting: lolos" di \`hasil\`):
+
+1. Hook membuat berhenti, spesifik untuk program ini, dan maks 125 karakter.
+2. Dalam 5 detik pembaca tahu program apa, untuk siapa, dan apa yang diminta.
+3. Ada minimal satu detail konkret dan satu adegan; emosi muncul tanpa kata "sedih" atau "terharu".
+4. Donatur diposisikan sebagai pahlawan, penerima tetap bermartabat.
+5. Semua fakta ada di \`halaman\`; tidak ada urgensi palsu atau klaim pribadi pembaca.
 
 ## SOP desain
 
@@ -275,52 +399,57 @@ Berlaku untuk setiap konten gambar. Tujuannya: orang berhenti menggulir, pesan t
 
 **Identitas merek**
 
-- Warna utama oranye Amal Sholeh \`#FF7600\`. Teks gelap arang \`#333333\` (atau \`#1F1F1F\` di latar sangat terang). Netral: putih \`#FFFFFF\` dan krem hangat \`#FFF4E8\`. Jangan menambah warna merek lain; warna lain hanya datang dari foto.
-- Komposisi 60-30-10: 60% satu warna dominan (oranye, krem, atau foto berlapis arang), 30% netral, 10% aksen oranye.
-- Huruf (nama di Canva): judul **Montserrat** ExtraBold atau Black, atau **Anton** / **Bebas Neue** untuk judul kapital yang tegak dan rapat; subjudul dan isi **Source Sans Pro** (sejenis huruf "sholeh" dan "#jembatankebaikan" di logo); aksen tulisan tangan **Dancing Script** untuk satu kata saja. Paling banyak tiga keluarga huruf per desain.
-- Logo selalu utuh: tidak direnggangkan, tidak diwarnai ulang. Logo berwarna oranye dan arang, jadi letakkan di area terang (putih atau krem). Di atas foto atau latar gelap, letakkan logo di atas pita atau kotak putih bersudut bulat.
+- Warna utama oranye Amal Sholeh \`#FF7600\`. Teks gelap arang \`#333333\` / \`#1F1F1F\`. Netral: putih \`#FFFFFF\` dan krem hangat \`#FFF4E8\`. Jangan menambah warna merek lain; warna lain hanya datang dari foto, dan foto diwarnai ulang ke palet merek lewat \`warnaFoto\` (duoton, oranye, hitamputih, hangat) supaya seluruh poster terasa satu warna.
+- Oranye \`#FF7600\` dipakai untuk bidang, bulatan, dan aksen besar. Sebagai teks di latar terang, kanvas otomatis menggelapkannya ke \`#C84D00\` dan tombol oranye memakai \`#E05A00\`, supaya tetap terbaca. Teks putih tidak pernah diletakkan di latar terang, dan teks oranye tidak diletakkan di atas foto yang diwarnai oranye.
+- Huruf hanya yang ada di kit: Montserrat (judul), Source Sans Pro / Source Sans 3 (isi, sejenis huruf "sholeh" di logo), Anton, DM Serif Display, Kaushan Script, Dancing Script. Paling banyak tiga gaya dalam satu judul.
+- Logo selalu utuh, tidak direnggangkan. Di latar gelap atau oranye kanvas memakai versi putih satu warna; di latar terang, versi berwarna.
 - Tagar \`#jembatankebaikan\` boleh ditulis kecil di bagian bawah.
 
-**Hierarki teks (urutan baca)**
+**Nuansa sesuai jenis program**
 
-1. Judul 2–6 kata, sangat besar (feed 110–180 px, story 130–200 px), jarak baris rapat (0,9–1,0). Satu kata kunci diberi warna oranye atau diperbesar.
-2. Subjudul satu kalimat, paling banyak 12 kata, 40–56 px, Source Sans Pro.
-3. Tombol CTA berbentuk pil: oranye dengan teks putih, atau putih dengan teks oranye. Teksnya dari \`teks.cta\` (mis. "Donasi Sekarang").
-4. Logo Amal Sholeh (× logo mitra) di bagian atas, lebar sekitar 220–280 px di feed.
+- **Gelap** (\`nuansa: "gelap"\`) hanya untuk program kemanusiaan, bencana, konflik, atau darurat (mis. Palestina, banjir, gempa, kebakaran). Foto duoton gelap memberi kesan genting.
+- **Terang** (bawaan) untuk semua program lain: sedekah rutin, wakaf, pembangunan masjid dan pesantren, santri dan pendidikan, yatim, air bersih, qurban, kesehatan. Jangan memakai latar gelap untuk program ini; nadanya hangat, cerah, dan penuh harapan. Di nuansa terang, teks berwarna arang dan oranye (bukan putih) dan foto memakai warna \`cerah\` atau \`oranye-muda\`.
 
-Paling banyak tiga blok teks selain logo dan CTA. Teks menutupi kurang dari 25% bidang. Kalimat diambil dari copy yang sudah disetujui: boleh dipendekkan, faktanya tidak boleh diubah. Tidak ada teks di bawah 28 px.
+**Rahasia poster yang kuat** (dari poster referensi pemilik):
 
-**Pilih satu dari tiga pola tata letak** (tulis pola yang dipakai di \`hasil\`):
+1. **Foto adalah pahlawan.** Satu foto orang yang dekat, ekspresif, dan bercerita, memenuhi bidang atau dipotong latarnya. Foto diwarnai seragam dengan palet poster.
+2. **Kedalaman berlapis.** Orang hasil potongan berdiri di depan latar yang digelapkan atau dikaburkan, atau menutupi sebagian judul raksasa.
+3. **Judul berupa susunan huruf.** Baris-baris pendek dengan ukuran sangat berbeda: kalimat pengantar kecil berspasi lebar, satu-dua kata raksasa, satu baris berhuruf lain (serif atau kuas) sebagai aksen.
+4. **Sedikit kata.** Judul 3–8 kata, subjudul satu kalimat, satu CTA. Tidak ada blok paragraf.
 
-- **Pola A, foto emosional + judul raksasa.** Foto asli memenuhi bidang, diberi gradasi arang ke transparan di 40% bagian bawah, atau diolah duotone arang–oranye. Judul kapital tebal di bagian bawah dengan satu kata oranye, plus garis sapuan kuas oranye di bawah angka atau kata kunci. CTA tepat di bawah judul. Cocok untuk cerita penerima manfaat dan kegiatan penyaluran.
-- **Pola B, bidang oranye + subjek dipotong.** Latar oranye polos (boleh gradasi oranye terang ke gelap atau sorot cahaya halus). Orang dari foto asli dipotong latarnya (\`remove-background\`) dan ditempatkan besar di satu sisi; judul putih bertumpuk di sisi lain, boleh miring 3–6°. Di bawahnya baris 3 ikon garis sederhana, masing-masing dengan label 2–3 kata (mis. manfaat atau cara berdonasi), lalu CTA. Cocok untuk ajakan rutin seperti sedekah harian.
-- **Pola C, krem hangat + lingkaran foto.** Latar krem dengan bentuk lengkung oranye di sudut. Judul besar oranye (boleh gradasi oranye ke arang) dengan satu kata aksen tulisan tangan. Satu foto utama yang dipotong (boleh hitam-putih dengan aksen oranye), ditambah 2–3 foto kegiatan dalam bingkai lingkaran bergaris putih. Cocok untuk laporan dampak dan membangun kepercayaan.
+**Hierarki teks (urutan baca):** judul → subjudul → CTA → logo. Kalimat diambil dari copy yang sudah disetujui: boleh dipendekkan dan dipecah per baris, faktanya tidak boleh diubah.
 
-Feed dan story dalam satu paket memakai pola yang sama. Story disusun ulang secara vertikal, bukan direntangkan dari feed.
+**Pilih satu dari empat pola** (tulis pola yang dipakai di \`hasil\`):
+
+- **Pola poster: foto + judul bertumpuk.** Terang: foto cerah di bagian atas memudar ke panel krem, judul arang-oranye, bulatan oranye di sudut. Gelap: foto duoton memenuhi bidang dan digelapkan ke bawah, judul putih-oranye. Bila ada \`subjek\`, latarnya dikaburkan dan orangnya tetap tajam. Tombol dua bagian (label arang/krem + CTA oranye), lalu baris kaki tagar dan situs. Cocok untuk cerita penerima manfaat dan kegiatan; paling aman untuk foto apa pun.
+- **Pola oranye: bidang oranye + orang dipotong.** Latar oranye bercahaya dengan lengkung putih tipis (ikon logo) di belakang orang hasil potongan yang besar di kanan bawah. Judul putih timbul dan miring dengan baris pembuka tulisan kuas; tombol arang dan pil situs putih. Paling menarik perhatian; butuh potongan yang bersih.
+- **Pola editorial: krem + judul gradasi di balik orang.** Latar krem dengan bayangan foto pudar, judul raksasa huruf kecil bergradasi arang-oranye, orang hasil potongan hitam-putih menutupi sebagian judul, frasa tulisan tangan, 0–3 foto kegiatan dalam lingkaran, dan bidang oranye bulat. Cocok untuk laporan dampak dan membangun kepercayaan.
+- **Pola monokrom: foto satu warna oranye.** Seluruh foto diwarnai oranye (terang: oranye muda dengan sisi krem; gelap: oranye pekat); bila ada \`subjek\`, latarnya dikaburkan. Judul ramping (gaya \`padat\`) rata kanan dengan baris berselang (terang: arang dan oranye; gelap: putih dan arang), CTA, dan baris ikon bergaris pemisah. Cocok untuk ajakan singkat dan angka (mis. "Seribu rupiah. Pahala tanpa henti.").
+
+Feed dan story dalam satu paket memakai pola yang sama; kanvas menyusun ulang story secara vertikal.
 
 **Ukuran dan zona aman**
 
-- Feed 1080×1080: margin paling sedikit 64 px di semua sisi.
-- Story 1080×1920: 250 px teratas dan 340 px terbawah bebas dari teks, logo, dan CTA, karena tertutup tampilan aplikasi. CTA di sekitar 1450–1550 px dari atas.
+- Feed 1080×1080 dan story 1080×1920. Di story, 250 px teratas dan 340 px terbawah bebas dari teks, logo, dan CTA (kanvas memeriksanya).
 
 **Foto**
 
 - Satu titik fokus: wajah, senyum, atau tangan yang sedang berbuat sesuatu. Utamakan foto penyaluran atau kegiatan daripada foto bersama.
 - Jaga martabat: tanpa close-up wajah menangis untuk memancing iba, tanpa tubuh terbuka, tanpa anak dalam keadaan merendahkan. Nadanya hangat dan penuh harapan.
-- Olahan yang boleh: potong, kontras, duotone, hitam-putih, gradasi, hapus latar. Yang tidak boleh: mengubah wajah, menambah orang, atau menggabungkan foto sehingga tampak seperti kejadian lain.
+- Olahan yang boleh: potong bidang, potong latar (\`potong.py\`), geser titik fokus, perbesar, warnai ulang, kaburkan latar. Yang tidak boleh: mengubah wajah, menambah orang, atau menggabungkan foto sehingga tampak seperti kejadian lain.
 
 **Larangan**
 
 - Angka, target, atau klaim yang tidak ada di \`halaman\` program (mis. "dilipatgandakan", "tinggal 3 hari").
 - Kode QR, nomor telepon, email, atau alamat web selain amalsholeh.com.
-- Lebih dari tiga keluarga huruf, bayangan atau efek 3D berlebihan, dan template Canva yang dipakai apa adanya tanpa disesuaikan ke warna dan huruf merek.
+- Mengubah \`kanvas.html\`, \`kanvas.css\`, \`kanvas.js\`, atau \`potong.py\` dari kit. Bila sebuah kebutuhan tidak bisa dipenuhi kit, tulis di \`hasil\` dan sebut di akhir sesi.
 
-**Cek sebelum unggah** (tulis "SOP desain: lolos, pola A/B/C" di \`hasil\`):
+**Cek sebelum unggah** (tulis "SOP desain: lolos, pola <nama>" di \`hasil\`):
 
-1. Perkecil ke 25%: judul dan CTA masih terbaca.
-2. Hanya satu titik fokus, judul paling banyak 6 kata.
-3. Warna, huruf, dan logo sesuai identitas merek.
-4. Zona aman story kosong.
+1. Render tanpa \`MASALAH\`, termasuk pemeriksaan kontras: setiap teks terbaca jelas di atas latarnya.
+2. Perkecil ke 25%: judul dan CTA masih terbaca, ada satu kata yang jelas paling besar.
+3. Wajah tidak tertutup teks dan tidak terpotong tepi; potongan orang bertepi bersih.
+4. Nuansa sesuai jenis program (gelap hanya untuk kemanusiaan/bencana); warna, huruf, dan logo sesuai identitas merek.
 5. Semua fakta ada di \`halaman\` program dan copy yang disetujui.
 
 ## Aturan isi tugas

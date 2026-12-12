@@ -7,7 +7,7 @@ import { bolehAgenUbahHasil } from "../tugas/status";
 import { idKonten } from "./repo";
 import type { KontenAgenInput } from "./schema";
 import type { Konten } from "./types";
-import { unduhEkspor } from "./unduh";
+import { bacaBerkas, unduhEkspor } from "./unduh";
 
 export async function simpanKonten(
   d: { repos: Repos; drive: DriveGateway; fetchImpl?: typeof fetch },
@@ -25,7 +25,9 @@ export async function simpanKonten(
 
   // Semua gambar diunduh dan diperiksa dulu; tulis ke Drive/Sheets hanya bila semuanya sah.
   const unduhan = [];
-  for (const g of input.gambar) unduhan.push(await unduhEkspor(g.urlEkspor, g.ukuran, d.fetchImpl));
+  for (const g of input.gambar) {
+    unduhan.push(g.berkas !== undefined ? bacaBerkas(g.berkas, g.ukuran) : await unduhEkspor(g.urlEkspor ?? "", g.ukuran, d.fetchImpl));
+  }
 
   const ada = await d.repos.konten.list({ tugasId });
   const versi = ada.reduce((m, k) => Math.max(m, k.versi), 0) + 1;

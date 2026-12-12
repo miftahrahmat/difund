@@ -110,8 +110,9 @@ describe("PANDUAN", () => {
     for (const t of [
       "GET /api/agen/program/<id>",
       "POST /api/agen/tugas/<id>/konten",
-      "upload-asset-from-url",
-      "export-design",
+      "https://indit.amalsholeh.com/aset/desain",
+      "berkas.txt",
+      "node render.cjs",
       "1080x1080",
       "1080x1920",
       "Gambar orang, kegiatan, atau penerima manfaat harus foto asli dari Link konten",
@@ -119,8 +120,8 @@ describe("PANDUAN", () => {
       "amalsholeh × mitra",
       "logo.amalsholeh",
       "Jangan membuat atau menggambar ulang logo",
-      "urlEkspor",
-      "tautanDesain",
+      "\"berkas\"",
+      "Jangan memakai Canva",
       "fotoDipakai",
     ]) {
       expect(PANDUAN).toContain(t);
@@ -131,9 +132,10 @@ describe("PANDUAN", () => {
     expect(PANDUAN).toContain('bagian "Mengerjakan konten gambar"');
     expect(PANDUAN).toContain('bagian "Info program"');
   });
-  it("galat konten gambar: 5xx cek versi dulu, 400 ukuran ekspor ulang", () => {
+  it("galat konten gambar: 5xx cek versi dulu, 400 ukuran render ulang", () => {
     expect(PANDUAN).toContain("5xx dari `POST` konten: `GET /api/agen/tugas/<id>/konten` dulu; kirim ulang hanya bila versi baru belum ada.");
-    expect(PANDUAN).toContain("400 karena ukuran tidak sesuai: ubah ukuran desain (1080×1080 atau 1080×1920), ekspor ulang, lalu kirim sekali lagi.");
+    expect(PANDUAN).toContain("400 karena ukuran tidak sesuai: render ulang dengan `node render.cjs . 1080x1080 1080x1920`, lalu kirim sekali lagi.");
+    expect(PANDUAN).not.toContain("ekspor ulang");
   });
   it("sub-tugas konten gambar (peran desainer) diizinkan dan larangan lama hilang", () => {
     expect(PANDUAN).not.toContain("Sub-tugas hanya boleh berjenis");
@@ -154,9 +156,22 @@ describe("PANDUAN", () => {
   });
   it("memuat SOP desain dengan identitas merek dan zona aman story", () => {
     expect(PANDUAN).toContain("## SOP desain");
-    expect(PANDUAN).toContain("mengikuti bagian \"SOP desain\"");
-    for (const t of ["#FF7600", "#333333", "Montserrat", "Source Sans Pro", "Pola A", "Pola B", "Pola C", "250 px teratas dan 340 px terbawah", "SOP desain: lolos"]) {
+    expect(PANDUAN).toContain("Pilih pola dari bagian \"SOP desain\"");
+    for (const t of ["#FF7600", "#333333", "Montserrat", "Source Sans Pro", "Pola poster", "Pola oranye", "Pola editorial", "Pola monokrom", "python3 potong.py foto.jpg subjek", "subjek-cek.jpg", "**Nuansa sesuai jenis program**", "nuansa: \"gelap\"", "hanya untuk program kemanusiaan, bencana", "250 px teratas dan 340 px terbawah", "SOP desain: lolos"]) {
       expect(PANDUAN).toContain(t);
     }
+  });
+  it("kanvas memeriksa kontras teks dan oranye teks digelapkan di latar terang", () => {
+    for (const t of ["kontras setiap potongan teks terhadap piksel di belakangnya", "4,5:1", "kurang terbaca", "#C84D00", "Jangan menurunkan ukuran teks"]) {
+      expect(PANDUAN).toContain(t);
+    }
+  });
+  it("memuat SOP copywriting dengan hook, sudut emosi, etika, dan cek", () => {
+    expect(PANDUAN).toContain("## SOP copywriting");
+    expect(PANDUAN).toContain('wajib mengikuti bagian "SOP copywriting"');
+    for (const t of ["**3. Tulis hook yang kuat.**", "Maksimal 125 karakter", "**2. Pilih satu sudut emosi utama**", "Tunjukkan, jangan katakan.", "jangan menyebut atau menebak keadaan pribadi pembaca", "3–5 varian", "Judul visual", "SOP copywriting: lolos"]) {
+      expect(PANDUAN).toContain(t);
+    }
+    expect(PANDUAN.indexOf("## SOP copywriting")).toBeLessThan(PANDUAN.indexOf("## SOP desain"));
   });
 });
