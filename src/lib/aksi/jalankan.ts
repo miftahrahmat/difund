@@ -4,7 +4,7 @@ import { addDays, yesterdayJakarta } from "../dates";
 import type { DriveGateway } from "../drive/gateway";
 import { rupiah } from "../format";
 import type { Konten, UkuranKonten } from "../konten/types";
-import { susunCreative } from "../meta/creative";
+import { susunCreative, type CtaMeta } from "../meta/creative";
 import { MetaApiError } from "../meta/graph";
 import { bacaMataUang, kampanyeDari, tempatAnggaran } from "../meta/objek";
 import { buatCreative, buatIklanPaused, ubahAnggaranHarian, ubahStatus, unggahGambar } from "../meta/tulis";
@@ -124,6 +124,13 @@ async function eksekusi(d: DepsMeta, k: Konteks, kerja: () => Promise<string>): 
   return setujuiTugas(d, k.tugas, selesai);
 }
 
+const LABEL_CTA: Record<CtaMeta, string> = { DONATE_NOW: "Donasi Sekarang", LEARN_MORE: "Pelajari Selengkapnya", SIGN_UP: "Daftar" };
+
+/** Meta menolak tipe tombol untuk tujuan kampanye ini di creative dinamis (kode 100, subkode 1885396). */
+function ctaDitolak(e: unknown): boolean {
+  return e instanceof MetaApiError && e.code === 100 && e.subcode === 1885396;
+}
+
 /** Kode izin Meta: 10 dan 200–299. Beri tahu pemilik apa yang perlu dibuka untuk langkah itu. */
 function saranIzin(e: unknown, langkah: string): string {
   const kode = e instanceof MetaApiError ? e.code : undefined;
@@ -177,9 +184,8 @@ export async function siapkanIklan(d: DepsJalankan, tugasId: string): Promise<Ak
       meta.hashStory = await unggah(story);
       await simpan({ meta: { ...meta } });
     }
-    if (!meta.creativeId) {
-      langkah = "Buat creative (Page/Instagram)";
-      const teks = (feed ?? story) as Konten;
+    const teks = (feed ?? story) as Konten;
+    const buatCr = async (cta: CtaMeta) => {
       const spec = susunCreative({
         nama: `Difund ${k.tugas.id} v${r.versi}`,
         pageId: k.program.metaPageId,
@@ -188,21 +194,37 @@ export async function siapkanIklan(d: DepsJalankan, tugasId: string): Promise<Ak
         hashStory: story ? (meta.hashStory ?? null) : null,
         teks: { utama: teks.teksUtama, judul: teks.judul, deskripsi: teks.deskripsi },
         url: r.urlTujuan,
-        cta: r.cta,
+        cta,
       });
       meta.creativeId = await buatCreative(akun, spec, d.fetchImpl);
+      meta.cta = cta;
       await simpan({ meta: { ...meta } });
+    };
+    if (!meta.creativeId) {
+      langkah = "Buat creative (Page/Instagram)";
+      await buatCr(r.cta);
     }
     if (!meta.adId) {
       langkah = "Buat iklan di ad set";
-      meta.adId = await buatIklanPaused(
-        akun,
-        { nama: r.namaIklan.slice(0, 200), adsetId: r.adsetId, creativeId: meta.creativeId },
-        d.fetchImpl,
-      );
+      const iklan = { nama: r.namaIklan.slice(0, 200), adsetId: r.adsetId };
+      try {
+        meta.adId = await buatIklanPaused(akun, { ...iklan, creativeId: meta.creativeId as string }, d.fetchImpl);
+      } catch (e) {
+        // Gambar feed + story terpisah dihitung Meta sebagai dynamic creative; untuk sebagian tujuan kampanye
+        // (mis. OUTCOME_SALES) tombol seperti DONATE_NOW ditolak. Buat ulang creative dengan LEARN_MORE, coba sekali lagi.
+        if (!(ctaDitolak(e) && (meta.cta ?? r.cta) !== "LEARN_MORE")) throw e;
+        langkah = "Buat ulang creative dengan tombol Pelajari Selengkapnya";
+        await buatCr("LEARN_MORE");
+        langkah = "Buat iklan di ad set";
+        meta.adId = await buatIklanPaused(akun, { ...iklan, creativeId: meta.creativeId as string }, d.fetchImpl);
+      }
       await simpan({ meta: { ...meta } });
     }
-    await simpan({ status: "disiapkan", pesan: "" });
+    const catatan =
+      meta.cta && meta.cta !== r.cta
+        ? `Tombol iklan memakai ${LABEL_CTA[meta.cta]}: Meta tidak menerima ${LABEL_CTA[r.cta]} untuk kampanye ini bila gambar feed dan story dipisah.`
+        : "";
+    await simpan({ status: "disiapkan", pesan: catatan });
     return a;
   } catch (e) {
     // galat Meta diberi nama langkahnya, supaya jelas izin atau objek mana yang bermasalah

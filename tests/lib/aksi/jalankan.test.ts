@@ -251,6 +251,36 @@ describe("siapkanIklan", () => {
     expect((await d.repos.tugas.get(t.id))?.status).toBe("menunggu persetujuan");
   });
 
+  it("tombol ditolak untuk creative dinamis: creative dibuat ulang dengan LEARN_MORE, iklan dibuat, pesan menjelaskan", async () => {
+    pasangFetch(RUTE_DASAR);
+    const asli = meta.fn.getMockImplementation()!;
+    let tolak = true;
+    meta.fn.mockImplementation(async (u: unknown, init?: RequestInit) => {
+      if (tolak && init?.method === "POST" && String(u).includes("act_77/ads")) {
+        tolak = false;
+        await asli(u, init); // tetap direkam
+        const galat = { error: { message: "Invalid parameter", code: 100, error_subcode: 1885396 } };
+        return new Response(JSON.stringify(galat), { status: 400 });
+      }
+      return asli(u, init);
+    });
+    const { t } = await iklanBaru();
+    const a = await siapkanIklan(d, t.id);
+    expect(pathPost()).toEqual(["act_77/adimages", "act_77/adimages", "act_77/adcreatives", "act_77/ads", "act_77/adcreatives", "act_77/ads"]);
+    const creative2 = meta.posts()[4];
+    expect(JSON.parse(creative2.body.get("asset_feed_spec") ?? "{}").call_to_action_types).toEqual(["LEARN_MORE"]);
+    expect(a).toMatchObject({ status: "disiapkan", meta: { creativeId: "cr1", cta: "LEARN_MORE", adId: "ad1" } });
+    expect(a.pesan).toContain("Pelajari Selengkapnya");
+  });
+
+  it("galat lain saat membuat iklan tidak memicu pembuatan ulang creative", async () => {
+    pasangFetch([{ m: "POST", k: "act_77/ads", res: GALAT_PARAM, status: 400 }, ...RUTE_DASAR]);
+    const { t } = await iklanBaru();
+    const a = await siapkanIklan(d, t.id);
+    expect(pathPost()).toEqual(["act_77/adimages", "act_77/adimages", "act_77/adcreatives", "act_77/ads"]);
+    expect(a.status).toBe("gagal");
+  });
+
   it("galat izin di creative: pesan menyebut langkah, rincian Meta, dan akses Page yang perlu dibuka", async () => {
     const galat = { error: { message: "Permissions error", code: 200, error_subcode: 1815066, error_user_msg: "Tidak punya izin beriklan untuk Page ini." } };
     pasangFetch([{ m: "POST", k: "act_77/adcreatives", res: galat, status: 400 }, ...RUTE_DASAR]);
@@ -282,7 +312,7 @@ describe("siapkanIklan", () => {
     });
     const a = await siapkanIklan(d, t.id);
     expect(a).toMatchObject({ status: "gagal", pesan: "Sheets: kuota habis" });
-    expect((await d.repos.aksi.getByTugas(t.id))?.meta).toEqual({ hashFeed: "h1", hashStory: "h2", creativeId: "cr1", adId: "ad1" });
+    expect((await d.repos.aksi.getByTugas(t.id))?.meta).toEqual({ hashFeed: "h1", hashStory: "h2", creativeId: "cr1", cta: "DONATE_NOW", adId: "ad1" });
     meta.calls.length = 0;
     const b = await siapkanIklan(d, t.id);
     expect(b.status).toBe("disiapkan");
@@ -301,7 +331,7 @@ describe("siapkanIklan", () => {
       return asli(id, patch);
     });
     expect((await siapkanIklan(d, t.id)).status).toBe("gagal");
-    expect((await d.repos.aksi.getByTugas(t.id))?.meta).toEqual({ hashFeed: "h1", hashStory: "h2", creativeId: "cr1" });
+    expect((await d.repos.aksi.getByTugas(t.id))?.meta).toEqual({ hashFeed: "h1", hashStory: "h2", creativeId: "cr1", cta: "DONATE_NOW" });
     meta.calls.length = 0;
     expect((await siapkanIklan(d, t.id)).status).toBe("disiapkan");
     expect(pathPost()).toEqual(["act_77/ads"]);
@@ -320,7 +350,7 @@ describe("siapkanIklan", () => {
     expect(pathPost()).toEqual(["act_77/adimages", "act_77/adcreatives", "act_77/ads"]);
     const story = JSON.parse(meta.posts()[1].body.get("object_story_spec") ?? "{}");
     expect(story.link_data.image_hash).toBe("h1");
-    expect(a.meta).toEqual({ hashStory: "h1", creativeId: "cr1", adId: "ad1" });
+    expect(a.meta).toEqual({ hashStory: "h1", creativeId: "cr1", cta: "DONATE_NOW", adId: "ad1" });
   });
 
   it("kunci: diproses 30 detik lalu ditolak tanpa fetch; 200 detik lalu diambil alih", async () => {

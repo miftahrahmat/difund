@@ -23,7 +23,8 @@ export type RincianAnggaran = {
   anggaranHarianBaru: number;
   alasan: string;
 };
-export type MetaIds = { hashFeed?: string; hashStory?: string; creativeId?: string; adId?: string };
+/** `cta`: tombol yang dipakai creative tersimpan (bisa beda dari rincian bila Meta menolak tombol rencana). */
+export type MetaIds = { hashFeed?: string; hashStory?: string; creativeId?: string; cta?: CtaMeta; adId?: string };
 
 export type AksiMeta = {
   id: string;
