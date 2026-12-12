@@ -6,18 +6,20 @@
 @font-face { font-family: "Source Sans 3"; font-weight: 600; src: url("font/source-sans-3-latin-600-normal.woff2") format("woff2"); }
 @font-face { font-family: "Source Sans 3"; font-weight: 700; src: url("font/source-sans-3-latin-700-normal.woff2") format("woff2"); }
 @font-face { font-family: "Dancing Script"; font-weight: 700; src: url("font/dancing-script-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Anton"; font-weight: 400; src: url("font/anton-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "DM Serif Display"; font-weight: 400; src: url("font/dm-serif-display-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Kaushan Script"; font-weight: 400; src: url("font/kaushan-script-latin-400-normal.woff2") format("woff2"); }
 
 :root {
   --oranye: #ff7600;
   --oranye-terang: #ff9a3d;
-  --oranye-gelap: #e25f00;
+  --oranye-gelap: #d95400;
+  --bara: #9c3a00;
   --arang: #333333;
   --arang-gelap: #1f1f1f;
   --krem: #fff4e8;
   --putih: #ffffff;
-  --judul: "Montserrat", sans-serif;
   --isi: "Source Sans 3", sans-serif;
-  --aksen: "Dancing Script", cursive;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -27,41 +29,69 @@ body { -webkit-font-smoothing: antialiased; }
 #k { position: relative; overflow: hidden; font-family: var(--isi); color: var(--arang); }
 #k.feed { width: 1080px; height: 1080px; }
 #k.story { width: 1080px; height: 1920px; }
+#k > * { position: absolute; }
 
-/* ---------- elemen bersama ---------- */
-.lapis { position: absolute; }
-.logo { display: inline-flex; align-items: center; gap: 18px; }
-.logo img { display: block; height: 64px; width: auto; }
-.logo .x { font: 700 30px var(--judul); color: var(--arang); }
-.logo.pita { background: var(--putih); padding: 18px 26px; border-radius: 22px; box-shadow: 0 10px 30px rgba(0,0,0,.12); }
-.story .logo img { height: 72px; }
-
-.judul { font-family: var(--judul); font-weight: 900; text-transform: uppercase; line-height: .94; letter-spacing: -0.01em; }
-.judul .a { position: relative; display: inline-block; }
-.judul .a svg.sapuan { position: absolute; left: -2%; width: 104%; bottom: -0.16em; height: 0.28em; overflow: visible; }
-.sub { font-family: var(--isi); font-weight: 600; line-height: 1.2; }
-
-.cta {
-  display: inline-flex; align-items: center; gap: 18px;
-  font: 800 40px var(--judul); letter-spacing: .01em;
-  padding: 26px 44px 26px 50px; border-radius: 999px;
-  box-shadow: 0 14px 30px rgba(0,0,0,.18);
-}
-.cta svg { width: 34px; height: 34px; }
-.cta.oranye { background: var(--oranye); color: var(--putih); }
-.cta.putih { background: var(--putih); color: var(--oranye); }
-.story .cta { font-size: 46px; padding: 30px 54px 30px 60px; }
-
-.tagar { font: 600 28px var(--isi); letter-spacing: .02em; }
-
-.ikonbaris { display: flex; gap: 22px; }
-.ikon { display: flex; align-items: center; gap: 14px; }
-.ikon .bulat { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; flex: none; }
-.ikon .bulat svg { width: 36px; height: 36px; }
-.ikon span { font: 700 26px/1.1 var(--isi); }
-.story .ikon .bulat { width: 76px; height: 76px; }
-.story .ikon .bulat svg { width: 42px; height: 42px; }
-.story .ikon span { font-size: 30px; }
-
-.foto { position: absolute; overflow: hidden; }
+.penuh { left: 0; top: 0; width: 100%; height: 100%; }
+.foto { overflow: hidden; }
 .foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.subjek img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.butir { mix-blend-mode: overlay; opacity: .22; pointer-events: none; }
+
+/* ---------- susunan judul ---------- */
+.susun { display: flex; flex-direction: column; }
+.susun .baris { display: block; white-space: nowrap; position: relative; }
+.susun .baris > span { display: inline-block; }
+.susun.kiri { align-items: flex-start; text-align: left; }
+.susun.tengah { align-items: center; text-align: center; }
+.susun.kanan { align-items: flex-end; text-align: right; }
+.gradasi > span {
+  background: linear-gradient(90deg, #2a2a2a 0%, #7a3a10 45%, #ff7600 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent !important;
+}
+
+/* ---------- logo ---------- */
+.logo { display: flex; align-items: center; gap: 18px; }
+.logo img { display: block; height: 66px; width: auto; }
+.logo .x { font: 700 30px "Montserrat", sans-serif; }
+.logo.putih img { filter: brightness(0) invert(1); }
+.logo.putih .x { color: #fff; }
+.logo.pita { background: #fff; padding: 16px 24px; border-radius: 18px; }
+.story .logo img { height: 74px; }
+
+/* ---------- ajakan ---------- */
+.bar { display: flex; align-items: stretch; white-space: nowrap; height: 88px; font: 800 34px "Montserrat", sans-serif; letter-spacing: .06em; text-transform: uppercase; }
+.bar .label { display: flex; align-items: center; padding: 0 34px; background: var(--krem); color: var(--arang-gelap); }
+.bar .aksi { display: flex; align-items: center; gap: 18px; padding: 0 34px; background: var(--oranye); color: #fff; }
+.bar svg { width: 34px; height: 34px; }
+.story .bar { height: 96px; font-size: 32px; }
+
+.pil { display: inline-flex; align-items: center; gap: 16px; white-space: nowrap; font: 800 36px "Montserrat", sans-serif; padding: 24px 40px; border-radius: 999px; }
+.pil svg { width: 32px; height: 32px; }
+.story .pil { font-size: 42px; padding: 28px 48px; }
+
+.kotak { display: inline-flex; align-items: center; gap: 18px; white-space: nowrap; font: 800 36px "Montserrat", sans-serif; padding: 22px 34px; border-radius: 16px; background: var(--arang-gelap); color: #fff; box-shadow: 0 14px 30px rgba(80,25,0,.28); }
+.kotak svg { width: 38px; height: 38px; }
+.story .kotak { font-size: 42px; padding: 26px 40px; }
+
+.situs { display: inline-flex; align-items: center; gap: 12px; white-space: nowrap; font: 700 28px var(--isi); padding: 16px 28px; border-radius: 999px; background: #fff; color: var(--arang-gelap); box-shadow: 0 10px 24px rgba(80,25,0,.22); }
+.situs svg { width: 30px; height: 30px; }
+.story .situs { font-size: 32px; }
+
+.kaki { display: flex; justify-content: space-between; align-items: center; font: 600 24px var(--isi); letter-spacing: .06em; }
+.story .kaki { font-size: 28px; }
+
+/* ---------- ikon bergaris pemisah ---------- */
+.fitur { display: flex; align-items: center; }
+.fitur .it { display: flex; align-items: center; gap: 14px; padding: 0 24px; }
+.fitur .it + .it { border-left: 2px solid currentColor; }
+.fitur .it:first-child { padding-left: 0; }
+.fitur .it:last-child { padding-right: 0; }
+.fitur svg { width: 52px; height: 52px; flex: none; }
+.fitur span { font: 700 22px/1.1 "Montserrat", sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+.story .fitur svg { width: 60px; height: 60px; }
+.story .fitur span { font-size: 25px; }
+
+.sub { font-family: var(--isi); font-weight: 600; line-height: 1.22; }
+.pojok { font-family: "Montserrat", sans-serif; text-align: right; line-height: 1; }
+.pojok b { display: block; font-weight: 900; font-size: 54px; }
+.pojok i { display: block; font-style: normal; font-weight: 700; font-size: 30px; letter-spacing: .2em; text-transform: uppercase; }

@@ -9,9 +9,9 @@ describe("kit desain agen", () => {
 
   it("berkas.txt memuat kanvas, skrip render, dan huruf merek", () => {
     expect(daftar).toEqual(
-      expect.arrayContaining(["kanvas.html", "kanvas.css", "kanvas.js", "render.cjs"]),
+      expect.arrayContaining(["kanvas.html", "kanvas.css", "kanvas.js", "render.cjs", "potong.py", "model/u2netp.onnx"]),
     );
-    expect(daftar.filter((f) => f.endsWith(".woff2")).length).toBeGreaterThanOrEqual(7);
+    expect(daftar.filter((f) => f.endsWith(".woff2")).length).toBeGreaterThanOrEqual(10);
   });
 
   it("setiap berkas di berkas.txt ada", () => {

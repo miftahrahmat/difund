@@ -2,7 +2,12 @@ kanvas.html
 kanvas.css
 kanvas.js
 render.cjs
+potong.py
+model/u2netp.onnx
+font/anton-latin-400-normal.woff2
 font/dancing-script-latin-700-normal.woff2
+font/dm-serif-display-latin-400-normal.woff2
+font/kaushan-script-latin-400-normal.woff2
 font/montserrat-latin-700-normal.woff2
 font/montserrat-latin-800-normal.woff2
 font/montserrat-latin-900-normal.woff2
