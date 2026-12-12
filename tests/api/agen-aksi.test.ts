@@ -35,6 +35,9 @@ const RUTE: [string, unknown, number?][] = [
   ["/556?", { campaign_id: "9", is_dynamic_creative: false, name: "AS lain", effective_status: "ACTIVE" }],
   ["/500?", { error: { message: "Service temporarily unavailable", code: 2 } }, 400],
   ["/888?", { campaign_id: "1", name: "Iklan A", effective_status: "ACTIVE" }],
+  ["/560?fields=campaign_id", { campaign_id: "1", name: "Ad", effective_status: "ACTIVE" }],
+  ["/560?fields=name,daily_budget", { error: { message: "Tried accessing nonexisting field (daily_budget)", code: 100 } }, 400],
+  ["act_77?fields=currency", { currency: "IDR" }],
 ];
 const fetchMock = vi.fn(async (u: unknown, init?: RequestInit) => {
   const url = decodeURIComponent(String(u));
@@ -146,6 +149,15 @@ describe("POST /api/agen/tugas/[id]/aksi", () => {
     const res = await POST(post(t.id, { ...iklan(), adsetId: "500" }), params(t.id));
     expect(res.status).toBe(502);
     expect(await res.json()).toEqual({ error: "Meta: Service temporarily unavailable" });
+  });
+  it("ubah anggaran: kode 100 saat membaca tempat anggaran → 400, bukan 502", async () => {
+    const t = await tugas("ubah anggaran");
+    const res = await POST(
+      post(t.id, { level: "adset", targetId: "560", anggaranHarianBaru: 75000, alasan: "x" }),
+      params(t.id),
+    );
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "Target bukan milik kampanye program ini" });
   });
   it("201 berisi aksi; urlTujuan terisi; hanya GET ke Meta; kiriman ulang menimpa", async () => {
     const t = await tugas("iklan baru", "revisi");

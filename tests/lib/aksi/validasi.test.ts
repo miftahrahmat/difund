@@ -35,6 +35,10 @@ const RUTE: Rute[] = [
   ["/500?", { error: { message: "Service temporarily unavailable", code: 2 } }, 400],
   ["/888?", { campaign_id: "2", name: "Iklan A", effective_status: "ACTIVE" }],
   ["/889?", { campaign_id: "9", name: "Iklan lain", effective_status: "ACTIVE" }],
+  ["/558?", { is_dynamic_creative: false, name: "AS tanpa kampanye", effective_status: "ACTIVE" }],
+  ["/890?", { name: "Iklan tanpa kampanye", effective_status: "ACTIVE" }],
+  ["/560?fields=campaign_id", { campaign_id: "2", name: "Ad", effective_status: "ACTIVE" }],
+  ["/560?fields=name,daily_budget", { error: { message: "Tried accessing nonexisting field (daily_budget)", code: 100 } }, 400],
   ["act_77?fields=currency", { currency: "IDR" }],
   ["/1?fields=name,daily_budget", { name: "K1", lifetime_budget: "1000000" }],
   ["/1?fields=id,name", { id: "1", name: "K1", effective_status: "ACTIVE" }],
@@ -195,6 +199,38 @@ describe("validasiAksi jeda iklan dan ubah anggaran", () => {
     await tolak(
       validasiAksi(d, tugasMeta("ubah anggaran"), program, ang({ targetId: "1" })),
       "Anggaran total (lifetime) tidak bisa diubah dari Difund. Ubah di Ads Manager.",
+    );
+  });
+});
+
+describe("validasiAksi pengerasan", () => {
+  const PESAN = "Target bukan milik kampanye program ini";
+  it("baris Kampanye kosong tidak pernah cocok dengan campaign_id yang hilang", async () => {
+    d.config = {
+      listKampanye: vi.fn(async () => [
+        { programId: "sudan", metaCampaignId: "", nama: "" },
+        { programId: "sudan", metaCampaignId: " ", nama: "" },
+        { programId: "sudan", metaCampaignId: "1", nama: "K1" },
+      ]),
+    } as never;
+    await tolak(
+      validasiAksi(d, tugasMeta("iklan baru"), program, iklan({ adsetId: "558" })),
+      "Ad set bukan milik kampanye program ini",
+    );
+    await tolak(validasiAksi(d, tugasMeta("jeda iklan"), program, { level: "ad", targetId: "890", alasan: "x" }), PESAN);
+    await tolak(
+      validasiAksi(d, tugasMeta("ubah anggaran"), program, {
+        level: "adset", targetId: "558", anggaranHarianBaru: 1000, alasan: "x",
+      }),
+      PESAN,
+    );
+  });
+  it("kode 100 saat membaca tempat anggaran → AksiDitolak target bukan milik", async () => {
+    await tolak(
+      validasiAksi(d, tugasMeta("ubah anggaran"), program, {
+        level: "adset", targetId: "560", anggaranHarianBaru: 1000, alasan: "x",
+      }),
+      PESAN,
     );
   });
 });

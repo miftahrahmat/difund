@@ -162,10 +162,10 @@ async function pastikanKontenSudahDiunggah(r: Repos, id: string): Promise<void> 
   }
 }
 
-/** Pengajuan tugas Meta butuh aksi yang dikirim (diubah) setelah revisi terakhir. */
+/** Pengajuan tugas Meta butuh aksi berstatus rencana yang dikirim (diubah) setelah revisi terakhir. */
 async function pastikanAksiSudahDikirim(r: Repos, id: string): Promise<void> {
   const [aksi, terakhir] = await Promise.all([r.aksi.getByTugas(id), revisiTerakhir(r, id)]);
-  if (!aksi || !(aksi.diubah > terakhir)) {
+  if (!aksi || aksi.status !== "rencana" || !(aksi.diubah > terakhir)) {
     throw new AlurTidakBoleh(
       `Kirim aksi dulu lewat POST /api/agen/tugas/${id}/aksi sebelum mengajukan persetujuan`,
     );

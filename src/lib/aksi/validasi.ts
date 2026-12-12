@@ -31,6 +31,10 @@ async function bacaTarget<T>(baca: () => Promise<T>, pesanBukanMilik: string): P
   }
 }
 
+/** ID kampanye kosong (field hilang di Meta) tidak pernah dianggap milik program. */
+const milikProgram = (kampanye: Set<string>, campaignId: string): boolean =>
+  campaignId.trim() !== "" && kampanye.has(campaignId.trim());
+
 function hostDiizinkan(program: Program): string[] {
   const hosts = [...HOST_AMALSHOLEH];
   try {
@@ -79,7 +83,7 @@ async function validasiIklanBaru(
       )) as { campaign_id?: unknown; is_dynamic_creative?: unknown },
     BUKAN_MILIK_ADSET,
   );
-  if (!kampanye.has(String(adset.campaign_id ?? ""))) throw new AksiDitolak(BUKAN_MILIK_ADSET);
+  if (!milikProgram(kampanye, String(adset.campaign_id ?? ""))) throw new AksiDitolak(BUKAN_MILIK_ADSET);
   if (adset.is_dynamic_creative === true) {
     throw new AksiDitolak("Ad set memakai dynamic creative; pilih ad set lain");
   }
@@ -93,7 +97,7 @@ async function pastikanTargetMilikProgram(
   targetId: string,
 ): Promise<void> {
   const k = await bacaTarget(() => kampanyeDari(level, targetId, d.fetchImpl), BUKAN_MILIK_TARGET);
-  if (!kampanye.has(k.campaignId)) throw new AksiDitolak(BUKAN_MILIK_TARGET);
+  if (!milikProgram(kampanye, k.campaignId)) throw new AksiDitolak(BUKAN_MILIK_TARGET);
 }
 
 async function validasiAnggaran(
@@ -105,7 +109,7 @@ async function validasiAnggaran(
   await pastikanTargetMilikProgram(d, kampanye, r.level, r.targetId);
   const mataUang = await bacaMataUang(program.metaAdAccountId, d.fetchImpl);
   try {
-    await tempatAnggaran(r.level, r.targetId, mataUang, d.fetchImpl);
+    await bacaTarget(() => tempatAnggaran(r.level, r.targetId, mataUang, d.fetchImpl), BUKAN_MILIK_TARGET);
   } catch (e) {
     if (e instanceof AnggaranTidakDidukung) throw new AksiDitolak(e.message);
     throw e;
@@ -129,7 +133,9 @@ export async function validasiAksi(
     throw new AksiDitolak(`Jenis aksi harus sama dengan jenis tugas (${tugas.jenis})`);
   }
   if (tugas.programId !== program.id) throw new AksiDitolak("Program aksi tidak sama dengan program tugas");
-  const kampanye = new Set((await d.config.listKampanye(program.id)).map((k) => k.metaCampaignId));
+  const kampanye = new Set(
+    (await d.config.listKampanye(program.id)).map((k) => k.metaCampaignId.trim()).filter((id) => id !== ""),
+  );
 
   if (tugas.jenis === "iklan baru") return validasiIklanBaru(d, program, kampanye, rincian as RincianIklanBaru);
   if (tugas.jenis === "ubah anggaran") return validasiAnggaran(d, program, kampanye, rincian as RincianAnggaran);

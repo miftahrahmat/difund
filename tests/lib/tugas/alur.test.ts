@@ -388,6 +388,18 @@ describe("aturan tugas Meta", () => {
     await kirimAksi(u.id);
     expect((await ubahTugasAgen(r, u.id, { status: "menunggu persetujuan" }))!.status).toBe("menunggu persetujuan");
   });
+  it.each(["diarsipkan", "gagal", "selesai"] as const)(
+    "aksi berstatus %s yang diubah setelah revisi terakhir tidak dihitung",
+    async (status) => {
+      const t = await buat("iklan baru");
+      await revisi(t.id, "2026-12-01T00:00:00.000Z");
+      const a = await kirimAksi(t.id);
+      await r.aksi.ubah(a.id, { status });
+      await expect(ubahTugasAgen(r, t.id, { status: "menunggu persetujuan" })).rejects.toThrow(
+        new AlurTidakBoleh(PESAN(t.id)),
+      );
+    },
+  );
   it("status dikerjakan dan hasil tidak butuh aksi", async () => {
     const t = await buat("iklan baru");
     expect((await ubahTugasAgen(r, t.id, { hasil: "draf" }))!.hasil).toBe("draf");
