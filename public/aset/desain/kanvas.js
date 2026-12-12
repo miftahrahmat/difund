@@ -460,7 +460,7 @@
   function polaMonokrom() {
     // Ref. 4 (poster minuman satu warna): seluruh bidang satu warna oranye, orang tajam dan besar di kiri bawah
     // (keluar dari tepi kiri dan bawah) dengan latar kabur di belakangnya, judul tebal rata kanan dengan baris
-    // putih dan arang berselang, garis kecil subjudul, ajakan tanpa tombol, logo di bawah judul, ikon di kanan bawah.
+    // putih dan arang berselang, garis kecil subjudul, ajakan tanpa tombol, ikon di kanan bawah; logo di kiri atas.
     // Oranye di belakang teks: terang #ec6400 (arang 5,0:1, putih 3,3:1), gelap #c84800 (putih 4,8:1, arang 3,4:1).
     var p = perlakuan(D.warnaFoto, TERANG ? "oranye-muda" : "oranye");
     var c = TERANG ? "236,100,0" : "200,72,0";
@@ -481,10 +481,9 @@
       muatkan(s, story ? 38 : 32, 30, lebar, story ? 140 : 84, "Subjudul");
     }
     masuk(kol, teks(el("div", "ajak", ctaTeks() + PANAH), "CTA"), { marginTop: story ? "18px" : "12px", color: "var(--arang-gelap)" });
-    masuk(kol, logoEl("hitam"), { marginTop: story ? "40px" : "30px" });
     var f = fiturEl(tinta);
     if (f) {
-      masuk(kol, f, { marginTop: story ? "40px" : "30px" });
+      masuk(kol, f, { marginTop: story ? "48px" : "38px" });
       // ikon harus muat di kolom: rapatkan, lalu tumpuk ikon di atas label
       if (f.scrollWidth > lebar + 1) f.className += " rapat";
       if (f.scrollWidth > lebar + 1) f.className += " tumpuk";
@@ -527,6 +526,7 @@
       pasang(el("div", "penuh"), { zIndex: 1, background: "linear-gradient(90deg, rgba(" + c + ",0) " + t0 + "%, rgba(" + c + ",.93) " + t1 + "%, rgba(" + c + ",.95) 100%)" });
     }
     butir();
+    pasang(logoEl("hitam"), { left: M, top: story ? ATAS : 56, zIndex: 4 });
   }
 
   /* ---------------- pemeriksaan akhir ---------------- */
