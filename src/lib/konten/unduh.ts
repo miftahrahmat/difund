@@ -60,12 +60,26 @@ export async function unduhEkspor(
     if (err instanceof KontenDitolak) throw err;
     throw new KontenDitolak("Tautan ekspor Canva tidak bisa diunduh. Ekspor ulang desainnya lalu kirim tautan baru.");
   }
-  const data = Buffer.concat(bagian);
+  return periksaGambar(Buffer.concat(bagian), ukuran, "Berkas dari Canva bukan PNG atau JPEG");
+}
 
+/** Gambar yang dikirim agen langsung sebagai base64 (desain buatan kit, bukan Canva). */
+export function bacaBerkas(
+  base64: string,
+  ukuran: UkuranKonten,
+): { data: Buffer; ext: "png" | "jpg"; mimeType: string } {
+  const data = Buffer.from(base64, "base64");
+  if (data.length > MAKS_BYTE) throw new KontenDitolak("Gambar lebih dari 8 MB");
+  return periksaGambar(data, ukuran, "Berkas bukan PNG atau JPEG");
+}
+
+function periksaGambar(
+  data: Buffer,
+  ukuran: UkuranKonten,
+  pesanJenis: string,
+): { data: Buffer; ext: "png" | "jpg"; mimeType: string } {
   const jenis = jenisGambar(data);
-  if (jenis !== "image/png" && jenis !== "image/jpeg") {
-    throw new KontenDitolak("Berkas dari Canva bukan PNG atau JPEG");
-  }
+  if (jenis !== "image/png" && jenis !== "image/jpeg") throw new KontenDitolak(pesanJenis);
   const dim = ukuranGambar(data);
   const nyata = dim ? `${dim.lebar}x${dim.tinggi}` : "";
   if (nyata !== ukuran) {

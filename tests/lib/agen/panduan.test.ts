@@ -110,8 +110,9 @@ describe("PANDUAN", () => {
     for (const t of [
       "GET /api/agen/program/<id>",
       "POST /api/agen/tugas/<id>/konten",
-      "upload-asset-from-url",
-      "export-design",
+      "https://indit.amalsholeh.com/aset/desain",
+      "berkas.txt",
+      "node render.cjs",
       "1080x1080",
       "1080x1920",
       "Gambar orang, kegiatan, atau penerima manfaat harus foto asli dari Link konten",
@@ -119,8 +120,8 @@ describe("PANDUAN", () => {
       "amalsholeh × mitra",
       "logo.amalsholeh",
       "Jangan membuat atau menggambar ulang logo",
-      "urlEkspor",
-      "tautanDesain",
+      "\"berkas\"",
+      "Jangan memakai Canva",
       "fotoDipakai",
     ]) {
       expect(PANDUAN).toContain(t);
@@ -131,9 +132,10 @@ describe("PANDUAN", () => {
     expect(PANDUAN).toContain('bagian "Mengerjakan konten gambar"');
     expect(PANDUAN).toContain('bagian "Info program"');
   });
-  it("galat konten gambar: 5xx cek versi dulu, 400 ukuran ekspor ulang", () => {
+  it("galat konten gambar: 5xx cek versi dulu, 400 ukuran render ulang", () => {
     expect(PANDUAN).toContain("5xx dari `POST` konten: `GET /api/agen/tugas/<id>/konten` dulu; kirim ulang hanya bila versi baru belum ada.");
-    expect(PANDUAN).toContain("400 karena ukuran tidak sesuai: ubah ukuran desain (1080×1080 atau 1080×1920), ekspor ulang, lalu kirim sekali lagi.");
+    expect(PANDUAN).toContain("400 karena ukuran tidak sesuai: render ulang dengan `node render.cjs . 1080x1080 1080x1920`, lalu kirim sekali lagi.");
+    expect(PANDUAN).not.toContain("ekspor ulang");
   });
   it("sub-tugas konten gambar (peran desainer) diizinkan dan larangan lama hilang", () => {
     expect(PANDUAN).not.toContain("Sub-tugas hanya boleh berjenis");

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { KontenDitolak, unduhEkspor } from "../../../src/lib/konten/unduh";
+import { bacaBerkas, KontenDitolak, unduhEkspor } from "../../../src/lib/konten/unduh";
 import { png, respons } from "./gambarUji";
 
 const URL_OK = "https://export-download.canva.com/abc/x.png?X-Amz-Signature=zz";
@@ -71,5 +71,23 @@ describe("unduhEkspor", () => {
   it("PNG sah", async () => {
     const f = vi.fn().mockResolvedValue(respons(png(1080, 1080)));
     expect(await unduhEkspor(URL_OK, "1080x1080", f)).toMatchObject({ ext: "png", mimeType: "image/png" });
+  });
+});
+
+describe("bacaBerkas", () => {
+  const b64 = (b: Buffer) => b.toString("base64");
+  it("PNG sah", () => {
+    const r = bacaBerkas(b64(png(1080, 1920)), "1080x1920");
+    expect(r).toMatchObject({ ext: "png", mimeType: "image/png" });
+    expect(r.data.length).toBe(24);
+  });
+  it("ukuran tidak sesuai ditolak", () => {
+    expect(() => bacaBerkas(b64(png(1080, 1080)), "1080x1920")).toThrow("Ukuran gambar 1080×1080 tidak sesuai 1080x1920");
+  });
+  it("bukan gambar ditolak", () => {
+    expect(() => bacaBerkas(b64(Buffer.from("<html>")), "1080x1080")).toThrow("Berkas bukan PNG atau JPEG");
+  });
+  it("lebih dari 8 MB ditolak", () => {
+    expect(() => bacaBerkas(b64(png(1080, 1080, 8 * 1024 * 1024)), "1080x1080")).toThrow(KontenDitolak);
   });
 });

@@ -7,7 +7,7 @@ export type HasilBody =
   | { ok: false; response: Response };
 
 /** Baca body JSON dengan batas ukuran; tidak pernah mencatat isinya. */
-export async function bacaBodyJson(request: Request): Promise<HasilBody> {
+export async function bacaBodyJson(request: Request, maks: number = MAKS_BODY): Promise<HasilBody> {
   const tooBig = () => ({
     ok: false as const,
     response: NextResponse.json(
@@ -16,9 +16,9 @@ export async function bacaBodyJson(request: Request): Promise<HasilBody> {
     ),
   });
   const len = Number(request.headers.get("content-length"));
-  if (Number.isFinite(len) && len > MAKS_BODY) return tooBig();
+  if (Number.isFinite(len) && len > maks) return tooBig();
   const text = await request.text();
-  if (text.length > MAKS_BODY) return tooBig();
+  if (text.length > maks) return tooBig();
   try {
     return { ok: true, value: JSON.parse(text) };
   } catch {

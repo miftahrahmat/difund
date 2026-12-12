@@ -1,0 +1,67 @@
+/* Kit desain Amal Sholeh. Dipakai oleh kanvas.html; jangan diubah oleh agen. */
+@font-face { font-family: "Montserrat"; font-weight: 700; src: url("font/montserrat-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Montserrat"; font-weight: 800; src: url("font/montserrat-latin-800-normal.woff2") format("woff2"); }
+@font-face { font-family: "Montserrat"; font-weight: 900; src: url("font/montserrat-latin-900-normal.woff2") format("woff2"); }
+@font-face { font-family: "Source Sans 3"; font-weight: 400; src: url("font/source-sans-3-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Source Sans 3"; font-weight: 600; src: url("font/source-sans-3-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Source Sans 3"; font-weight: 700; src: url("font/source-sans-3-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Dancing Script"; font-weight: 700; src: url("font/dancing-script-latin-700-normal.woff2") format("woff2"); }
+
+:root {
+  --oranye: #ff7600;
+  --oranye-terang: #ff9a3d;
+  --oranye-gelap: #e25f00;
+  --arang: #333333;
+  --arang-gelap: #1f1f1f;
+  --krem: #fff4e8;
+  --putih: #ffffff;
+  --judul: "Montserrat", sans-serif;
+  --isi: "Source Sans 3", sans-serif;
+  --aksen: "Dancing Script", cursive;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #888; }
+body { -webkit-font-smoothing: antialiased; }
+
+#k { position: relative; overflow: hidden; font-family: var(--isi); color: var(--arang); }
+#k.feed { width: 1080px; height: 1080px; }
+#k.story { width: 1080px; height: 1920px; }
+
+/* ---------- elemen bersama ---------- */
+.lapis { position: absolute; }
+.logo { display: inline-flex; align-items: center; gap: 18px; }
+.logo img { display: block; height: 64px; width: auto; }
+.logo .x { font: 700 30px var(--judul); color: var(--arang); }
+.logo.pita { background: var(--putih); padding: 18px 26px; border-radius: 22px; box-shadow: 0 10px 30px rgba(0,0,0,.12); }
+.story .logo img { height: 72px; }
+
+.judul { font-family: var(--judul); font-weight: 900; text-transform: uppercase; line-height: .94; letter-spacing: -0.01em; }
+.judul .a { position: relative; display: inline-block; }
+.judul .a svg.sapuan { position: absolute; left: -2%; width: 104%; bottom: -0.16em; height: 0.28em; overflow: visible; }
+.sub { font-family: var(--isi); font-weight: 600; line-height: 1.2; }
+
+.cta {
+  display: inline-flex; align-items: center; gap: 18px;
+  font: 800 40px var(--judul); letter-spacing: .01em;
+  padding: 26px 44px 26px 50px; border-radius: 999px;
+  box-shadow: 0 14px 30px rgba(0,0,0,.18);
+}
+.cta svg { width: 34px; height: 34px; }
+.cta.oranye { background: var(--oranye); color: var(--putih); }
+.cta.putih { background: var(--putih); color: var(--oranye); }
+.story .cta { font-size: 46px; padding: 30px 54px 30px 60px; }
+
+.tagar { font: 600 28px var(--isi); letter-spacing: .02em; }
+
+.ikonbaris { display: flex; gap: 22px; }
+.ikon { display: flex; align-items: center; gap: 14px; }
+.ikon .bulat { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+.ikon .bulat svg { width: 36px; height: 36px; }
+.ikon span { font: 700 26px/1.1 var(--isi); }
+.story .ikon .bulat { width: 76px; height: 76px; }
+.story .ikon .bulat svg { width: 42px; height: 42px; }
+.story .ikon span { font-size: 30px; }
+
+.foto { position: absolute; overflow: hidden; }
+.foto img { width: 100%; height: 100%; object-fit: cover; display: block; }

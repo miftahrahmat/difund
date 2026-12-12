@@ -73,6 +73,11 @@ describe("POST /api/agen/tugas/[id]/konten", () => {
     vi.mocked(simpanKonten).mockRejectedValue(new AlurTidakBoleh("x"));
     expect((await POST(post(sah), params("t1"))).status).toBe(409);
   });
+  it("body besar (berkas base64) tidak ditolak 413", async () => {
+    vi.mocked(simpanKonten).mockResolvedValue({ versi: 1, konten: [] });
+    const besar = { ...sah, gambar: [{ berkas: "A".repeat(2_000_000), ukuran: "1080x1080" }] };
+    expect((await POST(post(besar), params("t1"))).status).toBe(201);
+  });
   it("berhasil 201", async () => {
     vi.mocked(simpanKonten).mockResolvedValue({ versi: 1, konten: [] });
     const res = await POST(post(sah), params("t1"));

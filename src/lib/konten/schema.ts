@@ -2,6 +2,9 @@ import { z } from "zod";
 import { memuatDataPribadi } from "../laporan/schema";
 import { UKURAN_KONTEN } from "./types";
 
+/** 8 MB data mentah dalam base64, dibulatkan ke atas. */
+const MAKS_BASE64 = Math.ceil((8 * 1024 * 1024) / 3) * 4;
+
 const PESAN_PRIBADI = "Isi tidak boleh memuat email atau nomor telepon";
 
 const wajib = (max: number, nama: string) =>
@@ -23,11 +26,21 @@ const tautanDesain = z
 const schema = z.object({
   gambar: z
     .array(
-      z.object({
-        urlEkspor: wajib(4000, "Tautan ekspor"),
-        ukuran: z.enum(UKURAN_KONTEN, { error: "Ukuran harus 1080x1080 atau 1080x1920" }),
-        tautanDesain,
-      }),
+      z
+        .object({
+          urlEkspor: wajib(4000, "Tautan ekspor").optional(),
+          berkas: z
+            .string({ error: "Berkas harus berupa base64" })
+            .trim()
+            .max(MAKS_BASE64, "Berkas lebih dari 8 MB")
+            .regex(/^[A-Za-z0-9+/]+={0,2}$/, "Berkas harus berupa base64")
+            .optional(),
+          ukuran: z.enum(UKURAN_KONTEN, { error: "Ukuran harus 1080x1080 atau 1080x1920" }),
+          tautanDesain,
+        })
+        .refine((g) => (g.urlEkspor === undefined) !== (g.berkas === undefined), {
+          message: "Isi tepat satu: berkas (base64 PNG/JPEG) atau urlEkspor",
+        }),
       { error: "Gambar wajib diisi" },
     )
     .min(1, "Minimal 1 gambar")
