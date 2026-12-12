@@ -149,9 +149,10 @@ export async function siapkanIklan(d: DepsJalankan, tugasId: string): Promise<Ak
   try {
     const r = (await validasiAksi(depsValidasi(d), k.tugas, k.program, a.rincian)) as RincianIklanBaru;
     const baris = (await d.repos.konten.list({ tugasId: r.kontenTugasId })).filter((b) => b.versi === r.versi);
-    const feed = gambar(baris, "1080x1080");
+    // Feed memakai 4:5 (1080x1350) bila ada, karena memenuhi layar lebih banyak; 1:1 sebagai cadangan.
+    const feed = gambar(baris, "1080x1350") ?? gambar(baris, "1080x1080");
     const story = gambar(baris, "1080x1920");
-    if (!feed && !story) throw new Error("Versi konten tidak punya gambar 1080x1080 atau 1080x1920");
+    if (!feed && !story) throw new Error("Versi konten tidak punya gambar feed (1080x1350 atau 1080x1080) atau story (1080x1920)");
 
     const akun = k.program.metaAdAccountId;
     const unggah = async (b: Konten) => unggahGambar(akun, (await d.drive.unduh(b.driveFileId)).data, d.fetchImpl);

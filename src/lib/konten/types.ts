@@ -1,4 +1,4 @@
-export const UKURAN_KONTEN = ["1080x1080", "1080x1920"] as const;
+export const UKURAN_KONTEN = ["1080x1080", "1080x1350", "1080x1920"] as const;
 export type UkuranKonten = (typeof UKURAN_KONTEN)[number];
 
 export type Konten = {

@@ -246,7 +246,7 @@ curl -sSfo foto.jpg "<foto[].url yang dipilih>"
    - Jangan membuat atau menggambar ulang logo. Pakai berkas aslinya.
    - Tautan foto dan logo mitra berlaku minimal 1 jam. Bila kedaluwarsa, panggil ulang detail program.
 5. Potong latar foto utama: \`python3 potong.py foto.jpg subjek\`. Hasilnya \`subjek.png\`, \`subjek-pangkas.png\`, dan \`subjek-cek.jpg\`. **Lihat \`subjek-cek.jpg\`.** Pakai potongan (isi \`subjek: "subjek.png"\`) hanya bila orangnya utuh dan tepinya bersih; bila potongan memakan sebagian tubuh, menyisakan latar, skrip mencetak \`MASALAH\`, atau skrip gagal dijalankan, kosongkan \`subjek\` dan pilih pola \`poster\` atau \`monokrom\`. Foto kerumunan dari jauh biasanya gagal; foto 1–4 orang setengah badan biasanya berhasil.
-6. Pilih pola dari bagian "SOP desain" di bawah, lalu tulis \`data.js\` di folder yang sama. Kanvas menyusun desain 1080x1080 (feed) dan 1080x1920 (story/reels) sendiri; kamu mengisi data:
+6. Pilih pola dari bagian "SOP desain" di bawah, lalu tulis \`data.js\` di folder yang sama. Kanvas menyusun desain 1080x1350 (feed 4:5), 1080x1920 (story/reels), dan 1080x1080 (feed 1:1) sendiri; kamu mengisi data:
 
 \`\`\`js
 window.DESAIN = {
@@ -280,7 +280,7 @@ window.DESAIN = {
    - **Gaya baris judul:** \`kecil\` (kapital tebal berspasi lebar, untuk kalimat pengantar), \`besar\` (Montserrat Black kapital), \`tebal\` (Montserrat Black huruf apa adanya, cocok huruf kecil semua), \`padat\` (Anton, kapital ramping), \`serif\` (DM Serif Display), \`kuas\` (Kaushan Script, tulisan kuas miring), \`halus\` (Dancing Script). Setiap baris selain \`kuas\`/\`halus\` otomatis diperbesar selebar kolom, jadi **kata pendek di baris sendiri menjadi raksasa**: itulah kontras ukuran yang membuat poster menarik. Pecah kalimat menjadi baris pendek; padukan paling banyak tiga gaya.
    - **Warna baris:** \`putih\`, \`oranye\`, \`oranye-gelap\`, \`arang\`, \`krem\`, \`gradasi\` (arang ke oranye, untuk pola editorial). \`*kata*\` memberi warna aksen pada satu kata. \`lebar\` (0,3–1) mempersempit satu baris bila terlalu besar.
    - Pilihan ikon: \`subuh\`, \`mudah\`, \`berkah\`, \`hati\`, \`tangan\`, \`rumah\`, \`kalender\`, \`air\`, \`makan\`, \`buku\`, \`masjid\`, \`orang\`. Foto kecil diunduh seperti foto utama.
-   - Render: \`node render.cjs . 1080x1080 1080x1920\`. Hasilnya \`hasil-1080x1080.png\` dan \`hasil-1080x1920.png\`. Kanvas memeriksa sendiri teks yang terlalu kecil, melebihi kolom, saling bertumpuk, keluar bidang, atau masuk zona aman story, lalu mencetaknya sebagai \`MASALAH\`. \`render.cjs\` juga mengukur **kontras setiap potongan teks terhadap piksel di belakangnya** (minimal 4,5:1 untuk teks biasa, 3:1 untuk teks besar atau tebal) dan mencetak \`MASALAH: Teks "..." kurang terbaca\`. Perbaiki \`data.js\` sampai tidak ada \`MASALAH\`: ganti warna baris (arang di bagian terang, putih di bagian gelap), geser \`fokus\`/\`perbesar\` supaya teks tidak jatuh di bagian foto yang terang atau ramai, atau pilih pola/nuansa lain. Jangan menurunkan ukuran teks untuk menghindari pemeriksaan.
+   - Render: \`node render.cjs . 1080x1350 1080x1920\`. Hasilnya \`hasil-1080x1350.png\` (feed 4:5, dipakai iklan di feed Facebook dan Instagram) dan \`hasil-1080x1920.png\` (story/reels). Tambahkan \`1080x1080\` hanya bila brief meminta versi persegi. Kanvas memeriksa sendiri teks yang terlalu kecil, melebihi kolom, saling bertumpuk, keluar bidang, atau masuk zona aman story, lalu mencetaknya sebagai \`MASALAH\`. \`render.cjs\` juga mengukur **kontras setiap potongan teks terhadap piksel di belakangnya** (minimal 4,5:1 untuk teks biasa, 3:1 untuk teks besar atau tebal) dan mencetak \`MASALAH: Teks "..." kurang terbaca\`. Perbaiki \`data.js\` sampai tidak ada \`MASALAH\`: ganti warna baris (arang di bagian terang, putih di bagian gelap), geser \`fokus\`/\`perbesar\` supaya teks tidak jatuh di bagian foto yang terang atau ramai, atau pilih pola/nuansa lain. Jangan menurunkan ukuran teks untuk menghindari pemeriksaan.
    - Lalu **lihat kedua gambar** (buka berkasnya dengan alat baca gambar) dan jalankan "Cek sebelum unggah" di SOP. Bila wajah tertutup teks, ubah \`fokus\` dan \`perbesar\`, ganti pola, atau pilih foto lain, lalu render ulang. Bandingkan dua pola bila ragu, dan kirim yang lebih kuat.
 7. Kirim \`POST /api/agen/tugas/<id>/konten\` dengan gambar sebagai base64. Susun body dengan Python supaya tidak melewati batas panjang perintah:
 
@@ -290,7 +290,7 @@ import base64, json
 g = lambda f: base64.b64encode(open(f, "rb").read()).decode()
 print(json.dumps({
   "gambar": [
-    {"berkas": g("hasil-1080x1080.png"), "ukuran": "1080x1080"},
+    {"berkas": g("hasil-1080x1350.png"), "ukuran": "1080x1350"},
     {"berkas": g("hasil-1080x1920.png"), "ukuran": "1080x1920"}
   ],
   "teks": {"utama": "...", "judul": "...", "deskripsi": "...", "cta": "..."},
@@ -300,7 +300,7 @@ EOF
 curl -sS -X POST -H "Content-Type: application/json" --data-binary @body.json https://indit.amalsholeh.com/api/agen/tugas/<id>/konten
 \`\`\`
 
-   - \`gambar\`: 1–4 item. \`ukuran\` hanya \`1080x1080\` atau \`1080x1920\`. Tiap item berisi \`"berkas"\` (base64 PNG atau JPEG tanpa baris baru, maksimal 8 MB, piksel persis sama dengan \`ukuran\`).
+   - \`gambar\`: 1–4 item. \`ukuran\` hanya \`1080x1350\`, \`1080x1920\`, atau \`1080x1080\`. Iklan feed memakai 1080x1350 bila ada, selain itu 1080x1080. Tiap item berisi \`"berkas"\` (base64 PNG atau JPEG tanpa baris baru, maksimal 8 MB, piksel persis sama dengan \`ukuran\`).
    - \`teks.utama\` (wajib, maks 2000 karakter), \`teks.judul\` (wajib, maks 255), \`teks.deskripsi\` (opsional, maks 255), \`teks.cta\` (wajib, maks 40).
    - \`fotoDipakai\`: nama berkas foto asli yang dipakai, maks 10. Kosongkan bila tidak ada foto.
    - Berhasil dengan 201 dan \`{ "versi", "konten" }\`. Hanya tugas \`konten gambar\` berstatus \`antre\`, \`dikerjakan\`, atau \`revisi\` yang diterima (409 bila lain).
@@ -316,7 +316,7 @@ Untuk revisi: baca \`catatanPemilik\`, ubah \`data.js\` (atau pola, foto, potong
 
 - \`foto\` kosong atau ada \`fotoGalat\`: buat desain tipografi atau ilustrasi saja, dan tulis alasannya di \`hasil\`.
 - 400 dari \`POST\` konten: baca pesannya, perbaiki berkas atau body, lalu kirim sekali lagi.
-- 400 karena ukuran tidak sesuai: render ulang dengan \`node render.cjs . 1080x1080 1080x1920\`, lalu kirim sekali lagi.
+- 400 karena ukuran tidak sesuai: render ulang dengan \`node render.cjs . 1080x1350 1080x1920\`, lalu kirim sekali lagi.
 - 409 dengan pesan "Akun Google belum tersambung" atau "Difund belum punya izin Google Drive": berhenti mengerjakan konten gambar dan laporkan di akhir sesi; pemilik perlu masuk ulang.
 - 5xx dari \`POST\` konten: \`GET /api/agen/tugas/<id>/konten\` dulu; kirim ulang hanya bila versi baru belum ada.
 
@@ -432,7 +432,7 @@ Feed dan story dalam satu paket memakai pola yang sama; kanvas menyusun ulang st
 
 **Ukuran dan zona aman**
 
-- Feed 1080×1080 dan story 1080×1920. Di story, 250 px teratas dan 340 px terbawah bebas dari teks, logo, dan CTA (kanvas memeriksanya).
+- Feed 4:5 1080×1350 (utama), story 1080×1920, dan feed persegi 1080×1080 bila diminta. Di story, 250 px teratas dan 340 px terbawah bebas dari teks, logo, dan CTA (kanvas memeriksanya).
 
 **Foto**
 

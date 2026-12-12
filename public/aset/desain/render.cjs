@@ -104,7 +104,7 @@ async function ukurKontras({ gambar, daftar }) {
   let gagal = false;
   try {
     for (const ukuran of ukuranList) {
-      if (!/^1080x(1080|1920)$/.test(ukuran)) throw new Error(`Ukuran ${ukuran} tidak didukung`);
+      if (!/^1080x(1080|1350|1920)$/.test(ukuran)) throw new Error(`Ukuran ${ukuran} tidak didukung`);
       const [w, h] = ukuran.split("x").map(Number);
       const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
       const galatHalaman = [];

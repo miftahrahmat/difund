@@ -1,5 +1,5 @@
 /* Mesin tata letak kit desain Amal Sholeh.
- * Membaca window.DESAIN (dari data.js) dan ?ukuran=1080x1080|1080x1920, menyusun pola
+ * Membaca window.DESAIN (dari data.js) dan ?ukuran=1080x1080|1080x1350|1080x1920, menyusun pola
  * poster / oranye / editorial / monokrom, lalu menyetel window.SIAP = true. Masalah (gambar gagal
  * dimuat, teks terlalu panjang, teks bertumpuk, teks di zona aman story) dicatat di window.MASALAH.
  * Jangan diubah oleh agen; cukup tulis data.js. */
@@ -12,8 +12,9 @@
   var ukuran = new URLSearchParams(location.search).get("ukuran") || "1080x1080";
   var story = ukuran === "1080x1920";
   var k = document.getElementById("k");
-  k.className = story ? "story" : "feed";
-  var W = 1080, H = story ? 1920 : 1080, M = 64;
+  k.className = story ? "story" : potret ? "feed potret" : "feed";
+  var potret = ukuran === "1080x1350";
+  var W = 1080, H = story ? 1920 : potret ? 1350 : 1080, M = 64;
   var ATAS = story ? 250 : 0, BAWAH = story ? 340 : 0;
 
   /* ---------------- bahan ---------------- */
@@ -360,7 +361,7 @@
     pasang(el("div", "penuh"), { background: story ? "linear-gradient(180deg, rgba(150,45,0,.4) 0%, rgba(150,45,0,.3) 42%, rgba(150,45,0,0) 62%)"
       : "linear-gradient(90deg, rgba(150,45,0,.42) 0%, rgba(150,45,0,.3) 45%, rgba(150,45,0,0) 72%)" });
     pasang(el("div", "penuh"), { background: "conic-gradient(from 198deg at 96% -4%, rgba(255,255,255,0) 0deg, rgba(255,255,255,.17) 7deg, rgba(255,255,255,0) 15deg, rgba(255,255,255,0) 22deg, rgba(255,255,255,.12) 28deg, rgba(255,255,255,0) 36deg, rgba(255,255,255,0) 360deg)", mixBlendMode: "screen" });
-    var lk = story ? { left: 170, top: 820, width: 740, height: 1300 } : { left: 560, top: 230, width: 470, height: 900 };
+    var lk = story ? { left: 170, top: 820, width: 740, height: 1300 } : { left: 560, top: 230, width: 470, height: H - 180 };
     pasang(el("div", ""), { left: lk.left - 60, top: lk.top - 60, width: lk.width + 120, height: lk.width + 120, borderRadius: "50%", background: "radial-gradient(circle, rgba(255,214,170,.35), rgba(255,200,140,0) 66%)" });
     pasang(el("div", ""), Object.assign({ border: "30px solid rgba(255,255,255,.16)", borderBottom: "none", borderRadius: lk.width / 2 + "px " + lk.width / 2 + "px 0 0" }, lk));
     butir();
@@ -377,7 +378,7 @@
     var yBawah = s ? bawahDari(s) : bawahDari(j);
     var p = perlakuan(D.warnaFoto, "asli");
     if (D.subjek) {
-      subjek(story ? { left: 30, top: Math.max(1000, yBawah + 30), width: 1020, height: H - Math.max(1000, yBawah + 30) } : { left: 420, top: 200, width: 690, height: 880 }, story ? "50% 100%" : "100% 100%",
+      subjek(story ? { left: 30, top: Math.max(1000, yBawah + 30), width: 1020, height: H - Math.max(1000, yBawah + 30) } : (potret ? { left: 300, top: 330, width: 820, height: H - 330 } : { left: 420, top: 200, width: 690, height: 880 }), story ? "50% 100%" : "100% 100%",
         filter(p, "contrast(1.05) drop-shadow(0 30px 40px rgba(90,30,0,.4))"));
     } else {
       MASALAH.push("Pola oranye butuh subjek (jalankan potong.py); sementara dipakai foto berbingkai");

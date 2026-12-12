@@ -22,7 +22,7 @@ describe("parseKontenAgen", () => {
     ["tautanDesain bukan canva", (b: Rec) => (b.gambar[0].tautanDesain = "https://evil.com/x")],
     ["gambar kosong", (b: Rec) => (b.gambar = [])],
     ["gambar 5", (b: Rec) => (b.gambar = Array(5).fill(b.gambar[0]))],
-    ["ukuran salah", (b: Rec) => (b.gambar[0].ukuran = "1080x1350")],
+    ["ukuran salah", (b: Rec) => (b.gambar[0].ukuran = "1080x1200")],
     ["utama kosong", (b: Rec) => (b.teks.utama = "")],
     ["judul 256", (b: Rec) => (b.teks.judul = "a".repeat(256))],
     ["cta 41", (b: Rec) => (b.teks.cta = "a".repeat(41))],

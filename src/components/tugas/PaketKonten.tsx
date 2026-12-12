@@ -26,7 +26,7 @@ function IsiVersi({ v }: { v: VersiPaket }) {
               />
             </div>
             <figcaption className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="text-xs font-medium text-muted">{g.ukuran}</span>
+              <span className="text-xs font-medium text-muted">{LABEL_UKURAN[g.ukuran] ?? g.ukuran}</span>
               {g.tautanDesain && (
                 <a href={g.tautanDesain} target="_blank" rel="noopener noreferrer" className={tautanKecil}>Buka di Canva</a>
               )}
@@ -69,6 +69,12 @@ function IsiVersi({ v }: { v: VersiPaket }) {
   );
 }
 
+
+const LABEL_UKURAN: Record<string, string> = {
+  "1080x1350": "Feed 4:5 · 1080x1350",
+  "1080x1080": "Feed 1:1 · 1080x1080",
+  "1080x1920": "Story/Reels 9:16 · 1080x1920",
+};
 export function PaketKonten({ versi, brief }: { versi: VersiPaket[]; brief: { judul: string; isi: string } | null }) {
   const [terbaru, ...lama] = versi;
   return (
