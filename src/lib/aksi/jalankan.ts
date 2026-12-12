@@ -124,6 +124,16 @@ async function eksekusi(d: DepsMeta, k: Konteks, kerja: () => Promise<string>): 
   return setujuiTugas(d, k.tugas, selesai);
 }
 
+/** Kode izin Meta: 10 dan 200–299. Beri tahu pemilik apa yang perlu dibuka untuk langkah itu. */
+function saranIzin(e: unknown, langkah: string): string {
+  const kode = e instanceof MetaApiError ? e.code : undefined;
+  if (kode == null || !(kode === 10 || (kode >= 200 && kode <= 299))) return "";
+  if (langkah.startsWith("Buat creative")) {
+    return ". Token Meta belum boleh beriklan atas nama Page/Instagram program: di Business Settings beri System User akses Page (Create ads) dan akun Instagram, dan pastikan token punya izin pages_read_engagement, pages_show_list, dan pages_manage_ads";
+  }
+  return ". Token Meta belum boleh mengubah akun iklan ini: pastikan token punya izin ads_management dan System User punya akses Manage campaigns di akun iklan";
+}
+
 /** Baris konten versi itu dengan ukuran tertentu; bila lebih dari satu, `namaFile` paling awal. */
 function gambar(baris: Konten[], ukuran: UkuranKonten): Konten | undefined {
   return baris
@@ -146,6 +156,7 @@ export async function siapkanIklan(d: DepsJalankan, tugasId: string): Promise<Ak
     a = (await d.repos.aksi.ubah(a.id, patch)) ?? { ...a, ...patch };
   };
   const meta: MetaIds = { ...a.meta };
+  let langkah = "";
   try {
     const r = (await validasiAksi(depsValidasi(d), k.tugas, k.program, a.rincian)) as RincianIklanBaru;
     const baris = (await d.repos.konten.list({ tugasId: r.kontenTugasId })).filter((b) => b.versi === r.versi);
@@ -157,14 +168,17 @@ export async function siapkanIklan(d: DepsJalankan, tugasId: string): Promise<Ak
     const akun = k.program.metaAdAccountId;
     const unggah = async (b: Konten) => unggahGambar(akun, (await d.drive.unduh(b.driveFileId)).data, d.fetchImpl);
     if (feed && !meta.hashFeed) {
+      langkah = "Unggah gambar feed";
       meta.hashFeed = await unggah(feed);
       await simpan({ meta: { ...meta } });
     }
     if (story && !meta.hashStory) {
+      langkah = "Unggah gambar story";
       meta.hashStory = await unggah(story);
       await simpan({ meta: { ...meta } });
     }
     if (!meta.creativeId) {
+      langkah = "Buat creative (Page/Instagram)";
       const teks = (feed ?? story) as Konten;
       const spec = susunCreative({
         nama: `Difund ${k.tugas.id} v${r.versi}`,
@@ -180,6 +194,7 @@ export async function siapkanIklan(d: DepsJalankan, tugasId: string): Promise<Ak
       await simpan({ meta: { ...meta } });
     }
     if (!meta.adId) {
+      langkah = "Buat iklan di ad set";
       meta.adId = await buatIklanPaused(
         akun,
         { nama: r.namaIklan.slice(0, 200), adsetId: r.adsetId, creativeId: meta.creativeId },
@@ -190,7 +205,9 @@ export async function siapkanIklan(d: DepsJalankan, tugasId: string): Promise<Ak
     await simpan({ status: "disiapkan", pesan: "" });
     return a;
   } catch (e) {
-    return catatGagal(d, k, a, e, meta);
+    // galat Meta diberi nama langkahnya, supaya jelas izin atau objek mana yang bermasalah
+    const galat = e instanceof MetaApiError ? new Error(`${langkah}: ${safeMessage(e)}${saranIzin(e, langkah)}`) : e;
+    return catatGagal(d, k, a, galat, meta);
   }
 }
 

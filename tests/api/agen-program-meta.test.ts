@@ -81,7 +81,7 @@ describe("GET /api/agen/program/[id]/meta", () => {
     rute = [["act_77?fields=currency", { error: { message: "Invalid OAuth access token", code: 190 } }, 400]];
     const res = await GET(req(), ctx("A"));
     expect(res.status).toBe(502);
-    expect(await res.json()).toEqual({ error: "Meta: Invalid OAuth access token" });
+    expect(await res.json()).toEqual({ error: "Meta: Invalid OAuth access token (kode 190)" });
   });
   it("galat lain → 500", async () => {
     repo.listKampanye.mockRejectedValue(new Error("sheets mati"));

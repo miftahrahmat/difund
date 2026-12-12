@@ -39,11 +39,17 @@ async function bacaRespons(res: Response): Promise<unknown> {
       `Meta API: respons tidak valid (HTTP ${res.status})`,
     );
   }
-  const err = (body as { error?: { message?: string; code?: number; error_subcode?: number } } | null)
-    ?.error;
+  const err = (
+    body as {
+      error?: { message?: string; code?: number; error_subcode?: number; error_user_title?: string; error_user_msg?: string };
+    } | null
+  )?.error;
   if (err) {
+    // Pesan umum Meta ("Permissions error") tidak cukup untuk mencari penyebab: sertakan kode dan pesan rinci.
+    const kode = err.code != null ? ` (kode ${err.code}${err.error_subcode != null ? `/${err.error_subcode}` : ""})` : "";
+    const rinci = [err.error_user_title, err.error_user_msg].filter(Boolean).join(": ");
     throw new MetaApiError(
-      `Meta API: ${err.message ?? "kesalahan tidak diketahui"}`,
+      `Meta API: ${err.message ?? "kesalahan tidak diketahui"}${kode}${rinci ? `. ${rinci}` : ""}`,
       err.code,
       err.error_subcode,
     );

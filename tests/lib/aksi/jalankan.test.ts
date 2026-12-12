@@ -233,7 +233,7 @@ describe("siapkanIklan", () => {
     const { t } = await iklanBaru();
     const a = await siapkanIklan(d, t.id);
     expect(pathPost()).toEqual(["act_77/adimages", "act_77/adimages", "act_77/adcreatives"]);
-    expect(a).toMatchObject({ status: "gagal", pesan: "Meta API: Invalid parameter", meta: { hashFeed: "h1", hashStory: "h2" } });
+    expect(a).toMatchObject({ status: "gagal", pesan: "Buat creative (Page/Instagram): Meta API: Invalid parameter (kode 100)", meta: { hashFeed: "h1", hashStory: "h2" } });
     expect(a.meta.creativeId).toBeUndefined();
     expect(await d.repos.aksi.getByTugas(t.id)).toMatchObject({ status: "gagal", meta: { hashFeed: "h1", hashStory: "h2" } });
     expect(appendLog).toHaveBeenCalledTimes(1);
@@ -245,10 +245,28 @@ describe("siapkanIklan", () => {
         tanggalMulai: "2026-12-13",
         tanggalSelesai: "2026-12-13",
         status: "gagal",
-        pesan: "Iklan Sudan: Meta API: Invalid parameter",
+        pesan: "Iklan Sudan: Buat creative (Page/Instagram): Meta API: Invalid parameter (kode 100)",
       },
     ]);
     expect((await d.repos.tugas.get(t.id))?.status).toBe("menunggu persetujuan");
+  });
+
+  it("galat izin di creative: pesan menyebut langkah, rincian Meta, dan akses Page yang perlu dibuka", async () => {
+    const galat = { error: { message: "Permissions error", code: 200, error_subcode: 1815066, error_user_msg: "Tidak punya izin beriklan untuk Page ini." } };
+    pasangFetch([{ m: "POST", k: "act_77/adcreatives", res: galat, status: 400 }, ...RUTE_DASAR]);
+    const { t } = await iklanBaru();
+    const a = await siapkanIklan(d, t.id);
+    expect(a.status).toBe("gagal");
+    expect(a.pesan).toContain("Buat creative (Page/Instagram): Meta API: Permissions error (kode 200/1815066). Tidak punya izin beriklan untuk Page ini.");
+    expect(a.pesan).toContain("akses Page (Create ads)");
+  });
+
+  it("galat izin saat unggah gambar: saran izin ads_management", async () => {
+    pasangFetch([{ m: "POST", k: "act_77/adimages", res: { error: { message: "Permissions error", code: 200 } }, status: 400 }, ...RUTE_DASAR]);
+    const { t } = await iklanBaru();
+    const a = await siapkanIklan(d, t.id);
+    expect(a.pesan).toContain("Unggah gambar feed: Meta API: Permissions error (kode 200)");
+    expect(a.pesan).toContain("ads_management");
   });
 
   it("Sheets gagal tepat setelah iklan dibuat: adId tetap tersimpan lewat catatan gagal, coba lagi tanpa iklan ganda", async () => {
@@ -374,7 +392,7 @@ describe("tayangkanIklan", () => {
     pasangFetch([{ m: "POST", k: "ad1", res: { error: { message: "Ad account disabled", code: 2 } }, status: 400 }, ...RUTE_DASAR]);
     const { t } = await iklanBaru(siap);
     const a = await tayangkanIklan(d, t.id);
-    expect(a).toMatchObject({ status: "gagal", pesan: "Meta API: Ad account disabled", meta: siap.meta });
+    expect(a).toMatchObject({ status: "gagal", pesan: "Meta API: Ad account disabled (kode 2)", meta: siap.meta });
     expect((await d.repos.tugas.get(t.id))?.status).toBe("menunggu persetujuan");
     expect(appendLog).toHaveBeenCalledTimes(1);
     pasangFetch(RUTE_DASAR);
@@ -437,7 +455,7 @@ describe("jalankanAksi", () => {
     pasangFetch([{ m: "POST", k: "888", res: GALAT_PARAM, status: 400 }, ...RUTE_DASAR]);
     const t = await aksi("jeda iklan", { level: "ad", targetId: "888", alasan: "CPA tinggi" });
     const a = await jalankanAksi(d, t.id);
-    expect(a).toMatchObject({ status: "gagal", pesan: "Meta API: Invalid parameter" });
+    expect(a).toMatchObject({ status: "gagal", pesan: "Meta API: Invalid parameter (kode 100)" });
     expect((await d.repos.tugas.get(t.id))?.status).toBe("menunggu persetujuan");
     expect(appendLog).toHaveBeenCalledTimes(1);
   });

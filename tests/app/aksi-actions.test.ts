@@ -124,7 +124,7 @@ describe("aksi-actions", () => {
   it("aksi gagal di Meta → ok:false dengan pesan aksi, halaman tetap disegarkan", async () => {
     postJeda = { status: 400, body: { error: { message: "Invalid parameter", code: 100 } } };
     const t = await tugasJeda();
-    expect(await setujuiDanJalankan(t.id)).toEqual({ ok: false, error: "Meta API: Invalid parameter" });
+    expect(await setujuiDanJalankan(t.id)).toEqual({ ok: false, error: "Meta API: Invalid parameter (kode 100)" });
     expect((await repos.aksi.getByTugas(t.id))?.status).toBe("gagal");
     expect(revalidatePath).toHaveBeenCalledWith(`/tugas/${t.id}`);
   });

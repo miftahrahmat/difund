@@ -148,7 +148,7 @@ describe("POST /api/agen/tugas/[id]/aksi", () => {
     const t = await tugas("iklan baru");
     const res = await POST(post(t.id, { ...iklan(), adsetId: "500" }), params(t.id));
     expect(res.status).toBe(502);
-    expect(await res.json()).toEqual({ error: "Meta: Service temporarily unavailable" });
+    expect(await res.json()).toEqual({ error: "Meta: Service temporarily unavailable (kode 2)" });
   });
   it("ubah anggaran: kode 100 saat membaca tempat anggaran → 400, bukan 502", async () => {
     const t = await tugas("ubah anggaran");
