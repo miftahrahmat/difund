@@ -72,6 +72,9 @@ export function KartuMeta({ tugasId, statusTugas, data }: Props) {
   const sibuk = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const aksi = data.aksi;
+  // Kunci `diproses` yang basi (lihat kunciBasi di kartu.ts) diperlakukan seperti gagal: bisa dicoba lagi.
+  const status = aksi && aksi.status === "diproses" && data.kunciBasi ? "gagal" : aksi?.status;
+  const pesanGagal = aksi && aksi.status === "diproses" ? "Proses sebelumnya tidak selesai. Coba lagi." : aksi?.pesan;
 
   /** Satu pengiriman pada satu waktu. */
   function kirim(fn: () => Promise<ActionResult>) {
@@ -105,9 +108,9 @@ export function KartuMeta({ tugasId, statusTugas, data }: Props) {
       {label}
     </button>
   );
-  const tombolJalankan = () =>
+  const tombolJalankan = (label = "Setujui & jalankan") =>
     tombol(
-      "Setujui & jalankan",
+      label,
       () => setujuiDanJalankan(tugasId),
       data.jenis === "jeda iklan"
         ? "Jalankan sekarang? Target akan dijeda di Meta."
@@ -120,7 +123,7 @@ export function KartuMeta({ tugasId, statusTugas, data }: Props) {
 
   if (!aksi) {
     isi = <p className="text-sm text-muted">Agen belum menyiapkan rincian aksi.</p>;
-  } else if (aksi.status === "diproses") {
+  } else if (status === "diproses") {
     isi = (
       <>
         <p className="text-sm" role="status">Sedang diproses di Meta…</p>
@@ -132,11 +135,11 @@ export function KartuMeta({ tugasId, statusTugas, data }: Props) {
         Sedang diproses
       </button>
     );
-  } else if (aksi.status === "selesai" || aksi.status === "diarsipkan") {
+  } else if (status === "selesai" || status === "diarsipkan") {
     isi = (
       <>
         <p className="text-sm">
-          {aksi.status === "selesai" ? "Aksi sudah dijalankan di Meta." : "Iklan PAUSED di Meta sudah diarsipkan."}
+          {status === "selesai" ? "Aksi sudah dijalankan di Meta." : "Iklan PAUSED di Meta sudah diarsipkan."}
         </p>
         {aksi.pesan && <p className="break-words text-sm text-muted">{aksi.pesan}</p>}
         <dl className="flex flex-col gap-1.5 text-sm"><IdMeta meta={aksi.meta} /></dl>
@@ -144,14 +147,14 @@ export function KartuMeta({ tugasId, statusTugas, data }: Props) {
       </>
     );
     // Pemulihan: aksi selesai tetapi tugas masih menunggu; satu klik lagi menuntaskan tugas.
-    if (aksi.status === "selesai" && bisaAksi) {
+    if (status === "selesai" && bisaAksi) {
       aksiTombol = data.jenis === "iklan baru" ? tombolTayang() : tombolJalankan();
     }
   } else if (data.jenis === "iklan baru") {
-    const disiapkan = aksi.status === "disiapkan";
+    const disiapkan = status === "disiapkan";
     isi = (
       <>
-        {aksi.status === "gagal" && <ErrorBox>{aksi.pesan || "Gagal menyiapkan di Meta."}</ErrorBox>}
+        {status === "gagal" && <ErrorBox>{pesanGagal || "Gagal menyiapkan di Meta."}</ErrorBox>}
         {data.paket ? (
           <PaketKonten versi={[data.paket]} brief={null} />
         ) : (
@@ -187,16 +190,16 @@ export function KartuMeta({ tugasId, statusTugas, data }: Props) {
     if (bisaAksi) {
       aksiTombol = disiapkan
         ? tombolTayang()
-        : tombol(aksi.status === "gagal" ? "Coba lagi" : "Siapkan di Meta", () => siapkanDiMeta(tugasId));
+        : tombol(status === "gagal" ? "Coba lagi" : "Siapkan di Meta", () => siapkanDiMeta(tugasId));
     }
   } else {
     isi = (
       <>
-        {aksi.status === "gagal" && <ErrorBox>{aksi.pesan || "Gagal menjalankan di Meta."}</ErrorBox>}
+        {status === "gagal" && <ErrorBox>{pesanGagal || "Gagal menjalankan di Meta."}</ErrorBox>}
         {RincianRingkas(data)}
       </>
     );
-    if (bisaAksi) aksiTombol = tombolJalankan();
+    if (bisaAksi) aksiTombol = tombolJalankan(status === "gagal" ? "Coba lagi" : undefined);
   }
 
   return (

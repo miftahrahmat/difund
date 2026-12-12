@@ -146,6 +146,18 @@ describe("validasiAksi iklan baru", () => {
   it("versi tidak ada", async () => {
     await tolak(validasiAksi(d, tugasMeta("iklan baru"), program, iklan({ versi: 3 })), "Versi konten tidak ditemukan");
   });
+  it("versi bukan yang terbaru (bukan yang disetujui pemilik)", async () => {
+    await d.konten.appendMany([
+      {
+        id: "knt_0", tugasId: kontenTugas.id, versi: 1, ukuran: "1080x1080", driveFileId: "f0", namaFile: "v1-1080x1080-1.png",
+        tautanDesain: "", fotoDipakai: [], teksUtama: "t", judul: "j", deskripsi: "", cta: "c", dibuat: "2026-12-09T00:00:00.000Z",
+      },
+    ]);
+    await tolak(
+      validasiAksi(d, tugasMeta("iklan baru"), program, iklan({ versi: 1 })),
+      "Versi konten bukan versi yang disetujui pemilik (versi terbaru: 2)",
+    );
+  });
   it("program tanpa metaPageId", async () => {
     await tolak(
       validasiAksi(d, tugasMeta("iklan baru"), { ...program, metaPageId: "" }, iklan()),

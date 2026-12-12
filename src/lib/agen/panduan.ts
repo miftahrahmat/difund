@@ -195,7 +195,7 @@ Mulai dengan \`GET /api/agen/program/<id>/meta\` (struktur kampanye dan ad set) 
    - Kerjakan hanya bila ada tugas \`konten gambar\` di keputusan yang sama yang sudah \`disetujui\`. Bila belum, biarkan tugas \`antre\` dan sebut di akhir sesi.
    - Pilih ad set dari \`GET /api/agen/program/<id>/meta\`: aktif, bukan dynamic creative (\`dinamis\` false), dan sesuai segmen di brief.
    - \`namaIklan\` berpola \`<Program> · <segmen> · v<versi>\`.
-   - Kirim aksi dengan \`POST /api/agen/tugas/<id>/aksi\`: \`kontenTugasId\` (id tugas \`konten gambar\` yang disetujui), \`versi\`, \`adsetId\`, \`namaIklan\`, dan opsional \`urlTujuan\` serta \`cta\` (\`DONATE_NOW\` bawaan, atau \`LEARN_MORE\`, \`SIGN_UP\`).
+   - Kirim aksi dengan \`POST /api/agen/tugas/<id>/aksi\`: \`kontenTugasId\` (id tugas \`konten gambar\` yang disetujui), \`versi\` (selalu versi terbaru, yaitu yang disetujui pemilik; versi lama ditolak 400), \`adsetId\`, \`namaIklan\`, dan opsional \`urlTujuan\` serta \`cta\` (\`DONATE_NOW\` bawaan, atau \`LEARN_MORE\`, \`SIGN_UP\`).
    - Isi \`hasil\` dengan alasan pemilihan ad set, lalu ajukan \`menunggu persetujuan\`.
 2. **Jeda iklan** (\`jeda iklan\`): tentukan \`level\` (\`campaign\`, \`adset\`, atau \`ad\`), \`targetId\`, dan \`alasan\` dari laporan (angka frekuensi, CPR, atau tren). Kirim aksi, lalu ajukan.
 3. **Ubah anggaran** (\`ubah anggaran\`):

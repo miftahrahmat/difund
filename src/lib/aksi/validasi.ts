@@ -70,6 +70,11 @@ async function validasiIklanBaru(
   if (kt.status !== "disetujui") throw new AksiDitolak("Konten belum disetujui pemilik");
   const konten = await d.konten.list({ tugasId: kt.id });
   if (!konten.some((k) => k.versi === r.versi)) throw new AksiDitolak("Versi konten tidak ditemukan");
+  // Hasil yang disetujui pemilik adalah versi terbaru: versi lama sudah dijawab dengan "Minta revisi".
+  const terbaru = Math.max(...konten.map((k) => k.versi));
+  if (r.versi !== terbaru) {
+    throw new AksiDitolak(`Versi konten bukan versi yang disetujui pemilik (versi terbaru: ${terbaru})`);
+  }
   if (!program.metaPageId) throw new AksiDitolak("Isi ID Page Facebook program di Pengaturan dulu");
 
   const urlTujuan = r.urlTujuan || urlTujuanProgram(program);

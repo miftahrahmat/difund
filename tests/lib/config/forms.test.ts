@@ -144,7 +144,12 @@ describe("kolom Meta per program", () => {
   });
 
   it("url_tujuan harus https atau kosong", () => {
-    expect(parseProgramForm(fd({ ...valid, url_tujuan: "http://x.com" }))).toEqual({ ok: false, error: "URL tujuan harus diawali https://" });
+    expect(parseProgramForm(fd({ ...valid, url_tujuan: "http://x.com" }))).toEqual({ ok: false, error: "URL tujuan harus berupa alamat https:// yang valid" });
+    expect(parseProgramForm(fd({ ...valid, url_tujuan: "https://x.com/a b" }))).toMatchObject({
+      ok: true, program: { urlTujuan: "https://x.com/a%20b" },
+    });
+    expect(parseProgramForm(fd({ ...valid, url_tujuan: "https://" }))).toEqual({ ok: false, error: "URL tujuan harus berupa alamat https:// yang valid" });
+    expect(parseProgramForm(fd({ ...valid, url_tujuan: "https://x.com:abc/" }))).toEqual({ ok: false, error: "URL tujuan harus berupa alamat https:// yang valid" });
     expect(parseProgramForm(fd({ ...valid, url_tujuan: "https://x.com/a?b=1" }))).toMatchObject({
       ok: true, program: { urlTujuan: "https://x.com/a?b=1" },
     });

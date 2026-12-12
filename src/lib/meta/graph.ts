@@ -3,12 +3,17 @@ import { fetchWithRetry } from "../fetchRetry";
 
 export class MetaApiError extends Error {
   code?: number;
-  constructor(message: string, code?: number) {
+  subcode?: number;
+  constructor(message: string, code?: number, subcode?: number) {
     super(message);
     this.name = "MetaApiError";
     this.code = code;
+    this.subcode = subcode;
   }
 }
+
+/** Batas waktu satu permintaan Graph; jauh di bawah umur kunci aksi (120 detik). */
+export const BATAS_WAKTU_MS = 60_000;
 
 export type Action = { action_type?: string; value?: string };
 type Page<T> = { data?: T[]; paging?: { next?: string } };
@@ -34,12 +39,13 @@ async function bacaRespons(res: Response): Promise<unknown> {
       `Meta API: respons tidak valid (HTTP ${res.status})`,
     );
   }
-  const err = (body as { error?: { message?: string; code?: number } } | null)
+  const err = (body as { error?: { message?: string; code?: number; error_subcode?: number } } | null)
     ?.error;
   if (err) {
     throw new MetaApiError(
       `Meta API: ${err.message ?? "kesalahan tidak diketahui"}`,
       err.code,
+      err.error_subcode,
     );
   }
   if (!res.ok)
@@ -50,6 +56,7 @@ async function bacaRespons(res: Response): Promise<unknown> {
 export async function getJson(url: string, fetchImpl: typeof fetch): Promise<unknown> {
   const res = await fetchWithRetry(fetchImpl, url, {
     headers: { Authorization: `Bearer ${getEnv().META_ACCESS_TOKEN}` },
+    signal: AbortSignal.timeout(BATAS_WAKTU_MS),
   });
   return bacaRespons(res);
 }
@@ -70,6 +77,7 @@ export async function postForm(
         "Content-Type": "application/x-www-form-urlencoded",
       },
       body: new URLSearchParams(form).toString(),
+      signal: AbortSignal.timeout(BATAS_WAKTU_MS),
     },
   );
   return bacaRespons(res);

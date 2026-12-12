@@ -96,6 +96,17 @@ async function arsipkanIklanDulu(r: Repos, id: string, ke: TugasStatus, catatan?
   }
   if (sasaran.length === 0) return null;
   periksaUbahStatusPemilik(t, ke, catatan);
+  // Aksi sudah dijalankan di Meta (mis. iklan sudah ACTIVE) tetapi tugas belum tuntas: revisi atau batal akan
+  // membuat Difund kehilangan acuan ke iklan itu. Pemilik harus menuntaskan tugas lebih dulu.
+  for (const tugasId of sasaran) {
+    const [tg, ak] = await Promise.all([r.tugas.get(tugasId), r.aksi.getByTugas(tugasId)]);
+    if (tg && ak?.status === "selesai" && tg.status === "menunggu persetujuan") {
+      const tombol = tg.jenis === "iklan baru" ? "Tayangkan" : "Setujui & jalankan";
+      throw new AlurTidakBoleh(
+        `Aksi untuk "${tg.judul}" sudah dijalankan di Meta, tetapi tugasnya belum tuntas. Tekan ${tombol} untuk menuntaskan tugas dulu, baru revisi atau batalkan.`,
+      );
+    }
+  }
   const d = { repos: r, fetchImpl: fetch, now: () => new Date() };
   for (const tugasId of sasaran) {
     try {

@@ -63,6 +63,8 @@ const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
 
 export const MIME_GAMBAR = ["image/jpeg", "image/png", "image/webp"] as const;
 export const MAKS_UNDUH = 10 * 1024 * 1024;
+/** Batas waktu satu panggilan unduh Drive; di bawah umur kunci aksi Meta (120 detik). */
+export const BATAS_UNDUH_MS = 60_000;
 const SEMUA_DRIVE = { supportsAllDrives: true } as const;
 
 /** Hanya folder buatan Difund yang dipakai ulang (ditandai appProperties difund=1). */
@@ -118,7 +120,10 @@ export async function createGoogleDriveGateway(): Promise<DriveGateway> {
     },
 
     async unduh(fileId) {
-      const meta = await api.files.get({ fileId, fields: "name,mimeType,size", ...SEMUA_DRIVE });
+      const meta = await api.files.get(
+        { fileId, fields: "name,mimeType,size", ...SEMUA_DRIVE },
+        { timeout: BATAS_UNDUH_MS },
+      );
       const mimeType = meta.data.mimeType ?? "";
       // Jangan mengunduh berkas non-gambar atau terlalu besar.
       if (!(MIME_GAMBAR as readonly string[]).includes(mimeType) || Number(meta.data.size ?? 0) > MAKS_UNDUH) {
@@ -126,7 +131,7 @@ export async function createGoogleDriveGateway(): Promise<DriveGateway> {
       }
       const res = await api.files.get(
         { fileId, alt: "media", ...SEMUA_DRIVE },
-        { responseType: "arraybuffer" },
+        { responseType: "arraybuffer", timeout: BATAS_UNDUH_MS },
       );
       return {
         data: Buffer.from(res.data as unknown as ArrayBuffer),

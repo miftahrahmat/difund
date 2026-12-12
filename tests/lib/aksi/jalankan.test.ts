@@ -348,6 +348,16 @@ describe("tayangkanIklan", () => {
     expect(meta.fn).not.toHaveBeenCalled();
   });
 
+  it("pemeriksaan ulang setelah kunci: konten kini revisi → aksi gagal, tanpa POST ke Meta", async () => {
+    const { t } = await iklanBaru(siap);
+    await d.repos.tugas.update(kontenTugas.id, { status: "revisi" });
+    const a = await tayangkanIklan(d, t.id);
+    expect(a).toMatchObject({ status: "gagal", pesan: "Konten belum disetujui pemilik" });
+    expect(meta.posts()).toHaveLength(0);
+    expect((await d.repos.tugas.get(t.id))?.status).toBe("menunggu persetujuan");
+    expect(appendLog).toHaveBeenCalledTimes(1);
+  });
+
   it("gagal saat ACTIVE → aksi gagal + Log; bisa dicoba lagi karena adId tersimpan", async () => {
     pasangFetch([{ m: "POST", k: "ad1", res: { error: { message: "Ad account disabled", code: 2 } }, status: 400 }, ...RUTE_DASAR]);
     const { t } = await iklanBaru(siap);
@@ -401,6 +411,16 @@ describe("jalankanAksi", () => {
     expect(riwayat.find((r) => r.ke === "disetujui")?.catatan).toBe("Anggaran harian K2: USD 10,5 → USD 20");
   });
 
+  it("pemeriksaan ulang setelah kunci: target pindah keluar program → aksi gagal, tanpa POST ke Meta", async () => {
+    pasangFetch([{ k: "/888?", res: { campaign_id: "99", name: "Iklan A", effective_status: "ACTIVE" } }, ...RUTE_DASAR]);
+    const t = await aksi("jeda iklan", { level: "ad", targetId: "888", alasan: "CPA tinggi" });
+    const a = await jalankanAksi(d, t.id);
+    expect(a).toMatchObject({ status: "gagal", pesan: "Target bukan milik kampanye program ini" });
+    expect(meta.posts()).toHaveLength(0);
+    expect((await d.repos.tugas.get(t.id))?.status).toBe("menunggu persetujuan");
+    expect(appendLog).toHaveBeenCalledTimes(1);
+  });
+
   it("gagal di Meta → aksi gagal + Log; tugas tetap menunggu", async () => {
     pasangFetch([{ m: "POST", k: "888", res: GALAT_PARAM, status: 400 }, ...RUTE_DASAR]);
     const t = await aksi("jeda iklan", { level: "ad", targetId: "888", alasan: "CPA tinggi" });
@@ -447,10 +467,37 @@ describe("arsipkanBilaPerlu", () => {
     expect((await d.repos.aksi.getByTugas(t.id))?.status).toBe("diarsipkan");
   });
 
-  it("iklan sudah tidak ada di Meta (kode 100) dianggap terarsip", async () => {
-    pasangFetch([{ m: "POST", k: "ad1", res: { error: { message: "Object does not exist", code: 100 } }, status: 400 }]);
+  it("iklan sudah tidak ada di Meta (kode 100, subkode 33) dianggap terarsip", async () => {
+    pasangFetch([
+      { m: "POST", k: "ad1", res: { error: { message: "Object does not exist", code: 100, error_subcode: 33 } }, status: 400 },
+    ]);
     const { t } = await iklanBaru({ status: "disiapkan", meta: { adId: "ad1" } });
     await arsipkanBilaPerlu(d, t.id);
+    expect((await d.repos.aksi.getByTugas(t.id))?.status).toBe("diarsipkan");
+  });
+
+  it("kode 100 tanpa subkode 33 adalah galat nyata: dilempar dan aksi tidak berubah", async () => {
+    pasangFetch([{ m: "POST", k: "ad1", res: GALAT_PARAM, status: 400 }]);
+    const { t } = await iklanBaru({ status: "disiapkan", meta: { adId: "ad1" } });
+    await expect(arsipkanBilaPerlu(d, t.id)).rejects.toThrow("Meta API: Invalid parameter");
+    expect((await d.repos.aksi.getByTugas(t.id))?.status).toBe("disiapkan");
+    pasangFetch([{ m: "POST", k: "ad1", res: { error: { message: "Lain", code: 100, error_subcode: 1487 } }, status: 400 }]);
+    await expect(arsipkanBilaPerlu(d, t.id)).rejects.toThrow("Meta API: Lain");
+  });
+
+  it("kunci basi tanpa adId: aksi diarsipkan tanpa panggilan Meta", async () => {
+    const { t, a } = await iklanBaru({ status: "diproses" });
+    d.now = () => new Date(Date.parse(a.diubah) + 200_000);
+    await arsipkanBilaPerlu(d, t.id);
+    expect(meta.fn).not.toHaveBeenCalled();
+    expect((await d.repos.aksi.getByTugas(t.id))?.status).toBe("diarsipkan");
+  });
+
+  it("kunci basi dengan adId: iklan diarsipkan di Meta", async () => {
+    const { t, a } = await iklanBaru({ status: "diproses", meta: { creativeId: "cr1", adId: "ad1" } });
+    d.now = () => new Date(Date.parse(a.diubah) + 200_000);
+    await arsipkanBilaPerlu(d, t.id);
+    expect(pathPost()).toEqual(["ad1"]);
     expect((await d.repos.aksi.getByTugas(t.id))?.status).toBe("diarsipkan");
   });
 

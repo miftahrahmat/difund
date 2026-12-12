@@ -78,8 +78,17 @@ export function parseProgramForm(fd: FormData): Result {
   if (metaPageId && !/^\d+$/.test(metaPageId)) return { ok: false, error: "ID Page Facebook harus berupa angka" };
   const metaIgUserId = field(fd, "meta_ig_user_id");
   if (metaIgUserId && !/^\d+$/.test(metaIgUserId)) return { ok: false, error: "ID akun Instagram harus berupa angka" };
-  const urlTujuan = field(fd, "url_tujuan");
-  if (urlTujuan && !/^https:\/\/[^\s/]+/i.test(urlTujuan)) return { ok: false, error: "URL tujuan harus diawali https://" };
+  const urlTujuanMentah = field(fd, "url_tujuan");
+  let urlTujuan = "";
+  if (urlTujuanMentah) {
+    try {
+      const u = new URL(urlTujuanMentah);
+      if (u.protocol !== "https:") throw new Error("bukan https");
+      urlTujuan = u.toString();
+    } catch {
+      return { ok: false, error: "URL tujuan harus berupa alamat https:// yang valid" };
+    }
+  }
 
   return {
     ok: true,

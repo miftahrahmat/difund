@@ -261,7 +261,7 @@ export function TugasDetailView({
               status={t.status}
               putaran={putaran}
               tanpaSetujui={jenisMeta(t.jenis)}
-              iklanDisiapkan={kartu?.aksi?.status === "disiapkan"}
+              iklanDisiapkan={!!kartu?.aksi?.meta.adId && kartu.aksi.status !== "selesai" && kartu.aksi.status !== "diarsipkan"}
             />
           )}
         </div>

@@ -168,3 +168,22 @@ describe("pratinjau", () => {
     ).rejects.toThrow("Meta API: pratinjau tidak tersedia");
   });
 });
+
+describe("batas waktu dan subkode galat", () => {
+  it("postForm dan getJson membawa AbortSignal (batas waktu)", async () => {
+    const { getJson } = await import("../../../src/lib/meta/graph");
+    const spy = fake(json({ id: "1" }));
+    await postForm("act_1/ads", { a: "b" }, spy);
+    expect((spy.mock.calls[0][1] as RequestInit).signal).toBeInstanceOf(AbortSignal);
+    const spy2 = fake(json({ ok: true }));
+    await getJson("https://graph.facebook.com/v1/x", spy2);
+    expect((spy2.mock.calls[0][1] as RequestInit).signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("MetaApiError membawa code dan subcode dari galat Meta", async () => {
+    const spy = fake(json({ error: { message: "Object does not exist", code: 100, error_subcode: 33 } }, 400));
+    await expect(postForm("1", { status: "ARCHIVED" }, spy)).rejects.toMatchObject({ code: 100, subcode: 33 });
+    const spy2 = fake(json({ error: { message: "x", code: 100 } }, 400));
+    await expect(postForm("1", { status: "ARCHIVED" }, spy2)).rejects.toMatchObject({ code: 100, subcode: undefined });
+  });
+});

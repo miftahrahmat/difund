@@ -200,6 +200,22 @@ describe("POST /api/agen/tugas/[id]/aksi", () => {
     expect(await r2.json()).toEqual({ error: "Sedang diproses, tunggu sebentar" });
     expect((await repos.aksi.getByTugas(t.id))!.rincian).toEqual({ level: "ad", targetId: "888", alasan: "x" });
   });
+  it("kunci diproses yang sudah basi (lebih dari 120 detik) tidak lagi memblokir kiriman ulang", async () => {
+    const t = await tugas("jeda iklan");
+    const a = await repos.aksi.simpanRencana({
+      tugasId: t.id, programId: "sudan", jenis: "jeda iklan", rincian: { level: "ad", targetId: "888", alasan: "x" },
+    });
+    await repos.aksi.ubah(a.id, { status: "diproses" });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(Date.now() + 200_000);
+      const res = await POST(post(t.id, { level: "ad", targetId: "888", alasan: "y" }), params(t.id));
+      expect(res.status).toBe(201);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect((await repos.aksi.getByTugas(t.id))!.status).toBe("rencana");
+  });
 });
 
 describe("GET /api/agen/tugas/[id]/aksi", () => {

@@ -33,7 +33,8 @@ const SEDANG_DIPROSES = "Sedang diproses, tunggu sebentar";
 
 type Konteks = { tugas: Tugas; aksi: AksiMeta; program: Program };
 
-function kunciAktif(a: AksiMeta, now: Date): boolean {
+/** `diproses` yang `diubah`-nya kurang dari 120 detik lalu: ada eksekusi yang masih berjalan. */
+export function kunciAktif(a: AksiMeta, now: Date): boolean {
   if (a.status !== "diproses") return false;
   const umur = now.getTime() - Date.parse(a.diubah);
   return Number.isFinite(umur) && umur < KUNCI_MS;
@@ -243,7 +244,7 @@ export async function jalankanAksi(d: DepsMeta, tugasId: string): Promise<AksiMe
 
 /**
  * Sebelum revisi atau batal: iklan yang sudah dibuat tetapi belum tayang (aksi punya `adId`, belum `selesai`
- * atau `diarsipkan`) diarsipkan di Meta lalu aksi `diarsipkan`. Iklan yang sudah tidak ada (kode 100)
+ * atau `diarsipkan`) diarsipkan di Meta lalu aksi `diarsipkan`. Iklan yang sudah tidak ada (kode 100, subkode 33)
  * dianggap terarsip. Galat lain dilempar dan aksi tidak berubah.
  */
 export async function arsipkanBilaPerlu(d: DepsArsip, tugasId: string): Promise<void> {
@@ -251,11 +252,17 @@ export async function arsipkanBilaPerlu(d: DepsArsip, tugasId: string): Promise<
   if (!aksi) return;
   // Siapkan yang sedang berjalan bisa membuat iklan sebentar lagi: tunggu sampai selesai atau kuncinya basi.
   if (kunciAktif(aksi, d.now())) throw new AlurTidakBoleh(SEDANG_DIPROSES);
-  if (!aksi.meta.adId || aksi.status === "selesai" || aksi.status === "diarsipkan") return;
+  if (aksi.status === "selesai" || aksi.status === "diarsipkan") return;
+  if (!aksi.meta.adId) {
+    // Kunci basi tanpa iklan: tidak ada yang perlu diarsipkan di Meta, tetapi aksi tidak boleh tergantung di `diproses`.
+    if (aksi.status === "diproses") await d.repos.aksi.ubah(aksi.id, { status: "diarsipkan" });
+    return;
+  }
   try {
     await ubahStatus(aksi.meta.adId, "ARCHIVED", d.fetchImpl);
   } catch (e) {
-    if (!(e instanceof MetaApiError && e.code === 100)) throw e;
+    // Hanya "objek tidak ada" (kode 100, subkode 33) yang berarti iklan sudah hilang; kode 100 lain adalah galat nyata.
+    if (!(e instanceof MetaApiError && e.code === 100 && e.subcode === 33)) throw e;
   }
   await d.repos.aksi.ubah(aksi.id, { status: "diarsipkan" });
 }

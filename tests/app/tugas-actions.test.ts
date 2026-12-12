@@ -328,6 +328,46 @@ describe("tugas Meta: iklan PAUSED diarsipkan dulu saat revisi atau batal", () =
     expect((await repos.tugas.get(anak.id))?.status).toBe("menunggu persetujuan");
   });
 
+  const PESAN_TUNTASKAN = (judul: string, tombol: string) =>
+    `Aksi untuk "${judul}" sudah dijalankan di Meta, tetapi tugasnya belum tuntas. Tekan ${tombol} untuk menuntaskan tugas dulu, baru revisi atau batalkan.`;
+
+  it("aksi selesai tetapi tugas masih menunggu: revisi dan batal ditolak, tanpa panggilan Meta", async () => {
+    pasangFetch({ success: true });
+    const t = await iklanDisiapkan();
+    const a = await repos.aksi.getByTugas(t.id);
+    await repos.aksi.ubah(a!.id, { status: "selesai" });
+    const galat = { ok: false, error: PESAN_TUNTASKAN("Iklan", "Tayangkan") };
+    expect(await mintaRevisiTugas(t.id, "Ganti")).toEqual(galat);
+    expect(await batalkanTugas(t.id)).toEqual(galat);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect((await repos.tugas.get(t.id))?.status).toBe("menunggu persetujuan");
+    expect((await repos.aksi.getByTugas(t.id))?.status).toBe("selesai");
+  });
+
+  it("jeda iklan selesai tetapi tugas masih menunggu: pesan menyebut Setujui & jalankan", async () => {
+    pasangFetch({ success: true });
+    const [t] = await repos.tugas.createMany([
+      { keputusanId: "kep_x", indukId: "", programId: "sudan", jenis: "jeda iklan", peran: "pengelola iklan", judul: "Jeda", isi: "", status: "menunggu persetujuan" },
+    ]);
+    const a = await repos.aksi.simpanRencana({
+      tugasId: t.id, programId: "sudan", jenis: "jeda iklan", rincian: { level: "ad", targetId: "888", alasan: "x" },
+    });
+    await repos.aksi.ubah(a.id, { status: "selesai" });
+    expect(await mintaRevisiTugas(t.id, "Ganti")).toEqual({ ok: false, error: PESAN_TUNTASKAN("Jeda", "Setujui & jalankan") });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("batalkan induk: anak Meta dengan aksi selesai tetapi tugas masih menunggu → seluruh pembatalan ditolak", async () => {
+    pasangFetch({ success: true });
+    const { induk, anak } = await indukDenganAnak();
+    const a = await repos.aksi.getByTugas(anak.id);
+    await repos.aksi.ubah(a!.id, { status: "selesai" });
+    expect(await batalkanTugas(induk.id)).toEqual({ ok: false, error: PESAN_TUNTASKAN("Iklan anak", "Tayangkan") });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect((await repos.tugas.get(induk.id))?.status).toBe("antre");
+    expect((await repos.tugas.get(anak.id))?.status).toBe("menunggu persetujuan");
+  });
+
   it("revisi tanpa catatan ditolak sebelum menyentuh Meta", async () => {
     pasangFetch({ success: true });
     const t = await iklanDisiapkan();

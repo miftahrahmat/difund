@@ -11,11 +11,17 @@ import { bacaBiayaSejak, hitungBudget } from "../program/budget";
 import { safeMessage } from "../safeMessage";
 import type { SheetsGateway } from "../sheets/gateway";
 import type { Tugas } from "../tugas/types";
+import { kunciAktif } from "./jalankan";
 import type { AksiRepo } from "./repo";
 import type { AksiMeta, RincianAnggaran, RincianIklanBaru, RincianJeda } from "./types";
 import type { DepsValidasi } from "./validasi";
 
-export type KartuMetaData =
+export type KartuMetaData = KartuMetaIsi & {
+  /** Aksi `diproses` yang kuncinya sudah basi (lebih dari 120 detik): kartu memperlakukannya seperti `gagal`. */
+  kunciBasi: boolean;
+};
+
+type KartuMetaIsi =
   | {
       jenis: "iklan baru";
       aksi: AksiMeta | null;
@@ -40,7 +46,7 @@ export type KartuMetaData =
     };
 
 /** `sheets` dipakai untuk membaca biaya iklan (sisa budget program). */
-export type DepsKartu = DepsValidasi & { aksi: AksiRepo; sheets: SheetsGateway };
+export type DepsKartu = DepsValidasi & { aksi: AksiRepo; sheets: SheetsGateway; now?: () => Date };
 
 export const BELUM_DIISI = "Belum diisi di Pengaturan";
 
@@ -54,9 +60,9 @@ async function coba<T>(galat: string[], baca: () => Promise<T>): Promise<T | nul
   }
 }
 
-async function kartuIklanBaru(d: DepsKartu, aksi: AksiMeta | null, program: Program): Promise<KartuMetaData> {
+async function kartuIklanBaru(d: DepsKartu, aksi: AksiMeta | null, program: Program): Promise<KartuMetaIsi> {
   const galat: string[] = [];
-  const kosong: KartuMetaData = {
+  const kosong: KartuMetaIsi = {
     jenis: "iklan baru",
     aksi,
     paket: null,
@@ -117,7 +123,7 @@ async function kartuIklanBaru(d: DepsKartu, aksi: AksiMeta | null, program: Prog
   };
 }
 
-async function kartuJeda(d: DepsKartu, aksi: AksiMeta | null): Promise<KartuMetaData> {
+async function kartuJeda(d: DepsKartu, aksi: AksiMeta | null): Promise<KartuMetaIsi> {
   const galat: string[] = [];
   if (!aksi) return { jenis: "jeda iklan", aksi, target: null, galat };
   const r = aksi.rincian as RincianJeda;
@@ -125,7 +131,7 @@ async function kartuJeda(d: DepsKartu, aksi: AksiMeta | null): Promise<KartuMeta
   return { jenis: "jeda iklan", aksi, target: k ? { nama: k.nama, status: k.status } : null, galat };
 }
 
-async function kartuAnggaran(d: DepsKartu, aksi: AksiMeta | null, program: Program): Promise<KartuMetaData> {
+async function kartuAnggaran(d: DepsKartu, aksi: AksiMeta | null, program: Program): Promise<KartuMetaIsi> {
   const galat: string[] = [];
   if (!aksi) return { jenis: "ubah anggaran", aksi, tempat: null, usulan: 0, mataUang: "", sisaBudgetProgram: null, galat };
   const r = aksi.rincian as RincianAnggaran;
@@ -158,9 +164,10 @@ async function kartuAnggaran(d: DepsKartu, aksi: AksiMeta | null, program: Progr
 export async function susunKartuMeta(d: DepsKartu, tugas: Tugas, program: Program): Promise<KartuMetaData> {
   const galat: string[] = [];
   const aksi = await coba(galat, () => d.aksi.getByTugas(tugas.id));
-  let kartu: KartuMetaData;
+  let kartu: KartuMetaIsi;
   if (tugas.jenis === "iklan baru") kartu = await kartuIklanBaru(d, aksi, program);
   else if (tugas.jenis === "jeda iklan") kartu = await kartuJeda(d, aksi);
   else kartu = await kartuAnggaran(d, aksi, program);
-  return galat.length ? { ...kartu, galat: [...galat, ...kartu.galat] } : kartu;
+  const kunciBasi = !!aksi && aksi.status === "diproses" && !kunciAktif(aksi, (d.now ?? (() => new Date()))());
+  return { ...kartu, galat: galat.length ? [...galat, ...kartu.galat] : kartu.galat, kunciBasi };
 }

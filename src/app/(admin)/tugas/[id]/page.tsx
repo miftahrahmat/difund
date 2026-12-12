@@ -46,7 +46,7 @@ export default async function DetailTugas({ params }: { params: Promise<{ id: st
         galatKartu = "Program tugas ini tidak ditemukan di Pengaturan.";
       } else {
         try {
-          kartu = await susunKartuMeta({ konten, tugas, config, aksi, sheets, fetchImpl: fetch }, t, program);
+          kartu = await susunKartuMeta({ konten, tugas, config, aksi, sheets, fetchImpl: fetch, now: () => new Date() }, t, program);
         } catch (e) {
           galatKartu = `Kartu Meta tidak bisa dimuat: ${safeMessage(e)}`;
         }

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { agentGuard } from "../../../../../../lib/agen/auth";
 import { bacaBodyJson } from "../../../../../../lib/agen/body";
+import { kunciAktif } from "../../../../../../lib/aksi/jalankan";
 import { parseAksiAgen } from "../../../../../../lib/aksi/schema";
 import { jenisMeta } from "../../../../../../lib/aksi/types";
 import { AksiDitolak, validasiAksi } from "../../../../../../lib/aksi/validasi";
@@ -64,7 +65,7 @@ export async function POST(
 
     const lama = await repos.aksi.getByTugas(id);
     if (lama?.status === "disiapkan") return bad("Iklan sudah disiapkan di Meta; tunggu keputusan pemilik", 409);
-    if (lama?.status === "diproses") return bad("Sedang diproses, tunggu sebentar", 409);
+    if (lama && kunciAktif(lama, new Date())) return bad("Sedang diproses, tunggu sebentar", 409);
 
     const program = await repos.config.getProgram(tugas.programId);
     if (!program) return bad("Program tugas tidak ditemukan", 404);

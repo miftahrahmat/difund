@@ -92,6 +92,20 @@ afterEach(() => {
 });
 
 describe("susunKartuMeta", () => {
+  it("kunciBasi: hanya true untuk aksi diproses yang diubah lebih dari 120 detik lalu", async () => {
+    const t = tugasMeta("jeda iklan");
+    const a = await d.aksi.simpanRencana({
+      tugasId: t.id, programId: "sudan", jenis: "jeda iklan", rincian: { level: "ad", targetId: "888", alasan: "x" },
+    });
+    expect((await susunKartuMeta(d, t, program)).kunciBasi).toBe(false);
+    const diproses = (await d.aksi.ubah(a.id, { status: "diproses" }))!;
+    const pada = (detik: number) => () => new Date(Date.parse(diproses.diubah) + detik * 1000);
+    expect((await susunKartuMeta({ ...d, now: pada(30) }, t, program)).kunciBasi).toBe(false);
+    expect((await susunKartuMeta({ ...d, now: pada(200) }, t, program)).kunciBasi).toBe(true);
+    await d.aksi.ubah(a.id, { status: "gagal" });
+    expect((await susunKartuMeta({ ...d, now: pada(200) }, t, program)).kunciBasi).toBe(false);
+  });
+
   it("tanpa aksi: aksi null, galat kosong, Meta tidak dipanggil", async () => {
     for (const j of ["iklan baru", "jeda iklan", "ubah anggaran"] as const) {
       const k = await susunKartuMeta(d, tugasMeta(j), program);
