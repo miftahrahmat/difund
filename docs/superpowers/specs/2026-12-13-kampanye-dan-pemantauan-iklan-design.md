@@ -227,7 +227,7 @@ Kode galat:
 - **400:** rincian salah.
 - **403:** di luar batas atau izin mati. Pesannya menyebut batas mana.
 - **409:** batas 72 jam. Pesannya menyebut kapan boleh lagi.
-- **502:** Meta gagal dibaca atau ditulis. Tidak ada yang berubah, atau perubahan dicatat sebagai `gagal`.
+- **502:** Meta gagal dibaca atau ditulis. Tidak ada yang berubah, perubahan dicatat sebagai `gagal`, atau hasilnya tidak pasti dan dicatat sebagai `belum pasti`.
 
 `alasan` wajib diisi, dengan angka, dan dijaga dari data pribadi seperti aksi lain.
 
@@ -240,7 +240,9 @@ Tab baru `PerubahanAgen` di spreadsheet konfigurasi berisi:
 - `jenis` (`jeda` atau `anggaran`), `level`, `targetId`, `namaTarget`;
 - `sebelum` dan `sesudah` (status atau anggaran);
 - `alasan`;
-- `status` (`berhasil`, `gagal`, `dibatalkan`) dan `pesan`.
+- `status` (`berhasil`, `gagal`, `dibatalkan`, `belum pasti`) dan `pesan`.
+
+**[keputusan pembuat, tinjauan akhir]** Baris dicatat `belum pasti` sebelum Difund menulis ke Meta. Bila Meta menjawab jelas, baris menjadi `berhasil` atau `gagal`. Bila jawabannya tidak jelas (waktu habis, jaringan, kode 1/2), Difund membaca Meta lagi; bila bacaan itu pun gagal, baris tetap `belum pasti`. Baris `belum pasti` dihitung dalam batas 72 jam, dan boleh dibatalkan bila keadaan Meta sama dengan `sesudah`. Tujuannya: perubahan yang mungkin sudah terjadi di Meta tidak pernah lolos dari batas 72 jam.
 
 Di Difund, halaman program dan beranda menampilkan **"Perubahan oleh agen"** untuk 14 hari terakhir. Isinya waktu, apa yang berubah dari dan menjadi apa, dan alasan. Tiap baris `berhasil` punya tombol **Batalkan** (hanya pemilik yang login):
 - jeda dibatalkan dengan menyalakan iklan itu lagi;
