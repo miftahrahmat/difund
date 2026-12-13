@@ -101,6 +101,23 @@ export async function bacaKampanyeProgram(
   return out;
 }
 
+/**
+ * Jumlah anggaran harian semua objek ACTIVE: anggaran kampanye dihitung sekali, anggaran ad set hanya bila
+ * kampanyenya tidak punya anggaran. Anggaran total (lifetime) diabaikan.
+ */
+export function jumlahAnggaranAktif(kampanye: KampanyeMeta[]): number {
+  let total = 0;
+  for (const k of kampanye) {
+    if (k.status !== "ACTIVE") continue;
+    if (k.anggaranHarian !== null) {
+      total += k.anggaranHarian;
+      continue;
+    }
+    for (const s of k.adset) if (s.status === "ACTIVE") total += s.anggaranHarian ?? 0;
+  }
+  return total;
+}
+
 export async function kampanyeDari(
   level: Level,
   id: string,

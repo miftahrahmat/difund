@@ -30,10 +30,12 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status });
 }
 
+import type { KampanyeMeta } from "../../../src/lib/meta/objek";
 import {
   AnggaranTidakDidukung,
   bacaKampanyeProgram,
   bacaMataUang,
+  jumlahAnggaranAktif,
   kampanyeDari,
   tempatAnggaran,
 } from "../../../src/lib/meta/objek";
@@ -156,5 +158,32 @@ describe("tempatAnggaran", () => {
     await expect(tempatAnggaran("adset", "S1", "IDR", F(b))).rejects.toThrow(msg);
     const c = routed([["C?fields=", { name: "K", lifetime_budget: "100" }]]);
     await expect(tempatAnggaran("campaign", "C", "IDR", F(c))).rejects.toThrow(msg);
+  });
+});
+
+describe("jumlahAnggaranAktif", () => {
+  it("kampanye ACTIVE ber-CBO dihitung sekali, ad set ACTIVE dihitung bila kampanye tanpa anggaran, PAUSED diabaikan", () => {
+    expect(
+      jumlahAnggaranAktif([
+        { id: "k1", status: "ACTIVE", anggaranHarian: 300000, adset: [{ status: "ACTIVE", anggaranHarian: null }] },
+        {
+          id: "k2",
+          status: "ACTIVE",
+          anggaranHarian: null,
+          adset: [
+            { status: "ACTIVE", anggaranHarian: 50000 },
+            { status: "PAUSED", anggaranHarian: 70000 },
+          ],
+        },
+        { id: "k3", status: "PAUSED", anggaranHarian: 999000, adset: [] },
+      ] as unknown as KampanyeMeta[]),
+    ).toBe(350000);
+  });
+  it("mengabaikan anggaran total (lifetime)", () => {
+    expect(
+      jumlahAnggaranAktif([
+        { id: "k", status: "ACTIVE", anggaranHarian: null, anggaranTotal: 5000000, adset: [{ status: "ACTIVE", anggaranHarian: null, anggaranTotal: 1000000 }] },
+      ] as unknown as KampanyeMeta[]),
+    ).toBe(0);
   });
 });

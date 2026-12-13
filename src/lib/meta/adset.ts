@@ -51,8 +51,11 @@ export async function bacaAcuanAdset(id: string, f?: typeof fetch): Promise<Acua
 /** Kunci targeting acuan yang disalin: lokasi dan bahasa. Minat dan audiens khusus sengaja tidak (target luas). */
 const SALIN_TARGETING = ["geo_locations", "excluded_geo_locations", "locales"];
 
+/** Bagian rencana yang menentukan targeting: umur, gender, dan penempatan. */
+export type TargetRencana = Pick<AdsetBaru, "umurMin" | "umurMaks" | "gender" | "penempatan">;
+
 /** Targeting ad set baru: lokasi acuan + umur, gender, dan penempatan dari rencana; Advantage+ audience mati. */
-export function susunTargeting(acuan: Mentah, a: AdsetBaru): Mentah {
+export function susunTargeting(acuan: Mentah, a: TargetRencana): Mentah {
   const t = (acuan.targeting ?? {}) as Mentah;
   const out: Mentah = {};
   for (const k of SALIN_TARGETING) if (t[k] !== undefined) out[k] = t[k];
@@ -88,6 +91,27 @@ export function susunFormAdset(
     if (m.bid_strategy) form.bid_strategy = String(m.bid_strategy);
     if (adaAnggaran(m.bid_amount)) form.bid_amount = String(m.bid_amount);
   }
+  return form;
+}
+
+/**
+ * Form POST act_<akun>/adsets untuk ad set di kampanye yang baru dibuat. Anggaran dan tawaran ada di kampanye,
+ * jadi tidak disalin dari acuan.
+ */
+export function susunFormAdsetDi(
+  acuan: AcuanAdset,
+  a: TargetRencana & { nama: string },
+  campaignId: string,
+): Record<string, string> {
+  const m = acuan.mentah;
+  const form: Record<string, string> = {
+    name: a.nama,
+    campaign_id: campaignId,
+    status: "PAUSED",
+    targeting: JSON.stringify(susunTargeting(m, a)),
+  };
+  for (const k of SALIN_LANGSUNG) if (m[k] !== undefined && m[k] !== null && m[k] !== "") form[k] = String(m[k]);
+  for (const k of SALIN_JSON) if (m[k] !== undefined && m[k] !== null) form[k] = JSON.stringify(m[k]);
   return form;
 }
 
