@@ -234,8 +234,8 @@ describe("susunGedung", () => {
       now,
     );
     expect(g.lantai.l2).toEqual({ judul: "Area kerja & rapat", isi: "Bekerja: 1 · selesai: 1" });
-    expect(g.lantai.l3).toEqual({ judul: "Balkon · santai", isi: "Agen tanpa tugas: 6" });
-    expect(g.lantai.l1).toEqual({ judul: "Ruang tamu & garasi", isi: "Menunggu kamu: 0" });
+    expect(g.lantai.l3).toEqual({ judul: "Balkon & Kopi Difund", isi: "Santai: 6 · menunggu kamu: 0" });
+    expect(g.lantai.l1).toEqual({ judul: "Garasi & ruang tamu", isi: "Bekerja di garasi: 0" });
     expect(g.ringkas).toBe("1 tugas berjalan · putaran berikutnya ±13.00");
   });
 

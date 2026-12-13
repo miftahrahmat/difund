@@ -36,7 +36,7 @@ function Ringkasan({ gedung }: { gedung: Gedung }) {
         <li className="flex flex-col gap-1 px-4 py-3 text-sm">
           <span>
             <span className="font-semibold">Kamu</span>
-            <span className="text-muted"> · ruang tamu</span>
+            <span className="text-muted"> · Kopi Difund</span>
           </span>
           <span className="break-words text-zinc-700">{mejaKamu.teks}</span>
           {mejaKamu.jumlah > 0 && (

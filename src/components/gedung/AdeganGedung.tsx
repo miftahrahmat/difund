@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Adegan 3D Gedung Difund dengan data: agen di ruang sesuai `ruang`, pemilik di ruang tamu,
+ * Adegan 3D Gedung Difund dengan data: agen duduk di ruang sesuai `ruang`, pemilik duduk di Kopi Difund,
  * papan kecil di ruang rapat, kartu judul, dan label lantai.
  * Karakter dan papan adalah tautan; pemandangan sendiri aria-hidden (di `Latar.tsx`).
  * Gelembung agen yang bekerja dan tumpukan kertas pemilik juga bisa diklik, tetapi sebagai tautan
@@ -14,9 +14,9 @@ import type { Peran } from "../../lib/tugas/types";
 import { Gelembung } from "./Gelembung";
 import { Karakter, UKURAN_POSE, WARNA_PERAN } from "./Karakter";
 import { Latar3D, LatarLangit } from "./Latar";
-import { PAPAN_TUGAS } from "./latar";
+import { MEJA_KOPI, PAPAN_TUGAS } from "./latar";
 import { Panggung } from "./Panggung";
-import { POSISI, POSISI_PEMILIK, poseDi, type Titik } from "./posisi";
+import { POSISI, POSISI_PEMILIK, type Titik } from "./posisi";
 
 const mutlak: CSSProperties = { position: "absolute", left: 0, top: 0 };
 
@@ -47,26 +47,33 @@ const TINGGI_BUNGKUS = 160;
 /**
  * Letak gelembung: `x` = tepi kiri kotak, `bawah` = tepi bawah kotak (ekor menonjol 6px di bawahnya),
  * `z` = kedalaman bungkus. Ekor diarahkan ke titik kaki karakter.
+ * `samping`: gelembung di kanan karakter, rata atas di bungkusnya (atas = bawah + 8 − tinggi), dengan ekor
+ * di sisi kiri pada ketinggian `samping` dari atas kotak (setinggi kepala karakter).
  */
-type LetakGelembung = { x: number; bawah: number; z: number; lebar: number; tinggi?: number };
+type LetakGelembung = { x: number; bawah: number; z: number; lebar: number; tinggi?: number; samping?: number };
 
 /**
  * Gelembung tempat kerja. Meja berjarak 160, jadi gelembung meja selebar 144; gelembung meja 1 digeser
  * dari dinding kiri dan yang lain ikut bergeser supaya tidak bertumpuk.
- * Gelembung strategi seluruhnya di kanan dinding kaca (x 680): gelembung yang memotong kaca tampak
- * di balik kaca (berwarna dan tergaris). Akibatnya gelembung ini menutup sebagian papan kecil;
- * papan lengkap ada di bawah gedung.
+ * Strategi duduk di ujung kiri meja rapat; gelembungnya di kanannya, di bawah papan tugas, dan seluruhnya
+ * di kanan dinding kaca (x 680): gelembung yang memotong kaca tampak di balik kaca (berwarna dan tergaris).
+ * Dua gelembung garasi dijauhkan dari dinding kiri (terpotong tiang) dan dari satu sama lain.
  */
 const GELEMBUNG_KERJA: Record<Peran, LetakGelembung> = {
   analis: { x: 22, bawah: 374, z: -120, lebar: 144 },
   copywriter: { x: 182, bawah: 374, z: -120, lebar: 144 },
   desainer: { x: 338, bawah: 374, z: -120, lebar: 144 },
   "video editor": { x: 494, bawah: 374, z: -120, lebar: 144 },
-  strategi: { x: 704, bawah: 346, z: -120, lebar: 180 },
-  "pengelola iklan": { x: 220, bawah: 622, z: -40, lebar: 200 },
-  developer: { x: 10, bawah: 622, z: -40, lebar: 200 },
+  strategi: { x: 760, bawah: 476, z: -140, lebar: 228, tinggi: 104, samping: 24 },
+  "pengelola iklan": { x: 248, bawah: 650, z: -40, lebar: 196 },
+  developer: { x: 28, bawah: 650, z: -40, lebar: 180 },
 };
-const GELEMBUNG_PEMILIK: LetakGelembung = { x: 625, bawah: 620, z: -145, lebar: 228 };
+/**
+ * Gelembung pemilik di atas kepalanya di pojok Kopi Difund. Harus tetap di bawah balok atap (y 0–14):
+ * bungkus setinggi 100 supaya tidak menembus bidang atap, dan tombolnya di samping teks supaya
+ * gelembung dengan teks tiga baris pun setinggi ±88.
+ */
+const GELEMBUNG_PEMILIK: LetakGelembung = { x: 684, bawah: 104, z: -20, lebar: 284, tinggi: 100 };
 
 /** Gelembung balkon (muncul saat hover/fokus), selalu di antara dua tiang atap depan. */
 const LEBAR_GELEMBUNG_BALKON = 220;
@@ -83,7 +90,7 @@ function letakBalkon(t: Titik): LetakGelembung {
   const x = Math.max(kiri, Math.min(t.x - LEBAR_GELEMBUNG_BALKON / 2, kanan - LEBAR_GELEMBUNG_BALKON));
   // Di depan karakter, di antara tiang. Bungkus setinggi 80 supaya seluruhnya di bawah bidang atap (y 0):
   // bungkus yang menembus atap diurutkan di belakang atap dan gelembungnya terpotong.
-  return { x, bawah: t.y - UKURAN_POSE.berdiri.h - 8, z: t.z + 40, lebar: LEBAR_GELEMBUNG_BALKON, tinggi: 80 };
+  return { x, bawah: t.y - UKURAN_POSE.duduk.h - 8, z: t.z + 40, lebar: LEBAR_GELEMBUNG_BALKON, tinggi: 80 };
 }
 
 function transformKarakter(t: Titik, pose: "berdiri" | "duduk"): string {
@@ -117,7 +124,9 @@ function BungkusGelembung({
         transform: transformGelembung(letak),
       }}
     >
-      <div className={`absolute bottom-2 left-0 ${bisaDiklik ? "pointer-events-auto" : ""}`}>{children}</div>
+      <div className={`absolute left-0 ${letak.samping === undefined ? "bottom-2" : "top-0"} ${bisaDiklik ? "pointer-events-auto" : ""}`}>
+        {children}
+      </div>
     </div>
   );
 }
@@ -125,12 +134,19 @@ function BungkusGelembung({
 function Agen({ a }: { a: KeadaanAgen }) {
   const diBalkon = a.ruang === "balkon";
   const titik = diBalkon ? POSISI[a.peran].balkon : POSISI[a.peran].kerja;
-  const pose = poseDi(a.peran, a.ruang);
+  const pose = "duduk";
   const { w, h } = UKURAN_POSE[pose];
   const letak = diBalkon ? letakBalkon(titik) : GELEMBUNG_KERJA[a.peran];
   const bisaDiklik = !diBalkon && a.tautan !== null;
   const isi = (
-    <Gelembung nama={a.label} sub="Agen" warna={WARNA_PERAN[a.peran]} lebar={letak.lebar} ekor={titik.x - letak.x}>
+    <Gelembung
+      nama={a.label}
+      sub="Agen"
+      warna={WARNA_PERAN[a.peran]}
+      lebar={letak.lebar}
+      ekor={titik.x - letak.x}
+      ekorKiri={letak.samping}
+    >
       {/* Maks 6 baris supaya gelembung tidak tumbuh melewati bungkusnya sampai ke langit-langit. */}
       <span className="line-clamp-6 [overflow-wrap:anywhere]">{a.gelembung}</span>
     </Gelembung>
@@ -187,7 +203,7 @@ function Pemilik({ meja }: { meja: Gedung["mejaKamu"] }) {
         href={meja.tautan}
         {...(menunggu
           ? { tabIndex: -1, "aria-hidden": true }
-          : { "aria-label": `Kamu, ruang tamu: ${meja.teks}` })}
+          : { "aria-label": `Kamu, Kopi Difund: ${meja.teks}` })}
         className={TAUTAN_3D}
         style={{ ...mutlak, width: w, height: h, transformOrigin: "50% 100%", transform: transformKarakter(t, "duduk") }}
       >
@@ -205,7 +221,7 @@ function Pemilik({ meja }: { meja: Gedung["mejaKamu"] }) {
             width: 34,
             height: lembar * 3,
             transformOrigin: "50% 100%",
-            transform: `translate3d(${t.x - 47}px, ${728 - lembar * 3}px, -112px) rotateY(14deg)`,
+            transform: `translate3d(${MEJA_KOPI.x - 17}px, ${MEJA_KOPI.y - lembar * 3}px, ${MEJA_KOPI.z + 1}px) rotateY(14deg)`,
             background: "repeating-linear-gradient(180deg, #ffffff 0 2px, #d4d4d8 2px 3px)",
             boxShadow: "0 1px 2px rgba(24,24,27,0.25)",
           }}
@@ -214,17 +230,18 @@ function Pemilik({ meja }: { meja: Gedung["mejaKamu"] }) {
       <BungkusGelembung letak={GELEMBUNG_PEMILIK} bisaDiklik>
         <div aria-hidden={menunggu ? undefined : true}>
           <Gelembung nama="Kamu" sub="Pemilik" warna={WARNA_PERAN.pemilik} lebar={GELEMBUNG_PEMILIK.lebar} ekor={t.x - GELEMBUNG_PEMILIK.x}>
-            <span className="[overflow-wrap:anywhere]">{meja.teks}</span>
-            {menunggu && (
-              <div className="mt-2 flex">
+            {/* Tombol di samping teks (bukan di bawahnya) supaya gelembung tetap di bawah atap balkon. */}
+            <div className="flex items-end gap-2">
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{meja.teks}</span>
+              {menunggu && (
                 <Link
                   href={meja.tautan}
-                  className={`rounded-full bg-ink px-2.5 py-1 font-semibold text-white no-underline hover:bg-zinc-700 hover:text-white ${CINCIN}`}
+                  className={`shrink-0 rounded-full bg-ink px-2.5 py-1 font-semibold text-white no-underline hover:bg-zinc-700 hover:text-white ${CINCIN}`}
                 >
                   Lihat dan setujui
                 </Link>
-              </div>
-            )}
+              )}
+            </div>
           </Gelembung>
         </div>
       </BungkusGelembung>

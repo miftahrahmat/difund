@@ -4,7 +4,17 @@
  * - `Latar3D`: isi akar 3D (bidang gedung dari `BIDANG` dan benda tegak), koordinat akar 1000×758.
  */
 import type { CSSProperties, ReactNode } from "react";
-import { BIDANG, KURSI_MEJA, KURSI_RAPAT, PAPAN_TUGAS } from "./latar";
+import {
+  BIDANG,
+  KURSI_BALKON,
+  KURSI_DEVELOPER,
+  KURSI_GARASI,
+  KURSI_KOPI,
+  KURSI_MEJA,
+  KURSI_RAPAT,
+  MEJA_KOPI,
+  PAPAN_TUGAS,
+} from "./latar";
 
 const mutlak: CSSProperties = { position: "absolute", left: 0, top: 0 };
 
@@ -134,6 +144,9 @@ export function Latar3D() {
       <LabelRuang x={14} y={554} z={-268} w={200}>
         Garasi
       </LabelRuang>
+      {[KURSI_DEVELOPER, KURSI_GARASI].map((k, i) => (
+        <Kursi key={i} {...k} />
+      ))}
 
       {/* Lantai 1: ruang tamu */}
       <Tegak x={927} y={588} z={-220} w={46} h={170}>
@@ -180,7 +193,7 @@ export function Latar3D() {
           boxSizing: "border-box",
         }}
       />
-      <LabelRuang x={706} y={248} z={-267} w={300}>
+      <LabelRuang x={706} y={240} z={-267} w={300}>
         Ruang rapat
       </LabelRuang>
 
@@ -198,27 +211,31 @@ export function Latar3D() {
           />
         </Tegak>
       ))}
-      <Tegak x={465} y={164} z={-150} w={70} h={46}>
+      <Tegak x={140} y={164} z={-130} w={70} h={46}>
         <div style={{ width: 70, height: 46, background: "#e8833a", borderRadius: "40px 40px 14px 14px" }} />
       </Tegak>
-      <Tegak x={557} y={168} z={-190} w={66} h={42}>
+      <Tegak x={212} y={168} z={-132} w={66} h={42}>
         <div style={{ width: 66, height: 42, background: "#71717a", borderRadius: "40px 40px 14px 14px" }} />
       </Tegak>
       <Tegak x={35.8} y={133} z={-200} w={48.4} h={77}>
         <Tanaman w={48.4} h={77} />
       </Tegak>
+      {KURSI_BALKON.map((k, i) => (
+        <Kursi key={i} {...k} />
+      ))}
 
       {/* Lantai 3: pojok Kopi Difund */}
       <Tegak x={757} y={100} z={-215} w={26} h={30}>
         <div style={{ width: 26, height: 30, background: "#3f3f46", borderRadius: 4 }} />
       </Tegak>
+      {/* Papan nama di muka meja bar, supaya tidak tertutup gelembung pemilik di atasnya. */}
       <div
         style={{
           ...mutlak,
           width: 130,
           height: 36,
           transformOrigin: "0 0",
-          transform: "translate3d(740px, 64px, -268px)",
+          transform: "translate3d(822px, 152px, -189px)",
           background: "#fef3c7",
           borderRadius: 8,
           padding: "8px 12px",
@@ -232,9 +249,18 @@ export function Latar3D() {
       >
         Kopi Difund
       </div>
-      <Tegak x={930.2} y={67} z={-205} w={39.6} h={63}>
+      <Tegak x={950} y={147} z={-60} w={39.6} h={63}>
         <Tanaman w={39.6} h={63} />
       </Tegak>
+      {/* Meja kopi pemilik dan kursinya. */}
+      <Tegak x={MEJA_KOPI.x - 30} y={MEJA_KOPI.y} z={MEJA_KOPI.z} w={60} h={210 - MEJA_KOPI.y}>
+        <div style={{ position: "relative", width: 60, height: 210 - MEJA_KOPI.y }}>
+          <div style={{ position: "absolute", left: 0, top: 0, width: 60, height: 6, background: "#9c6a45", borderRadius: 3 }} />
+          <div style={{ position: "absolute", left: 27, top: 6, width: 6, bottom: 3, background: "#57534e" }} />
+          <div style={{ position: "absolute", left: 16, bottom: 0, width: 28, height: 4, background: "#57534e", borderRadius: 2 }} />
+        </div>
+      </Tegak>
+      <Kursi {...KURSI_KOPI} />
     </div>
   );
 }

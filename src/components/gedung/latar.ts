@@ -13,6 +13,9 @@ export type Bidang = { w: number; h: number; t: string; bg: string; gaya?: CSSPr
 
 export type Titik3D = { x: number; y: number; z: number };
 
+/** Tinggi lantai (y): balkon, lantai 2, lantai 1. */
+export const LANTAI_Y = { balkon: 210, l2: 484, l1: 758 } as const;
+
 /** Meja kerja lantai 2: empat meja berjarak sama (analis, copywriter, desainer, video editor). */
 export const LEBAR_MEJA = 140;
 export const MEJA_X = [14, 174, 334, 494] as const;
@@ -22,22 +25,35 @@ export const MEJA_X = [14, 174, 334, 494] as const;
  * `translate3d(x − w/2, y − h, z) rotateY(14deg)` dan `transform-origin: 50% 100%`.
  */
 export const KURSI_MEJA: readonly Titik3D[] = MEJA_X.map((x) => ({ x: x + 66, y: 482, z: -190 }));
-/** Kursi strategi di ruang rapat, di belakang meja rapat. */
-export const KURSI_RAPAT: Titik3D = { x: 860, y: 482, z: -200 };
-/** Tempat duduk pemilik di sofa ruang tamu. */
-export const KURSI_TAMU: Titik3D = { x: 740, y: 732, z: -215 };
-/** Tempat berdiri pengelola iklan di garasi, di sebelah motor. */
-export const BERDIRI_GARASI: Titik3D = { x: 400, y: 758, z: -110 };
-/** Tempat berdiri developer di garasi, di depan mobil. */
-export const BERDIRI_DEVELOPER: Titik3D = { x: 150, y: 758, z: -110 };
+/** Kursi strategi di ujung kiri meja rapat (gelembungnya di kanan, di bawah papan tugas). */
+export const KURSI_RAPAT: Titik3D = { x: 722, y: 482, z: -200 };
+/** Kursi pemilik di pojok Kopi Difund (balkon kanan), di sebelah kiri meja kopi. */
+export const KURSI_KOPI: Titik3D = { x: 715, y: 210, z: -70 };
+/** Meja kopi kecil di sebelah kanan kursi pemilik: tengah daun meja (tumpukan kertas di atasnya). */
+export const MEJA_KOPI: Titik3D = { x: 776, y: 176, z: -72 };
+/** Kursi pengelola iklan di garasi, di sebelah motor. */
+export const KURSI_GARASI: Titik3D = { x: 400, y: 758, z: -110 };
+/** Kursi developer di garasi, di depan mobil. */
+export const KURSI_DEVELOPER: Titik3D = { x: 130, y: 758, z: -110 };
 /**
- * Lantai balkon: berdiri di depan bangku, di belakang pagar (pagar di z −6, x 0–680).
- * x = rentang titik kaki yang aman. Tiang atap depan berdiri di x 326–340, jadi titik kaki
- * sebaiknya tidak di antara x 296 dan 370 supaya karakter tidak tertutup tiang.
+ * Tempat duduk di balkon, dari kiri ke kanan: dua kursi dan dua beanbag di kiri tiang atap depan,
+ * tiga di bangku di kanannya. Berjarak ≥ 70. Tiang (x 326–340, z 6) tampak bergeser ke kanan
+ * terhadap benda yang lebih dalam (sekitar 0,24 × kedalaman), jadi semua titik dijauhkan dari tiang
+ * menurut kedalamannya.
  */
-export const LANTAI_BALKON = { y: 210, z: -100, xMin: 50, xMax: 620 } as const;
+export const DUDUK_BALKON: readonly Titik3D[] = [
+  { x: 35, y: 210, z: -100 },
+  { x: 105, y: 210, z: -100 },
+  { x: 175, y: 210, z: -120 },
+  { x: 245, y: 210, z: -120 },
+  { x: 405, y: 210, z: -168 },
+  { x: 480, y: 210, z: -168 },
+  { x: 555, y: 210, z: -168 },
+];
+/** Tempat duduk balkon yang perlu kursi (yang lain duduk di bangku atau beanbag). */
+export const KURSI_BALKON: readonly Titik3D[] = DUDUK_BALKON.slice(0, 2);
 /** Bingkai papan tugas kosong di dinding ruang rapat (isi digambar di atasnya, mis. z −266). */
-export const PAPAN_TUGAS = { x: 706, y: 278, z: -267, w: 288, h: 140 } as const;
+export const PAPAN_TUGAS = { x: 706, y: 262, z: -267, w: 288, h: 110 } as const;
 
 /** Bidang satu meja kerja (daun meja, panel depan, kaki, laptop) dengan sisi kiri di x. */
 function meja(x: number): Bidang[] {
@@ -202,8 +218,8 @@ const BIDANG_MOCKUP: Bidang[] = [
   { w: 3, h: 70, t: "translate3d(624px, 140px, -6px)", bg: "#3f3a36" },
   { w: 3, h: 70, t: "translate3d(648px, 140px, -6px)", bg: "#3f3a36" },
   { w: 3, h: 70, t: "translate3d(672px, 140px, -6px)", bg: "#3f3a36" },
-  { w: 260, h: 30, t: "translate3d(180px, 180px, -180px)", bg: "#c9bfb0", gaya: { borderTop: "10px solid #dcd3c6", borderRadius: "8px", boxSizing: "border-box" } },
-  { w: 260, h: 40, t: "translate3d(180px, 146px, -232px)", bg: "#c9bfb0", gaya: { borderTop: "10px solid #dcd3c6", borderRadius: "8px", boxSizing: "border-box" } },
+  { w: 220, h: 30, t: "translate3d(370px, 180px, -180px)", bg: "#c9bfb0", gaya: { borderTop: "10px solid #dcd3c6", borderRadius: "8px", boxSizing: "border-box" } },
+  { w: 220, h: 40, t: "translate3d(370px, 146px, -232px)", bg: "#c9bfb0", gaya: { borderTop: "10px solid #dcd3c6", borderRadius: "8px", boxSizing: "border-box" } },
   { w: 250, h: 60, t: "translate3d(730px, 130px, -190px) rotateX(-90deg)", bg: "#fafaf9" },
   { w: 250, h: 80, t: "translate3d(730px, 130px, -190px)", bg: "#e7e5e4" },
   { w: 60, h: 80, t: "translate3d(730px, 130px, -190px) rotateY(90deg)", bg: "#d6d3d1" },

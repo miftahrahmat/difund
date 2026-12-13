@@ -242,14 +242,15 @@ export function susunGedung(d: Data, now: Date): Gedung {
   }).length;
   const balkon = agen.filter((a) => a.ruang === "balkon").length;
   const bekerja = agen.filter((a) => a.ruang === "meja" || a.ruang === "rapat").length;
+  const diGarasi = agen.filter((a) => a.ruang === "garasi").length;
   return {
     agen,
     papan: susunPapanGedung(d),
     mejaKamu,
     lantai: {
-      l3: { judul: "Balkon · santai", isi: `Agen tanpa tugas: ${balkon}` },
+      l3: { judul: "Balkon & Kopi Difund", isi: `Santai: ${balkon} · menunggu kamu: ${mejaKamu.jumlah}` },
       l2: { judul: "Area kerja & rapat", isi: `Bekerja: ${bekerja} · selesai: ${selesai}` },
-      l1: { judul: "Ruang tamu & garasi", isi: `Menunggu kamu: ${mejaKamu.jumlah}` },
+      l1: { judul: "Garasi & ruang tamu", isi: `Bekerja di garasi: ${diGarasi}` },
     },
     ringkas: `${nAktif} tugas berjalan · putaran berikutnya ${p}`,
     aktivitas: susunAktivitas(d),
