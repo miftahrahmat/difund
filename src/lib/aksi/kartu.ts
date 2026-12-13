@@ -6,7 +6,7 @@ import { periksaAksesMeta } from "../meta/akses";
 import type { CtaMeta } from "../meta/creative";
 import { bacaAcuanAdset } from "../meta/adset";
 import { getJson, graphUrl } from "../meta/graph";
-import { bacaMataUang, kampanyeDari, tempatAnggaran, type TempatAnggaran } from "../meta/objek";
+import { bacaKampanyeProgram, bacaMataUang, jumlahAnggaranAktif, kampanyeDari, tempatAnggaran, type TempatAnggaran } from "../meta/objek";
 import { bacaTargetAdset, ringkasTarget, terapkanTarget, type RingkasTarget } from "../meta/target";
 import { pratinjau } from "../meta/tulis";
 import { safeMessage } from "../safeMessage";
@@ -14,7 +14,17 @@ import type { SheetsGateway } from "../sheets/gateway";
 import type { Tugas } from "../tugas/types";
 import { kunciAktif } from "./jalankan";
 import type { AksiRepo } from "./repo";
-import type { AdsetBaru, AksiMeta, RincianAnggaran, RincianIklanBaru, RincianJeda, RincianTarget } from "./types";
+import type {
+  AdsetBaru,
+  AdsetRencana,
+  AksiMeta,
+  IklanRencana,
+  RincianAnggaran,
+  RincianIklanBaru,
+  RincianJeda,
+  RincianKampanyeBaru,
+  RincianTarget,
+} from "./types";
 import type { DepsValidasi } from "./validasi";
 
 export type KartuMetaData = KartuMetaIsi & {
@@ -44,8 +54,21 @@ type KartuMetaIsi =
       pratinjau: { feed?: string; story?: string };
       galat: string[];
     }
-  // Sementara: Task 5 mengganti bentuk ini dengan kartu kampanye baru yang lengkap.
-  | { jenis: "kampanye baru"; aksi: AksiMeta | null; galat: string[] }
+  | {
+      jenis: "kampanye baru";
+      aksi: AksiMeta | null;
+      acuan: { nama: string; kampanye: string } | null;
+      mataUang: string;
+      sisaBudgetProgram: number | null;
+      /** Anggaran harian semua objek ACTIVE kampanye terdaftar program; null bila tidak terbaca. */
+      anggaranAktif: number | null;
+      adset: AdsetRencana[];
+      iklan: { rencana: IklanRencana; judulTugas: string; pratinjau: { feed?: string; story?: string } }[];
+      page: string;
+      instagram: string;
+      url: string;
+      galat: string[];
+    }
   | { jenis: "jeda iklan"; aksi: AksiMeta | null; target: { nama: string; status: string } | null; galat: string[] }
   | {
       jenis: "ubah anggaran";
@@ -86,6 +109,23 @@ async function sisaBudget(d: DepsKartu, program: Program, galat: string[]): Prom
   return coba(galat, () => d.sisaBudget(program));
 }
 
+/** Nama Page dan akun Instagram program; jatuh ke ID mentah bila Meta tidak terbaca. */
+async function bacaIdentitas(d: DepsKartu, program: Program, galat: string[]): Promise<{ page: string; instagram: string }> {
+  const akses =
+    program.metaPageId || program.metaIgUserId ? await coba(galat, () => periksaAksesMeta(program, d.fetchImpl)) : null;
+  const page = !program.metaPageId
+    ? BELUM_DIISI
+    : akses && akses.page && "nama" in akses.page
+      ? akses.page.nama
+      : program.metaPageId;
+  const instagram = !program.metaIgUserId
+    ? "Tidak dipakai"
+    : akses && akses.instagram && "username" in akses.instagram
+      ? `@${akses.instagram.username}`
+      : program.metaIgUserId;
+  return { page, instagram };
+}
+
 async function kartuIklanBaru(d: DepsKartu, aksi: AksiMeta | null, program: Program): Promise<KartuMetaIsi> {
   const galat: string[] = [];
   const kosong: KartuMetaIsi = {
@@ -106,13 +146,13 @@ async function kartuIklanBaru(d: DepsKartu, aksi: AksiMeta | null, program: Prog
   // Ad set baru hanya bisa dibaca dari Meta setelah Siapkan di Meta membuatnya.
   const adsetId = r.adsetBaru ? (aksi.meta.adsetBaruId ?? "") : r.adsetId;
 
-  const [paket, adset, akses, feed, story, adsetBaru] = await Promise.all([
+  const [paket, adset, identitas, feed, story, adsetBaru] = await Promise.all([
     coba(galat, async () => {
       const baris = await d.konten.list({ tugasId: r.kontenTugasId });
       return susunPaket(baris, buatTautanBerkas).find((v) => v.versi === r.versi) ?? null;
     }),
     adsetId ? coba(galat, () => bacaAdset(d, adsetId)) : Promise.resolve(null),
-    program.metaPageId || program.metaIgUserId ? coba(galat, () => periksaAksesMeta(program, d.fetchImpl)) : Promise.resolve(null),
+    bacaIdentitas(d, program, galat),
     aksi.status === "disiapkan" && aksi.meta.creativeId
       ? coba(galat, () => pratinjau(aksi.meta.creativeId as string, "MOBILE_FEED_STANDARD", d.fetchImpl))
       : Promise.resolve(null),
@@ -122,28 +162,70 @@ async function kartuIklanBaru(d: DepsKartu, aksi: AksiMeta | null, program: Prog
     r.adsetBaru ? rencanaAdsetBaru(d, program, r.adsetBaru, galat) : Promise.resolve(null),
   ]);
 
-  const page = !program.metaPageId
-    ? BELUM_DIISI
-    : akses && akses.page && "nama" in akses.page
-      ? akses.page.nama
-      : program.metaPageId;
-  const instagram = !program.metaIgUserId
-    ? "Tidak dipakai"
-    : akses && akses.instagram && "username" in akses.instagram
-      ? `@${akses.instagram.username}`
-      : program.metaIgUserId;
-
   return {
     jenis: "iklan baru",
     aksi,
     paket,
     adset,
     adsetBaru,
-    page,
-    instagram,
+    ...identitas,
     url: r.urlTujuan || urlTujuanProgram(program),
     cta: r.cta,
     pratinjau: { ...(feed ? { feed } : {}), ...(story ? { story } : {}) },
+    galat,
+  };
+}
+
+async function kartuKampanyeBaru(d: DepsKartu, aksi: AksiMeta | null, program: Program): Promise<KartuMetaIsi> {
+  const galat: string[] = [];
+  if (!aksi) {
+    return {
+      jenis: "kampanye baru", aksi, acuan: null, mataUang: "", sisaBudgetProgram: null, anggaranAktif: null,
+      adset: [], iklan: [], page: "", instagram: "", url: "", galat,
+    };
+  }
+  const r = aksi.rincian as RincianKampanyeBaru;
+  const disiapkan = aksi.status === "disiapkan";
+  const [acuan, mataUang, sisa, anggaranAktif, identitas, iklan] = await Promise.all([
+    coba(galat, () => bacaAcuanAdset(r.kampanye.acuanAdsetId, d.fetchImpl)),
+    coba(galat, () => bacaMataUang(program.metaAdAccountId, d.fetchImpl)),
+    sisaBudget(d, program, galat),
+    coba(galat, async () => {
+      const ids = (await d.config.listKampanye(program.id)).map((k) => k.metaCampaignId).filter(Boolean);
+      return jumlahAnggaranAktif(await bacaKampanyeProgram(program.metaAdAccountId, ids, d.fetchImpl));
+    }),
+    bacaIdentitas(d, program, galat),
+    Promise.all(
+      r.iklan.map(async (rencana) => {
+        const tugas = await coba(galat, () => d.tugas.get(rencana.kontenTugasId));
+        const materi = disiapkan ? aksi.meta.materi?.[rencana.kontenTugasId] : undefined;
+        const [feed, story] = await Promise.all([
+          materi?.creativeId
+            ? coba(galat, () => pratinjau(materi.creativeId as string, "MOBILE_FEED_STANDARD", d.fetchImpl))
+            : Promise.resolve(null),
+          materi?.creativeId && materi.hashStory
+            ? coba(galat, () => pratinjau(materi.creativeId as string, "INSTAGRAM_STORY", d.fetchImpl))
+            : Promise.resolve(null),
+        ]);
+        return {
+          rencana,
+          judulTugas: tugas?.judul ?? "",
+          pratinjau: { ...(feed ? { feed } : {}), ...(story ? { story } : {}) },
+        };
+      }),
+    ),
+  ]);
+  return {
+    jenis: "kampanye baru",
+    aksi,
+    acuan: acuan ? { nama: acuan.nama, kampanye: acuan.kampanye.nama } : null,
+    mataUang: mataUang ?? "",
+    sisaBudgetProgram: sisa,
+    anggaranAktif,
+    adset: r.adset,
+    iklan,
+    ...identitas,
+    url: r.urlTujuan || urlTujuanProgram(program),
     galat,
   };
 }
@@ -229,7 +311,7 @@ export async function susunKartuMeta(d: DepsKartu, tugas: Tugas, program: Progra
   const galat: string[] = [];
   const aksi = await coba(galat, () => d.aksi.getByTugas(tugas.id));
   let kartu: KartuMetaIsi;
-  if (tugas.jenis === "kampanye baru") kartu = { jenis: "kampanye baru", aksi, galat: ["Belum didukung"] };
+  if (tugas.jenis === "kampanye baru") kartu = await kartuKampanyeBaru(d, aksi, program);
   else if (tugas.jenis === "iklan baru") kartu = await kartuIklanBaru(d, aksi, program);
   else if (tugas.jenis === "jeda iklan") kartu = await kartuJeda(d, aksi);
   else if (tugas.jenis === "ubah target") kartu = await kartuTarget(d, aksi);

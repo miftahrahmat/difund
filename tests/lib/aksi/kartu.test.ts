@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { hitungBudget } from "../../../src/lib/program/budget";
 import { susunKartuMeta, type DepsKartu } from "../../../src/lib/aksi/kartu";
 import { AksiRepo } from "../../../src/lib/aksi/repo";
-import type { RincianAnggaran, RincianIklanBaru, RincianJeda, RincianTarget } from "../../../src/lib/aksi/types";
+import type { RincianAnggaran, RincianIklanBaru, RincianJeda, RincianKampanyeBaru, RincianTarget } from "../../../src/lib/aksi/types";
 import type { Program } from "../../../src/lib/config/types";
 import { resetEnvCacheForTests } from "../../../src/lib/env";
 import { KontenRepo } from "../../../src/lib/konten/repo";
@@ -45,6 +45,9 @@ const RUTE: Rute[] = [
   ["/888?", { name: "Iklan A", effective_status: "ACTIVE" }],
   ["/700?fields=name,campaign_id", { name: "Broad 25-65", campaign_id: "1", campaign: { id: "1", name: "Kampanye 1", objective: "OUTCOME_SALES" } }],
   ["/610?fields=name,effective_status,campaign_id,targeting", { name: "Broad", effective_status: "ACTIVE", campaign_id: "1", targeting: { age_min: 25, age_max: 65 } }],
+  ["act_77?fields=currency", { currency: "IDR" }],
+  ["ids=1", { "1": { id: "1", name: "Kampanye 1", effective_status: "ACTIVE", daily_budget: "100000" } }],
+  ["/1/adsets", { data: [] }],
   ["/as9?", { name: "Sudan · Perempuan", effective_status: "PAUSED", campaign: { id: "1", name: "Kampanye 1" } }],
 ];
 
@@ -74,7 +77,7 @@ beforeEach(async () => {
   d = {
     konten: new KontenRepo(gw, CFG),
     tugas: new TugasRepo(gw, CFG),
-    config: { listKampanye: vi.fn(async () => []) } as never,
+    config: { listKampanye: vi.fn(async () => [{ programId: "sudan", metaCampaignId: "1", nama: "K" }]) } as never,
     fetchImpl: fetchMock as unknown as typeof fetch,
     aksi: new AksiRepo(gw, CFG),
     sheets: gw,
@@ -111,7 +114,7 @@ describe("susunKartuMeta", () => {
   });
 
   it("tanpa aksi: aksi null, galat kosong, Meta tidak dipanggil", async () => {
-    for (const j of ["iklan baru", "jeda iklan", "ubah anggaran"] as const) {
+    for (const j of ["iklan baru", "kampanye baru", "jeda iklan", "ubah anggaran"] as const) {
       const k = await susunKartuMeta(d, tugasMeta(j), program);
       expect(k.jenis).toBe(j);
       expect(k.aksi).toBeNull();
@@ -249,5 +252,61 @@ describe("susunKartuMeta", () => {
     k = await susunKartuMeta(d, tugasMeta("ubah anggaran"), { ...program, budgetIklan: 1000000, tanggalMulaiIklan: "2026-12-01" });
     if (k.jenis !== "ubah anggaran") throw new Error("jenis");
     expect(k.sisaBudgetProgram).toBe(700000);
+  });
+
+  const kampanyeBaru = (): RincianKampanyeBaru => ({
+    kampanye: { nama: "Sudan Des", anggaranHarian: 150000, acuanAdsetId: "700", alasan: "uji audiens" },
+    adset: [{ nama: "AS Wanita", umurMin: 35, umurMaks: 54, gender: "wanita", penempatan: "otomatis" }],
+    iklan: [
+      { kontenTugasId, versi: 1, namaIklan: "Iklan 1", cta: "LEARN_MORE" },
+      { kontenTugasId: "tgs_hilang", versi: 1, namaIklan: "Iklan 2", cta: "LEARN_MORE" },
+    ],
+    urlTujuan: "",
+  });
+
+  it("kampanye baru rencana: acuan, anggaran aktif, sisa budget, ad set, judul tugas, tanpa pratinjau", async () => {
+    const r = kampanyeBaru();
+    await d.aksi.simpanRencana({ tugasId: "tgs_meta", programId: "sudan", jenis: "kampanye baru", rincian: r });
+    const p = { ...program, budgetIklan: 1000000, tanggalMulaiIklan: "2026-12-01" };
+    const k = await susunKartuMeta(d, tugasMeta("kampanye baru"), p);
+    if (k.jenis !== "kampanye baru") throw new Error("jenis");
+    expect(k.acuan).toEqual({ nama: "Broad 25-65", kampanye: "Kampanye 1" });
+    expect(k.mataUang).toBe("IDR");
+    expect(k.sisaBudgetProgram).toBe(700000);
+    expect(k.anggaranAktif).toBe(100000);
+    expect(k.adset).toEqual(r.adset);
+    expect(k.iklan).toEqual([
+      { rencana: r.iklan[0], judulTugas: "G", pratinjau: {} },
+      { rencana: r.iklan[1], judulTugas: "", pratinjau: {} },
+    ]);
+    expect(k.page).toBe("Yayasan Sudan");
+    expect(k.instagram).toBe("@sudan_id");
+    expect(k.url).toBe("https://www.amalsholeh.com/sudan-bantu");
+    expect(k.galat).toEqual([]);
+  });
+
+  it("kampanye baru disiapkan: pratinjau per konten dari materi; story hanya bila ada hashStory", async () => {
+    const r = kampanyeBaru();
+    const a = await d.aksi.simpanRencana({ tugasId: "tgs_meta", programId: "sudan", jenis: "kampanye baru", rincian: r });
+    await d.aksi.ubah(a.id, {
+      status: "disiapkan",
+      meta: { kampanyeId: "1", materi: { [kontenTugasId]: { hashFeed: "h", hashStory: "hs", creativeId: "cr1" } } },
+    });
+    const k = await susunKartuMeta(d, tugasMeta("kampanye baru"), program);
+    if (k.jenis !== "kampanye baru") throw new Error("jenis");
+    expect(k.iklan[0].pratinjau.feed).toContain("d=feed");
+    expect(k.iklan[0].pratinjau.story).toContain("d=story");
+    expect(k.iklan[1].pratinjau).toEqual({});
+  });
+
+  it("kampanye baru: Meta gagal dibaca masuk galat, tidak melempar", async () => {
+    await d.aksi.simpanRencana({ tugasId: "tgs_meta", programId: "sudan", jenis: "kampanye baru", rincian: kampanyeBaru() });
+    d.fetchImpl = routed([["act_77", { error: { message: "Meta mati", code: 2 } }, 400]]) as unknown as typeof fetch;
+    const k = await susunKartuMeta(d, tugasMeta("kampanye baru"), program);
+    if (k.jenis !== "kampanye baru") throw new Error("jenis");
+    expect(k.acuan).toBeNull();
+    expect(k.anggaranAktif).toBeNull();
+    expect(k.galat.join(" ")).toContain("Meta mati");
+    expect(k.adset).toHaveLength(1);
   });
 });
