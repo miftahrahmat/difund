@@ -103,12 +103,14 @@ export async function bacaKampanyeProgram(
 
 /**
  * Jumlah anggaran harian semua objek ACTIVE: anggaran kampanye dihitung sekali, anggaran ad set hanya bila
- * kampanyenya tidak punya anggaran. Anggaran total (lifetime) diabaikan.
+ * kampanyenya tidak punya anggaran. Anggaran total (lifetime) diabaikan. `kecuali`: ID kampanye yang tidak
+ * dihitung, yaitu kampanye baru milik aksi yang sedang dinilai (Tayangkan ulang, kartu setelah tayang), supaya
+ * anggarannya tidak terhitung dua kali bersama "+ anggaran baru".
  */
-export function jumlahAnggaranAktif(kampanye: KampanyeMeta[]): number {
+export function jumlahAnggaranAktif(kampanye: KampanyeMeta[], kecuali?: string): number {
   let total = 0;
   for (const k of kampanye) {
-    if (k.status !== "ACTIVE") continue;
+    if (k.status !== "ACTIVE" || (kecuali && k.id === kecuali)) continue;
     if (k.anggaranHarian !== null) {
       total += k.anggaranHarian;
       continue;

@@ -5,6 +5,7 @@ import { buatKampanyePaused, susunFormKampanye } from "../meta/kampanye";
 import { bacaMataUang } from "../meta/objek";
 import { buatCreative, buatIklanPaused, ubahStatus, unggahGambar } from "../meta/tulis";
 import { keSatuanMeta } from "../meta/uang";
+import { berurutan } from "../perubahan/kunci";
 import { AlurTidakBoleh } from "../tugas/alur";
 import {
   bolehMulai,
@@ -197,13 +198,20 @@ export async function tayangkanKampanye(d: DepsMeta, k: Konteks): Promise<AksiMe
   const kampanyeId = m.kampanyeId;
   const adsetIds = r.adset.map((_, n) => m.adsetIds?.[n] as string);
   const iklanIds = r.adset.flatMap((_, n) => r.iklan.map((i) => m.iklanIds?.[kunciIklan(n, i.kontenTugasId)] as string));
-  return eksekusi(d, k, async () => {
-    await validasiAksi(depsValidasi(d), k.tugas, k.program, k.aksi.rincian);
-    // Siapkan yang gagal tepat saat mencatat kampanye meninggalkan semua ID lengkap; pastikan tercatat (idempoten).
-    await d.repos.config.tambahKampanye(k.program.id, { metaCampaignId: kampanyeId, nama: r.kampanye.nama });
-    for (const id of iklanIds) await ubahStatus(id, "ACTIVE", d.fetchImpl);
-    for (const id of adsetIds) await ubahStatus(id, "ACTIVE", d.fetchImpl);
-    await ubahStatus(kampanyeId, "ACTIVE", d.fetchImpl);
-    return `Kampanye ditayangkan: ${adsetIds.length} ad set, ${iklanIds.length} iklan (kampanye ID ${kampanyeId})`;
-  });
+  // Urutan kunci: kunci aksi (`eksekusi` menandai `diproses`, tanpa menunggu) lalu kunci per program (menunggu).
+  // Perubahan langsung dan Batalkan hanya memegang kunci per program dan tidak pernah menyentuh kunci aksi, jadi
+  // tidak ada saling tunggu. Di dalam kunci program, plafon dan tulisan ACTIVE tidak bersilangan dengan kenaikan
+  // anggaran langsung oleh agen.
+  return eksekusi(d, k, () =>
+    berurutan(k.program.id, async () => {
+      // Kampanye ini sendiri tidak dihitung: pada Tayangkan ulang ia bisa sudah ACTIVE dan tercatat di tab Kampanye.
+      await validasiAksi(depsValidasi(d), k.tugas, k.program, k.aksi.rincian, { kecualiKampanye: kampanyeId });
+      // Siapkan yang gagal tepat saat mencatat kampanye meninggalkan semua ID lengkap; pastikan tercatat (idempoten).
+      await d.repos.config.tambahKampanye(k.program.id, { metaCampaignId: kampanyeId, nama: r.kampanye.nama });
+      for (const id of iklanIds) await ubahStatus(id, "ACTIVE", d.fetchImpl);
+      for (const id of adsetIds) await ubahStatus(id, "ACTIVE", d.fetchImpl);
+      await ubahStatus(kampanyeId, "ACTIVE", d.fetchImpl);
+      return `Kampanye ditayangkan: ${adsetIds.length} ad set, ${iklanIds.length} iklan (kampanye ID ${kampanyeId})`;
+    }),
+  );
 }

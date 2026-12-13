@@ -9,6 +9,7 @@ import { resetEnvCacheForTests } from "../../../src/lib/env";
 import { KontenRepo } from "../../../src/lib/konten/repo";
 import type { Konten, UkuranKonten } from "../../../src/lib/konten/types";
 import { LaporanRepo } from "../../../src/lib/laporan/repo";
+import { berurutan } from "../../../src/lib/perubahan/kunci";
 import { FakeSheetsGateway } from "../../../src/lib/sheets/fakeGateway";
 import { AlurTidakBoleh } from "../../../src/lib/tugas/alur";
 import { KeputusanRepo, RiwayatRepo, TugasRepo } from "../../../src/lib/tugas/repo";
@@ -394,6 +395,45 @@ describe("tayangkan kampanye baru", () => {
     const { t: t4 } = await kampanyeBaru(rincian(), { status: "gagal", meta: { ...metaLengkap(), kampanyeId: undefined } });
     await tolak(tayangkanIklan(d, t4.id), "Siapkan kampanye di Meta dulu");
     expect(meta.fn).not.toHaveBeenCalled();
+  });
+
+  it("tayangkan ulang setelah kampanye sudah ACTIVE di Meta: anggarannya tidak dihitung dua kali", async () => {
+    await config.tambahKampanye("sudan", { metaCampaignId: "kp1", nama: "Sudan Desember" });
+    // (K1 350.000 + baru 300.000) × 14 = 9.100.000: cukup untuk anggaran kampanye ini sekali, tidak dua kali.
+    d.sisaBudget = vi.fn(async () => 9_100_000);
+    const asli = meta.fn.getMockImplementation()!;
+    meta.fn.mockImplementation(async (u: unknown, init?: RequestInit) => {
+      const url = decodeURIComponent(String(u));
+      const json = (x: unknown) => new Response(JSON.stringify(x));
+      if (url.includes("ids=1,2,kp1")) {
+        return json({
+          "1": { id: "1", name: "K1", effective_status: "ACTIVE", objective: "OUTCOME_SALES", daily_budget: "350000" },
+          "2": { id: "2", name: "K2", effective_status: "PAUSED", objective: "OUTCOME_SALES", daily_budget: "900000" },
+          kp1: { id: "kp1", name: "Sudan Desember", effective_status: "ACTIVE", objective: "OUTCOME_SALES", daily_budget: "300000" },
+        });
+      }
+      if (url.includes("/kp1/adsets")) return json({ data: [] });
+      return asli(u, init);
+    });
+    // Tayangkan sebelumnya sudah menyalakan kampanye, tetapi responsnya hilang: aksi tercatat gagal.
+    const { t } = await kampanyeBaru(rincian(), { status: "gagal", meta: metaLengkap() });
+    const a = await tayangkanIklan(d, t.id);
+    expect(a).toMatchObject({ status: "selesai" });
+    expect((await d.repos.tugas.get(t.id))?.status).toBe("disetujui");
+  });
+
+  it("plafon dan tulisan ACTIVE berjalan di kunci per program yang sama dengan perubahan langsung", async () => {
+    const { t } = await kampanyeBaru(rincian(), { status: "disiapkan", meta: metaLengkap() });
+    let lepas!: () => void;
+    const tahan = berurutan("sudan", () => new Promise<void>((r) => (lepas = r)));
+    const tayang = tayangkanIklan(d, t.id);
+    await new Promise((r) => setTimeout(r, 20));
+    // Selama perubahan langsung lain memegang kunci program: tidak ada pembacaan plafon atau tulisan ke Meta.
+    expect(meta.fn).not.toHaveBeenCalled();
+    lepas();
+    await tahan;
+    expect((await tayang).status).toBe("selesai");
+    expect(meta.posts()).toHaveLength(9);
   });
 
   it("galat Meta saat tayang: aksi gagal, kampanye tidak dinyalakan, bisa dicoba lagi", async () => {

@@ -125,6 +125,7 @@ async function validasiKampanyeBaru(
   program: Program,
   kampanye: Set<string>,
   r: RincianKampanyeBaru,
+  kecualiKampanye: string | undefined,
 ): Promise<RincianKampanyeBaru> {
   for (const i of r.iklan) await periksaKonten(d, program, i.kontenTugasId, i.versi);
   if (!program.metaPageId) throw new AksiDitolak("Isi ID Page Facebook program di Pengaturan dulu");
@@ -139,7 +140,10 @@ async function validasiKampanyeBaru(
 
   const sisa = await d.sisaBudget(program);
   if (sisa === null) throw new AksiDitolak("Isi budget iklan program dulu");
-  const aktif = jumlahAnggaranAktif(await bacaKampanyeProgram(program.metaAdAccountId, [...kampanye], d.fetchImpl));
+  const aktif = jumlahAnggaranAktif(
+    await bacaKampanyeProgram(program.metaAdAccountId, [...kampanye], d.fetchImpl),
+    kecualiKampanye,
+  );
   const baru = r.kampanye.anggaranHarian;
   const kebutuhan = (aktif + baru) * HARI_PLAFON;
   if (kebutuhan > sisa) {
@@ -204,12 +208,14 @@ async function validasiTarget(d: DepsValidasi, kampanye: Set<string>, r: Rincian
  * Periksa aksi terhadap tugas dan program. Hanya membaca Meta (GET).
  * Mengembalikan rincian yang sudah dinormalkan (URL tujuan kosong diisi URL tujuan program).
  * Melempar AksiDitolak bila aksi tidak boleh; galat Meta lain diteruskan apa adanya.
+ * `kecualiKampanye` (kampanye baru): ID kampanye aksi ini sendiri, tidak dihitung dalam anggaran aktif plafon.
  */
 export async function validasiAksi(
   d: DepsValidasi,
   tugas: Pick<Tugas, "jenis" | "programId">,
   program: Program,
   rincian: AksiMeta["rincian"],
+  opsi: { kecualiKampanye?: string } = {},
 ): Promise<AksiMeta["rincian"]> {
   if (!jenisMeta(tugas.jenis)) throw new AksiDitolak("Tugas ini bukan tugas Meta");
   if (jenisRincian(rincian) !== tugas.jenis) {
@@ -220,7 +226,9 @@ export async function validasiAksi(
     (await d.config.listKampanye(program.id)).map((k) => k.metaCampaignId.trim()).filter((id) => id !== ""),
   );
 
-  if (tugas.jenis === "kampanye baru") return validasiKampanyeBaru(d, program, kampanye, rincian as RincianKampanyeBaru);
+  if (tugas.jenis === "kampanye baru") {
+    return validasiKampanyeBaru(d, program, kampanye, rincian as RincianKampanyeBaru, opsi.kecualiKampanye);
+  }
   if (tugas.jenis === "iklan baru") return validasiIklanBaru(d, program, kampanye, rincian as RincianIklanBaru);
   if (tugas.jenis === "ubah anggaran") return validasiAnggaran(d, program, kampanye, rincian as RincianAnggaran);
   if (tugas.jenis === "ubah target") return validasiTarget(d, kampanye, rincian as RincianTarget);

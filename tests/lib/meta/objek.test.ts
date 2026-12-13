@@ -179,6 +179,14 @@ describe("jumlahAnggaranAktif", () => {
       ] as unknown as KampanyeMeta[]),
     ).toBe(350000);
   });
+  it("kampanye `kecuali` tidak dihitung (kampanye baru yang sedang ditayangkan aksinya sendiri)", () => {
+    const kampanye = [
+      { id: "k1", status: "ACTIVE", anggaranHarian: 300000, adset: [] },
+      { id: "kp1", status: "ACTIVE", anggaranHarian: 200000, adset: [] },
+    ] as unknown as KampanyeMeta[];
+    expect(jumlahAnggaranAktif(kampanye, "kp1")).toBe(300000);
+    expect(jumlahAnggaranAktif(kampanye, undefined)).toBe(500000);
+  });
   it("mengabaikan anggaran total (lifetime)", () => {
     expect(
       jumlahAnggaranAktif([

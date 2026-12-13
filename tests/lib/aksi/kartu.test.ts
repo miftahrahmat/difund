@@ -306,6 +306,14 @@ describe("susunKartuMeta", () => {
     expect(k.iklan[1].pratinjau).toEqual({});
   });
 
+  it("kampanye baru selesai: kampanyenya sendiri (sudah ACTIVE) tidak ikut anggaran aktif, plafon tidak dihitung dua kali", async () => {
+    const a = await d.aksi.simpanRencana({ tugasId: "tgs_meta", programId: "sudan", jenis: "kampanye baru", rincian: kampanyeBaru() });
+    await d.aksi.ubah(a.id, { status: "selesai", meta: { kampanyeId: "1" } });
+    const k = await susunKartuMeta(d, tugasMeta("kampanye baru"), program);
+    if (k.jenis !== "kampanye baru") throw new Error("jenis");
+    expect(k.anggaranAktif).toBe(0);
+  });
+
   it("kampanye baru: Meta gagal dibaca masuk galat, tidak melempar", async () => {
     await d.aksi.simpanRencana({ tugasId: "tgs_meta", programId: "sudan", jenis: "kampanye baru", rincian: kampanyeBaru() });
     d.fetchImpl = routed([["act_77", { error: { message: "Meta mati", code: 2 } }, 400]]) as unknown as typeof fetch;

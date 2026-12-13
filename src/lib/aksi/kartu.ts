@@ -199,7 +199,8 @@ async function kartuKampanyeBaru(d: DepsKartu, aksi: AksiMeta | null, program: P
     sisaBudget(d, program, galat),
     coba(galat, async () => {
       const ids = (await d.config.listKampanye(program.id)).map((k) => k.metaCampaignId).filter(Boolean);
-      return jumlahAnggaranAktif(await bacaKampanyeProgram(program.metaAdAccountId, ids, d.fetchImpl));
+      // Kampanye aksi ini sendiri tidak dihitung: setelah Tayangkan ia ACTIVE, dan `harian` sudah ditambahkan di kartu.
+      return jumlahAnggaranAktif(await bacaKampanyeProgram(program.metaAdAccountId, ids, d.fetchImpl), aksi.meta.kampanyeId);
     }),
     bacaIdentitas(d, program, galat),
     Promise.all(
