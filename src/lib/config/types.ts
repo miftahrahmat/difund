@@ -35,7 +35,7 @@ export type Kampanye = { programId: string; metaCampaignId: string; nama: string
 export type LogEntry = {
   /** ISO timestamp. */
   waktu: string;
-  jenis: "terjadwal" | "manual" | "meta";
+  jenis: "terjadwal" | "manual" | "meta" | "pantau";
   programId: string;
   tanggalMulai: ISODate;
   tanggalSelesai: ISODate;

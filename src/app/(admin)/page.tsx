@@ -23,7 +23,7 @@ import { LoadError } from "../../components/loadError";
 import { DailyChart } from "../../components/DailyChart";
 import { PerubahanAgen } from "../../components/PerubahanAgen";
 import { CardHeader, Chip, IconTile, Kpi, KpiGroup, card, td, th, type Tone } from "../../components/ui";
-import { attentionLogs, scheduledRunMissing, tarikanTerakhir } from "./attention";
+import { attentionLogs, keteranganLog, scheduledRunMissing, tarikanTerakhir } from "./attention";
 
 export const dynamic = "force-dynamic";
 
@@ -178,7 +178,7 @@ export default async function Beranda() {
                   <Chip status={l.status} />
                 </div>
                 <p className="text-xs text-muted">
-                  {fmtWaktu(l.waktu)} · {l.jenis === "meta" ? "Aksi Meta" : `${l.tanggalMulai} s/d ${l.tanggalSelesai}`}
+                  {fmtWaktu(l.waktu)} · {keteranganLog(l)}
                 </p>
                 <p className="mt-1 break-words text-red-700">{l.pesan}</p>
               </div>

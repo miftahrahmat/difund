@@ -39,9 +39,16 @@ export function attentionLogs(logs: LogEntry[], now: Date): LogEntry[] {
   );
 }
 
-/** Entri Log terbaru per program dari tarikan data saja (log aksi Meta bukan tarikan). Log terurut terbaru dulu. */
+/** Entri Log terbaru per program dari tarikan data saja (log aksi Meta dan pemantauan bukan tarikan). Log terurut terbaru dulu. */
 export function tarikanTerakhir(logs: LogEntry[]): Map<string, LogEntry> {
   const per = new Map<string, LogEntry>();
-  for (const l of logs) if (l.jenis !== "meta" && !per.has(l.programId)) per.set(l.programId, l);
+  for (const l of logs) if (l.jenis !== "meta" && l.jenis !== "pantau" && !per.has(l.programId)) per.set(l.programId, l);
   return per;
+}
+
+/** Keterangan entri Log di beranda: jenisnya untuk aksi Meta dan pemantauan, rentang tanggal untuk tarikan data. */
+export function keteranganLog(l: LogEntry): string {
+  if (l.jenis === "meta") return "Aksi Meta";
+  if (l.jenis === "pantau") return "Pemantauan";
+  return `${l.tanggalMulai} s/d ${l.tanggalSelesai}`;
 }

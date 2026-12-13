@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bacaBiayaSejak, hitungBudget, sisaBudgetDari } from "../../../src/lib/program/budget";
+import { bacaBiayaSejak, bacaHariSejak, hitungBudget, sisaBudgetDari } from "../../../src/lib/program/budget";
 import { FakeSheetsGateway } from "../../../src/lib/sheets/fakeGateway";
 
 describe("hitungBudget", () => {
@@ -43,6 +43,20 @@ describe("bacaBiayaSejak", () => {
     expect(baca).toHaveLength(2);
     expect(baca.join()).not.toContain("Oktober");
     expect(hari.filter((h) => h.biaya > 0).map((h) => h.biaya).sort()).toEqual([7, 9]);
+  });
+});
+
+describe("bacaHariSejak", () => {
+  it("semua angka harian (termasuk transaksi) dari tab bulan >= bulan mulai", async () => {
+    const gw = new FakeSheetsGateway();
+    const r = Array<string | number>(17).fill(0);
+    r[0] = 1;
+    r[6] = 4; // G: transaksi
+    r[16] = 9; // Q: biaya
+    gw.seedTab("s", "November 2026", [["Tanggal"], ["ket"], r]);
+    gw.seedTab("s", "Desember 2026", [["Tanggal"], ["ket"]]);
+    const hari = await bacaHariSejak(gw, "s", "2026-11-15");
+    expect(hari.find((h) => h.date === "2026-11-01")).toMatchObject({ transaksi: 4, biaya: 9 });
   });
 });
 
