@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attentionLogs, scheduledRunMissing, tarikanTerakhir } from "../../src/app/(admin)/attention";
+import { attentionLogs, keteranganLog, scheduledRunMissing, tarikanTerakhir } from "../../src/app/(admin)/attention";
 import type { LogEntry } from "../../src/lib/config/types";
 
 const log = (waktu: string, over: Partial<LogEntry> = {}): LogEntry => ({
@@ -74,9 +74,20 @@ describe("log aksi Meta", () => {
     expect(scheduledRunMissing([meta], at("2026-12-11T12:00:00"))).toBe(true);
   });
 
-  it("tarikanTerakhir melewati log Meta", () => {
-    const per = tarikanTerakhir([meta, tarik, log("2026-12-09T23:00:00.000Z", { programId: "B" })]);
+  it("tarikanTerakhir melewati log Meta dan pemantauan", () => {
+    const pantau = log("2026-12-11T04:00:00.000Z", { jenis: "pantau", pesan: "Semua iklan masih belajar." });
+    const per = tarikanTerakhir([pantau, meta, tarik, log("2026-12-09T23:00:00.000Z", { programId: "B" })]);
     expect(per.get("A")).toBe(tarik);
     expect(per.get("B")?.programId).toBe("B");
+  });
+});
+
+describe("keteranganLog", () => {
+  it("label per jenis log", () => {
+    expect(keteranganLog(log("2026-12-11T04:00:00.000Z", { jenis: "pantau" }))).toBe("Pemantauan");
+    expect(keteranganLog(log("2026-12-11T04:00:00.000Z", { jenis: "meta" }))).toBe("Aksi Meta");
+    expect(keteranganLog(log("2026-12-11T04:00:00.000Z", { tanggalMulai: "2026-12-10", tanggalSelesai: "2026-12-10" }))).toBe(
+      "2026-12-10 s/d 2026-12-10",
+    );
   });
 });

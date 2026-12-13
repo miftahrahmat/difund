@@ -24,7 +24,7 @@ const saved = { ...process.env };
 const program: Program = {
   id: "sudan", nama: "Sudan", spreadsheetId: "s", metaAdAccountId: "77", metaResultActionType: "x",
   metabaseCardIds: [1], metabaseProgramParam: "sudan-bantu", aktif: true, namaMitra: "", logoFileId: "",
-  budgetIklan: null, tanggalMulaiIklan: "", folderKontenId: "", metaPageId: "pg1", metaIgUserId: "ig1", urlTujuan: "",
+  budgetIklan: null, tanggalMulaiIklan: "", folderKontenId: "", metaPageId: "pg1", metaIgUserId: "ig1", urlTujuan: "", agenUbahLangsung: false,
 };
 
 type Rute = { m?: "GET" | "POST"; k: string; res: unknown; status?: number };
@@ -124,6 +124,7 @@ beforeEach(async () => {
     drive: { unduh } as never,
     fetchImpl: meta.fn as unknown as typeof fetch,
     now: () => new Date(),
+    sisaBudget: vi.fn(async () => 100_000_000),
   };
   const [kt] = await d.repos.tugas.createMany([
     { keputusanId: "k", indukId: "", programId: "sudan", jenis: "konten gambar", peran: "desainer", judul: "G", isi: "", status: "disetujui" },
@@ -448,11 +449,24 @@ describe("jalankanAksi", () => {
     expect(riwayat.find((r) => r.ke === "disetujui")?.catatan).toBe("Dijeda: Iklan A");
   });
 
+  it("jeda dengan nyalakan: POST <targetId> status=ACTIVE; catatan Dinyalakan", async () => {
+    const t = await aksi("jeda iklan", { level: "ad", targetId: "888", alasan: "Iklan terbaik", nyalakan: true });
+    const a = await jalankanAksi(d, t.id);
+    expect(meta.posts().map((c) => [c.path, c.body.get("status")])).toEqual([["888", "ACTIVE"]]);
+    expect(a).toMatchObject({ status: "selesai", pesan: "Dinyalakan: Iklan A" });
+    expect((await d.repos.tugas.get(t.id))?.status).toBe("disetujui");
+    const riwayat = await d.repos.riwayat.list({ objekId: [t.id] });
+    expect(riwayat.find((r) => r.ke === "disetujui")?.catatan).toBe("Dinyalakan: Iklan A");
+  });
+
   it("anggaran IDR pada adset dengan kampanye CBO: POST <campaignId> daily_budget, catatan rupiah", async () => {
     const t = await aksi("ubah anggaran", { level: "adset", targetId: "600", anggaranHarianBaru: 75000, alasan: "ROAS bagus" });
     const a = await jalankanAksi(d, t.id);
     expect(meta.posts().map((c) => [c.path, c.body.get("daily_budget")])).toEqual([["2", "75000"]]);
     expect(a.status).toBe("selesai");
+    // Tempat anggaran yang ditulis disimpan, supaya batas 72 jam perubahan langsung bisa mencocokkan kampanye 2.
+    expect(a.meta.tempatAnggaranId).toBe("2");
+    expect((await d.repos.aksi.getByTugas(t.id))?.meta.tempatAnggaranId).toBe("2");
     expect((await d.repos.tugas.get(t.id))?.status).toBe("disetujui");
     const riwayat = await d.repos.riwayat.list({ objekId: [t.id] });
     expect(riwayat.find((r) => r.ke === "disetujui")?.catatan).toBe("Anggaran harian K2: Rp50.000 → Rp75.000");

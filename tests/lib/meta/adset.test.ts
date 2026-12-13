@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AdsetBaru } from "../../../src/lib/aksi/types";
 import { resetEnvCacheForTests } from "../../../src/lib/env";
-import { bacaAcuanAdset, buatAdsetPaused, susunFormAdset, susunTargeting } from "../../../src/lib/meta/adset";
+import { bacaAcuanAdset, buatAdsetPaused, susunFormAdset, susunFormAdsetDi, susunTargeting } from "../../../src/lib/meta/adset";
 
 const saved = { ...process.env };
 beforeEach(() => {
@@ -140,5 +140,25 @@ describe("buatAdsetPaused", () => {
   });
   it("tanpa id → galat", async () => {
     await expect(buatAdsetPaused("77", {}, respon({}) as unknown as typeof fetch)).rejects.toThrow("id ad set tidak ada");
+  });
+});
+
+describe("susunFormAdsetDi", () => {
+  it("memakai campaign_id baru, tanpa daily_budget dan bid_strategy", async () => {
+    const acuan = await bacaAcuanAdset("11", respon(ACUAN) as unknown as typeof fetch);
+    const f = susunFormAdsetDi(
+      acuan,
+      { nama: "A", umurMin: 25, umurMaks: 54, gender: "semua", penempatan: "otomatis" },
+      "c9",
+    );
+    expect(f.campaign_id).toBe("c9");
+    expect(f.name).toBe("A");
+    expect(f.status).toBe("PAUSED");
+    expect(f).not.toHaveProperty("daily_budget");
+    expect(f).not.toHaveProperty("bid_strategy");
+    expect(f).not.toHaveProperty("bid_amount");
+    expect(JSON.parse(f.promoted_object)).toEqual(acuan.mentah.promoted_object);
+    expect(f.optimization_goal).toBe("OFFSITE_CONVERSIONS");
+    expect(JSON.parse(f.targeting).geo_locations).toEqual(ACUAN.targeting.geo_locations);
   });
 });

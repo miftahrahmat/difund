@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { setujuiDanJalankan, siapkanDiMeta, tayangkan } from "../../app/(admin)/tugas/aksi-actions";
 import type { ActionResult } from "../../app/(admin)/tugas/actions";
 import type { KartuMetaData } from "../../lib/aksi/kartu";
-import type { AdsetBaru, MetaIds, RincianAnggaran, RincianJeda, RincianTarget } from "../../lib/aksi/types";
+import type { AdsetBaru, MetaIds, RincianAnggaran, RincianJeda, RincianKampanyeBaru, RincianTarget } from "../../lib/aksi/types";
 import { rupiah } from "../../lib/format";
 import { labelPenempatan } from "../../lib/meta/posisi";
 import type { TugasStatus } from "../../lib/tugas/types";
@@ -29,6 +29,7 @@ function Baris({ label, children }: { label: string; children: React.ReactNode }
 function IdMeta({ meta }: { meta: MetaIds }) {
   const baris: [string, string | undefined][] = [
     ["Creative", meta.creativeId],
+    ["Kampanye", meta.kampanyeId],
     ["Ad set baru", meta.adsetBaruId],
     ["Iklan", meta.adId],
   ];
@@ -102,6 +103,80 @@ function RincianAdsetBaru({ data }: { data: NonNullable<DataIklan["adsetBaru"]> 
   );
 }
 
+type DataKampanye = Extract<KartuMetaData, { jenis: "kampanye baru" }>;
+
+function PratinjauIklan({ p }: { p: { feed?: string; story?: string } }) {
+  if (!p.feed && !p.story) return null;
+  return (
+    <div className="flex flex-col items-start gap-3">
+      {p.feed && <Pratinjau judul="Pratinjau di feed" src={p.feed} lebar={320} tinggi={420} />}
+      {p.story && <Pratinjau judul="Pratinjau di Story" src={p.story} lebar={240} tinggi={430} />}
+    </div>
+  );
+}
+
+/** Kartu kampanye baru: kampanye, ad set, dan grid iklan. */
+function RincianKampanyeBaruKartu({ data, disiapkan }: { data: DataKampanye; disiapkan: boolean }) {
+  const r = data.aksi?.rincian as RincianKampanyeBaru;
+  const harian = r.kampanye.anggaranHarian;
+  const perkiraan = data.anggaranAktif === null ? null : (data.anggaranAktif + harian) * 14;
+  return (
+    <>
+      <section className="flex flex-col gap-1.5">
+        <h3 className="text-sm font-semibold">Kampanye</h3>
+        <dl className="flex flex-col gap-1.5 text-sm">
+          <Baris label="Nama">
+            {r.kampanye.nama}
+            <span className="ml-1 text-muted">(dibuat PAUSED saat Siapkan di Meta)</span>
+          </Baris>
+          <Baris label="Anggaran harian">{uangHarian(harian, data.mataUang)} per hari (tingkat kampanye)</Baris>
+          {perkiraan !== null && data.sisaBudgetProgram !== null && (
+            <Baris label="Plafon budget">
+              Perkiraan 14 hari {rupiah(perkiraan)} dari sisa budget {rupiah(data.sisaBudgetProgram)}
+            </Baris>
+          )}
+          <Baris label="Disalin dari">
+            {data.acuan ? `${data.acuan.nama} (kampanye ${data.acuan.kampanye})` : "Ad set acuan"}
+            <span className="ml-1 text-muted">· ID {r.kampanye.acuanAdsetId} (tujuan optimasi, piksel, atribusi, lokasi)</span>
+          </Baris>
+          <Baris label="Page Facebook">{data.page}</Baris>
+          <Baris label="Instagram">{data.instagram}</Baris>
+          <Baris label="URL tujuan"><span className="break-all">{data.url}</span></Baris>
+          <Baris label="Alasan agen">{r.kampanye.alasan}</Baris>
+        </dl>
+      </section>
+      <section className="flex flex-col gap-1.5">
+        <h3 className="text-sm font-semibold">Ad set ({data.adset.length})</h3>
+        <ul className="flex flex-col gap-1.5 text-sm">
+          {data.adset.map((a, i) => (
+            <li key={i} className="rounded-lg border border-line p-3">
+              <p className="font-medium">{a.nama}</p>
+              <p className="text-muted">
+                Umur {a.umurMin}–{a.umurMaks}
+                {a.umurMaks === 65 ? "+" : ""} · {LABEL_GENDER[a.gender]} · {labelPenempatan(a.penempatan)}
+              </p>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section className="flex flex-col gap-1.5">
+        <h3 className="text-sm font-semibold">Iklan ({data.iklan.length})</h3>
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {data.iklan.map((k, i) => (
+            <li key={i} className="flex min-w-0 flex-col gap-1 rounded-lg border border-line p-3 text-sm">
+              <p className="break-words font-medium">{k.rencana.namaIklan}</p>
+              <p className="break-words text-muted">
+                {k.judulTugas || "Tugas konten tidak ditemukan"} · versi {k.rencana.versi} · {k.rencana.cta}
+              </p>
+              {disiapkan && <PratinjauIklan p={k.pratinjau} />}
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
+  );
+}
+
 function selisih(sekarang: number, usulan: number): string {
   const d = usulan - sekarang;
   return `${d >= 0 ? "+" : "-"}${rupiah(Math.abs(d))}`;
@@ -149,12 +224,15 @@ export function KartuMeta({ tugasId, statusTugas, data }: Props) {
       {label}
     </button>
   );
-  const tombolJalankan = (label = "Setujui & jalankan") =>
+  const nyalakan = data.jenis === "jeda iklan" && data.tindakan === "Nyalakan kembali";
+  const tombolJalankan = (label = nyalakan ? "Setujui & nyalakan kembali" : "Setujui & jalankan") =>
     tombol(
       label,
       () => setujuiDanJalankan(tugasId),
       data.jenis === "jeda iklan"
-        ? "Jalankan sekarang? Target akan dijeda di Meta."
+        ? nyalakan
+          ? "Nyalakan kembali sekarang? Target akan aktif lagi di Meta dan mulai memakai anggaran."
+          : "Jalankan sekarang? Target akan dijeda di Meta."
         : data.jenis === "ubah target"
           ? "Jalankan sekarang? Target ad set di Meta akan berubah dan ad set bisa kembali ke fase pembelajaran."
           : "Jalankan sekarang? Anggaran harian di Meta akan berubah.",
@@ -167,7 +245,15 @@ export function KartuMeta({ tugasId, statusTugas, data }: Props) {
           : ` ${uangHarian(adsetBaru.rincian.anggaranHarian, adsetBaru.mataUang)} per hari`
       }.`
     : KONFIRMASI_TAYANG;
-  const tombolTayang = () => tombol("Tayangkan", () => tayangkan(tugasId), konfirmasiTayang);
+  const konfirmasiKampanye =
+    data.jenis === "kampanye baru" && data.aksi
+      ? `Tayangkan kampanye, ad set, dan iklannya sekarang? Kampanye mulai memakai anggaran ${uangHarian(
+          (data.aksi.rincian as RincianKampanyeBaru).kampanye.anggaranHarian,
+          data.mataUang,
+        )} per hari.`
+      : konfirmasiTayang;
+  const tombolTayang = () => tombol("Tayangkan", () => tayangkan(tugasId), konfirmasiKampanye);
+  const alurSiapkan = data.jenis === "iklan baru" || data.jenis === "kampanye baru";
 
   let isi: React.ReactNode;
   let aksiTombol: React.ReactNode = null;
@@ -192,9 +278,11 @@ export function KartuMeta({ tugasId, statusTugas, data }: Props) {
         <p className="text-sm">
           {status === "selesai"
             ? "Aksi sudah dijalankan di Meta."
-            : aksi.meta.adsetBaruId
-              ? "Iklan dan ad set baru PAUSED di Meta sudah diarsipkan."
-              : "Iklan PAUSED di Meta sudah diarsipkan."}
+            : data.jenis === "kampanye baru"
+              ? "Kampanye, ad set, dan iklan PAUSED di Meta sudah diarsipkan."
+              : aksi.meta.adsetBaruId
+                ? "Iklan dan ad set baru PAUSED di Meta sudah diarsipkan."
+                : "Iklan PAUSED di Meta sudah diarsipkan."}
         </p>
         {aksi.pesan && <p className="break-words text-sm text-muted">{aksi.pesan}</p>}
         <dl className="flex flex-col gap-1.5 text-sm"><IdMeta meta={aksi.meta} /></dl>
@@ -203,7 +291,23 @@ export function KartuMeta({ tugasId, statusTugas, data }: Props) {
     );
     // Pemulihan: aksi selesai tetapi tugas masih menunggu; satu klik lagi menuntaskan tugas.
     if (status === "selesai" && bisaAksi) {
-      aksiTombol = data.jenis === "iklan baru" ? tombolTayang() : tombolJalankan();
+      aksiTombol = alurSiapkan ? tombolTayang() : tombolJalankan();
+    }
+  } else if (data.jenis === "kampanye baru") {
+    const disiapkan = status === "disiapkan";
+    isi = (
+      <>
+        {status === "gagal" && <ErrorBox>{pesanGagal || "Gagal menyiapkan di Meta."}</ErrorBox>}
+        <RincianKampanyeBaruKartu data={data} disiapkan={disiapkan} />
+        {disiapkan && (
+          <p className="text-sm">Kampanye, ad set, dan iklan sudah dibuat di Meta dengan status PAUSED (belum tayang).</p>
+        )}
+      </>
+    );
+    if (bisaAksi) {
+      aksiTombol = disiapkan
+        ? tombolTayang()
+        : tombol(status === "gagal" ? "Coba lagi" : "Siapkan di Meta", () => siapkanDiMeta(tugasId));
     }
   } else if (data.jenis === "iklan baru") {
     const disiapkan = status === "disiapkan";
@@ -296,6 +400,7 @@ function RincianRingkas(data: KartuMetaData): React.ReactNode {
     const r = data.aksi.rincian as RincianJeda;
     return (
       <dl className="flex flex-col gap-1.5 text-sm">
+        <Baris label="Tindakan">{data.tindakan}</Baris>
         <Baris label="Target">
           {data.target ? `${data.target.nama} (${data.target.status})` : "Tidak terbaca dari Meta"}
           <span className="ml-1 text-muted">· ID {r.targetId}</span>

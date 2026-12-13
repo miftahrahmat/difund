@@ -1,5 +1,6 @@
 import { susunKartuMeta, type KartuMetaData } from "../../../../lib/aksi/kartu";
 import { jenisMeta } from "../../../../lib/aksi/types";
+import { sisaBudgetDari } from "../../../../lib/program/budget";
 import { safeMessage } from "../../../../lib/safeMessage";
 import { createKerjaRepo } from "../../../../lib/tugas/createRepo";
 import { buatTautanBerkas } from "../../../../lib/drive/tautan";
@@ -46,7 +47,7 @@ export default async function DetailTugas({ params }: { params: Promise<{ id: st
         galatKartu = "Program tugas ini tidak ditemukan di Pengaturan.";
       } else {
         try {
-          kartu = await susunKartuMeta({ konten, tugas, config, aksi, sheets, fetchImpl: fetch, now: () => new Date() }, t, program);
+          kartu = await susunKartuMeta({ konten, tugas, config, aksi, sheets, fetchImpl: fetch, now: () => new Date(), sisaBudget: sisaBudgetDari(sheets) }, t, program);
         } catch (e) {
           galatKartu = `Kartu Meta tidak bisa dimuat: ${safeMessage(e)}`;
         }

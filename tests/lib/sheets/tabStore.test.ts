@@ -35,6 +35,14 @@ describe("TabStore", () => {
     expect(gw.snapshot(CFG, "T")).toEqual([H, ["1", "2", "3"]]);
   });
 
+  it("header lama yang lebih pendek dilebarkan saat append; baris data tetap", async () => {
+    const gw = new FakeSheetsGateway();
+    gw.seedTab(CFG, "T", [["a", "b"], ["1", "2"]]);
+    const s = new TabStore(gw, CFG, "T", H);
+    await s.append([["4", "5", "6"]]);
+    expect(gw.snapshot(CFG, "T")).toEqual([H, ["1", "2"], ["4", "5", "6"]]);
+  });
+
   it("writeRow menulis baris data ke-index (0 = baris 2)", async () => {
     const gw = new FakeSheetsGateway();
     const s = new TabStore(gw, CFG, "T", H);

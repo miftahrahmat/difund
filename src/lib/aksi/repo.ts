@@ -78,6 +78,15 @@ export class AksiRepo {
     return null;
   }
 
+  /** Semua aksi yang terbaca (urutan tab), bisa disaring per program. */
+  async list(f: { programId?: string } = {}): Promise<AksiMeta[]> {
+    const rows = await this.store.rows();
+    return rows
+      .map(parseAksi)
+      .filter((a): a is AksiMeta => a !== null)
+      .filter((a) => f.programId === undefined || a.programId === f.programId);
+  }
+
   async simpanRencana(a: Pick<AksiMeta, "tugasId" | "programId" | "jenis" | "rincian">): Promise<AksiMeta> {
     const rows = await this.store.rows();
     const idx = rows.findIndex((r) => str(r[1]) === a.tugasId);

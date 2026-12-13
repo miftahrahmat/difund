@@ -29,6 +29,7 @@ const prog = (id: string, over: Partial<Program> = {}): Program => ({
   metaPageId: "",
   metaIgUserId: "",
   urlTujuan: "",
+  agenUbahLangsung: false,
   ...over,
 });
 

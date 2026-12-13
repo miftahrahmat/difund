@@ -10,6 +10,7 @@ export const JENIS_TUGAS = [
   "konten gambar",
   "storyboard video",
   "iklan baru",
+  "kampanye baru",
   "jeda iklan",
   "ubah anggaran",
   "ubah target",

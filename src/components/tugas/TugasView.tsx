@@ -6,6 +6,7 @@ import { paragraf, waktuLabel } from "../../lib/laporan/tampil";
 import { Chip, PageHeader, btnPrimary, card } from "../ui";
 import { NADA } from "./KeputusanView";
 import { jenisMeta } from "../../lib/aksi/types";
+import { LABEL_PEMANTAUAN, keputusanDariPemantauan, tugasDariPemantauan } from "../../lib/aksi/usulan";
 import type { KartuMetaData } from "../../lib/aksi/kartu";
 import type { VersiPaket } from "../../lib/konten/paket";
 import { ErrorBox } from "../ErrorBox";
@@ -73,7 +74,7 @@ export function TugasOverviewView({
               <li key={k.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm">
                 <div className="flex min-w-0 flex-col">
                   <Link href={`/tugas/keputusan/${k.id}`} className="break-words font-medium">{k.teks}</Link>
-                  <span className="break-words text-xs text-muted">Usulan keputusan · {k.rapatJudul || "Dicatat pemilik"} · {nama(namaProgram, k.programId)}</span>
+                  <span className="break-words text-xs text-muted">Usulan keputusan · {keputusanDariPemantauan(k) ? LABEL_PEMANTAUAN : k.rapatJudul || "Dicatat pemilik"} · {nama(namaProgram, k.programId)}</span>
                 </div>
               </li>
             ))}
@@ -81,7 +82,9 @@ export function TugasOverviewView({
               <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm">
                 <div className="flex min-w-0 flex-col">
                   <Link href={`/tugas/${t.id}`} className="break-words font-medium">{t.judul}</Link>
-                  <span className="break-words text-xs text-muted">Tugas menunggu persetujuan · {t.peran} · {nama(namaProgram, t.programId)}</span>
+                  <span className="break-words text-xs text-muted">
+                    Tugas menunggu persetujuan{tugasDariPemantauan(t) ? ` · ${LABEL_PEMANTAUAN}` : ""} · {t.peran} · {nama(namaProgram, t.programId)}
+                  </span>
                 </div>
               </li>
             ))}
@@ -104,6 +107,7 @@ export function TugasOverviewView({
                       <Link href={`/tugas/${t.id}`} className="break-words font-medium">{t.judul}</Link>
                       <span className="break-words text-xs text-muted">{t.peran} · {nama(namaProgram, t.programId)}</span>
                       <span className="break-words text-xs text-muted">{t.jenis}</span>
+                      {tugasDariPemantauan(t) && <span className="break-words text-xs text-muted">{LABEL_PEMANTAUAN}</span>}
                     </li>
                   ))}
                 </ul>
@@ -190,6 +194,7 @@ export function TugasDetailView({
           Keputusan asal: <Link href={`/tugas/keputusan/${keputusan.id}`} className="break-words">{keputusan.teks}</Link>
         </p>
       )}
+      {tugasDariPemantauan(t) && <p className="text-sm text-muted">{LABEL_PEMANTAUAN}</p>}
       {induk && (
         <p className="text-sm">
           Tugas induk: <Link href={`/tugas/${induk.id}`} className="break-words">{induk.judul}</Link>

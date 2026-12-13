@@ -9,6 +9,7 @@ import { createGoogleDriveGateway } from "../../../lib/drive/gateway";
 import { getEnv } from "../../../lib/env";
 import { safeMessage } from "../../../lib/safeMessage";
 import { AlurTidakBoleh } from "../../../lib/tugas/alur";
+import { sisaBudgetDari } from "../../../lib/program/budget";
 import { createKerjaRepo } from "../../../lib/tugas/createRepo";
 import type { ActionResult } from "./actions";
 
@@ -30,7 +31,8 @@ function segarkan(tugasId: string) {
 async function eksekusiPemilik(tugasId: string, kerja: (d: DepsMeta) => Promise<AksiMeta>): Promise<ActionResult> {
   if (!(await pemilik())) return { ok: false, error: "Belum login" };
   try {
-    const d: DepsMeta = { repos: await createKerjaRepo(), fetchImpl: fetch, now: () => new Date() };
+    const repos = await createKerjaRepo();
+    const d: DepsMeta = { repos, fetchImpl: fetch, now: () => new Date(), sisaBudget: sisaBudgetDari(repos.sheets) };
     const aksi = await kerja(d);
     segarkan(tugasId);
     return aksi.status === "gagal" ? { ok: false, error: aksi.pesan } : { ok: true };

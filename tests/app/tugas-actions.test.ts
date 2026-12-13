@@ -357,6 +357,24 @@ describe("tugas Meta: iklan PAUSED diarsipkan dulu saat revisi atau batal", () =
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("kampanye baru selesai tetapi tugas masih menunggu: pesan menyebut Tayangkan", async () => {
+    pasangFetch({ success: true });
+    const [t] = await repos.tugas.createMany([
+      { keputusanId: "kep_x", indukId: "", programId: "sudan", jenis: "kampanye baru", peran: "pengelola iklan", judul: "Kampanye", isi: "", status: "menunggu persetujuan" },
+    ]);
+    const a = await repos.aksi.simpanRencana({
+      tugasId: t.id, programId: "sudan", jenis: "kampanye baru",
+      rincian: {
+        kampanye: { nama: "K", anggaranHarian: 100000, acuanAdsetId: "601", alasan: "x" },
+        adset: [{ nama: "A", umurMin: 25, umurMaks: 65, gender: "semua", penempatan: "otomatis" }],
+        iklan: [], urlTujuan: "",
+      },
+    });
+    await repos.aksi.ubah(a.id, { status: "selesai", meta: { kampanyeId: "kp1" } });
+    expect(await mintaRevisiTugas(t.id, "Ganti")).toEqual({ ok: false, error: PESAN_TUNTASKAN("Kampanye", "Tayangkan") });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("batalkan induk: anak Meta dengan aksi selesai tetapi tugas masih menunggu → seluruh pembatalan ditolak", async () => {
     pasangFetch({ success: true });
     const { induk, anak } = await indukDenganAnak();

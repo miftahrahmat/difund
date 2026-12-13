@@ -1,14 +1,15 @@
 import type { ConfigRepo } from "../config/repo";
 import { urlTujuanProgram } from "../config/slug";
 import type { Program } from "../config/types";
+import { rupiah } from "../format";
 import type { KontenRepo } from "../konten/repo";
 import { bacaAcuanAdset } from "../meta/adset";
 import { MetaApiError, getJson, graphUrl } from "../meta/graph";
 import { bacaTargetAdset, terapkanTarget } from "../meta/target";
-import { AnggaranTidakDidukung, bacaMataUang, kampanyeDari, tempatAnggaran, type Level } from "../meta/objek";
+import { AnggaranTidakDidukung, bacaKampanyeProgram, bacaMataUang, jumlahAnggaranAktif, kampanyeDari, tempatAnggaran, type Level } from "../meta/objek";
 import type { TugasRepo } from "../tugas/repo";
 import type { Tugas } from "../tugas/types";
-import { jenisMeta, jenisRincian, type AdsetBaru, type AksiMeta, type RincianAnggaran, type RincianIklanBaru, type RincianJeda, type RincianTarget } from "./types";
+import { jenisMeta, jenisRincian, materiIklan, type AdsetBaru, type AksiMeta, type RincianAnggaran, type RincianIklanBaru, type RincianKampanyeBaru, type RincianJeda, type RincianTarget } from "./types";
 
 export class AksiDitolak extends Error {
   constructor(message: string) {
@@ -17,12 +18,20 @@ export class AksiDitolak extends Error {
   }
 }
 
-export type DepsValidasi = { konten: KontenRepo; tugas: TugasRepo; config: ConfigRepo; fetchImpl: typeof fetch };
+export type DepsValidasi = {
+  konten: KontenRepo;
+  tugas: TugasRepo;
+  config: ConfigRepo;
+  fetchImpl: typeof fetch;
+  /** Sisa budget iklan program; null bila budget atau tanggal mulai belum diisi. */
+  sisaBudget: (p: Program) => Promise<number | null>;
+};
 
 const HOST_AMALSHOLEH = ["amalsholeh.com", "www.amalsholeh.com"];
 const BUKAN_MILIK_ADSET = "Ad set bukan milik kampanye program ini";
 const BUKAN_MILIK_TARGET = "Target bukan milik kampanye program ini";
 const BUKAN_MILIK_KAMPANYE = "Kampanye bukan milik program ini";
+const BUKAN_MILIK_ACUAN = "Ad set acuan bukan milik program ini";
 const ACUAN_BEDA = "Ad set acuan harus berada di kampanye yang sama";
 
 /** Kode 100 = objek tidak ada / tidak bisa dibaca / field tidak cocok (mis. ID salah ketik atau level salah). */
@@ -61,24 +70,29 @@ function periksaUrl(url: string, program: Program): void {
   }
 }
 
+/** Tugas konten gambar program ini, sudah disetujui pemilik, dan `versi` adalah versi terbaru. */
+async function periksaKonten(d: DepsValidasi, program: Program, kontenTugasId: string, versi: number): Promise<void> {
+  const kt = await d.tugas.get(kontenTugasId);
+  const materi = kt && kt.programId === program.id ? materiIklan(kt.jenis) : null;
+  if (!kt || materi === null) throw new AksiDitolak("Tugas konten tidak ditemukan di program ini");
+  if (materi === "video") throw new AksiDitolak("Konten video belum didukung");
+  if (kt.status !== "disetujui") throw new AksiDitolak("Konten belum disetujui pemilik");
+  const konten = await d.konten.list({ tugasId: kt.id });
+  if (!konten.some((k) => k.versi === versi)) throw new AksiDitolak("Versi konten tidak ditemukan");
+  // Hasil yang disetujui pemilik adalah versi terbaru: versi lama sudah dijawab dengan "Minta revisi".
+  const terbaru = Math.max(...konten.map((k) => k.versi));
+  if (versi !== terbaru) {
+    throw new AksiDitolak(`Versi konten bukan versi yang disetujui pemilik (versi terbaru: ${terbaru})`);
+  }
+}
+
 async function validasiIklanBaru(
   d: DepsValidasi,
   program: Program,
   kampanye: Set<string>,
   r: RincianIklanBaru,
 ): Promise<RincianIklanBaru> {
-  const kt = await d.tugas.get(r.kontenTugasId);
-  if (!kt || kt.programId !== program.id || kt.jenis !== "konten gambar") {
-    throw new AksiDitolak("Tugas konten tidak ditemukan di program ini");
-  }
-  if (kt.status !== "disetujui") throw new AksiDitolak("Konten belum disetujui pemilik");
-  const konten = await d.konten.list({ tugasId: kt.id });
-  if (!konten.some((k) => k.versi === r.versi)) throw new AksiDitolak("Versi konten tidak ditemukan");
-  // Hasil yang disetujui pemilik adalah versi terbaru: versi lama sudah dijawab dengan "Minta revisi".
-  const terbaru = Math.max(...konten.map((k) => k.versi));
-  if (r.versi !== terbaru) {
-    throw new AksiDitolak(`Versi konten bukan versi yang disetujui pemilik (versi terbaru: ${terbaru})`);
-  }
+  await periksaKonten(d, program, r.kontenTugasId, r.versi);
   if (!program.metaPageId) throw new AksiDitolak("Isi ID Page Facebook program di Pengaturan dulu");
 
   const urlTujuan = r.urlTujuan || urlTujuanProgram(program);
@@ -99,6 +113,43 @@ async function validasiIklanBaru(
   if (!milikProgram(kampanye, String(adset.campaign_id ?? ""))) throw new AksiDitolak(BUKAN_MILIK_ADSET);
   if (adset.is_dynamic_creative === true) {
     throw new AksiDitolak("Ad set memakai dynamic creative; pilih ad set lain");
+  }
+  return { ...r, urlTujuan };
+}
+
+const HARI_PLAFON = 14;
+
+/** Konten tiap iklan, Page dan URL, ad set acuan Sales milik program, dan plafon budget 14 hari. */
+async function validasiKampanyeBaru(
+  d: DepsValidasi,
+  program: Program,
+  kampanye: Set<string>,
+  r: RincianKampanyeBaru,
+  kecualiKampanye: string | undefined,
+): Promise<RincianKampanyeBaru> {
+  for (const i of r.iklan) await periksaKonten(d, program, i.kontenTugasId, i.versi);
+  if (!program.metaPageId) throw new AksiDitolak("Isi ID Page Facebook program di Pengaturan dulu");
+  const urlTujuan = r.urlTujuan || urlTujuanProgram(program);
+  periksaUrl(urlTujuan, program);
+
+  const acuan = await bacaTarget(() => bacaAcuanAdset(r.kampanye.acuanAdsetId, d.fetchImpl), BUKAN_MILIK_ACUAN);
+  if (!milikProgram(kampanye, acuan.campaignId)) throw new AksiDitolak(BUKAN_MILIK_ACUAN);
+  if (acuan.kampanye.objective !== "OUTCOME_SALES") {
+    throw new AksiDitolak("Ad set acuan harus dari kampanye Sales (OUTCOME_SALES)");
+  }
+
+  const sisa = await d.sisaBudget(program);
+  if (sisa === null) throw new AksiDitolak("Isi budget iklan program dulu");
+  const aktif = jumlahAnggaranAktif(
+    await bacaKampanyeProgram(program.metaAdAccountId, [...kampanye], d.fetchImpl),
+    kecualiKampanye,
+  );
+  const baru = r.kampanye.anggaranHarian;
+  const kebutuhan = (aktif + baru) * HARI_PLAFON;
+  if (kebutuhan > sisa) {
+    throw new AksiDitolak(
+      `Anggaran melewati sisa budget program: (${rupiah(aktif)} aktif + ${rupiah(baru)} baru) × ${HARI_PLAFON} hari = ${rupiah(kebutuhan)}, sisa ${rupiah(sisa)}`,
+    );
   }
   return { ...r, urlTujuan };
 }
@@ -157,12 +208,14 @@ async function validasiTarget(d: DepsValidasi, kampanye: Set<string>, r: Rincian
  * Periksa aksi terhadap tugas dan program. Hanya membaca Meta (GET).
  * Mengembalikan rincian yang sudah dinormalkan (URL tujuan kosong diisi URL tujuan program).
  * Melempar AksiDitolak bila aksi tidak boleh; galat Meta lain diteruskan apa adanya.
+ * `kecualiKampanye` (kampanye baru): ID kampanye aksi ini sendiri, tidak dihitung dalam anggaran aktif plafon.
  */
 export async function validasiAksi(
   d: DepsValidasi,
-  tugas: Tugas,
+  tugas: Pick<Tugas, "jenis" | "programId">,
   program: Program,
   rincian: AksiMeta["rincian"],
+  opsi: { kecualiKampanye?: string } = {},
 ): Promise<AksiMeta["rincian"]> {
   if (!jenisMeta(tugas.jenis)) throw new AksiDitolak("Tugas ini bukan tugas Meta");
   if (jenisRincian(rincian) !== tugas.jenis) {
@@ -173,6 +226,9 @@ export async function validasiAksi(
     (await d.config.listKampanye(program.id)).map((k) => k.metaCampaignId.trim()).filter((id) => id !== ""),
   );
 
+  if (tugas.jenis === "kampanye baru") {
+    return validasiKampanyeBaru(d, program, kampanye, rincian as RincianKampanyeBaru, opsi.kecualiKampanye);
+  }
   if (tugas.jenis === "iklan baru") return validasiIklanBaru(d, program, kampanye, rincian as RincianIklanBaru);
   if (tugas.jenis === "ubah anggaran") return validasiAnggaran(d, program, kampanye, rincian as RincianAnggaran);
   if (tugas.jenis === "ubah target") return validasiTarget(d, kampanye, rincian as RincianTarget);

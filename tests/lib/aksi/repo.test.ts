@@ -73,4 +73,18 @@ describe("AksiRepo", () => {
     expect(a.id).toBe("aks_00000001");
     expect(gw.snapshot(CFG, AKSI_TAB)).toHaveLength(4);
   });
+
+  it("list: semua aksi yang terbaca, bisa disaring per program; baris rusak dilewati", async () => {
+    const { gw, repo } = siapkan();
+    expect(await repo.list()).toEqual([]);
+    const a = await repo.simpanRencana({ tugasId: "t1", programId: "sudan", jenis: "jeda iklan", rincian: jeda });
+    const b = await repo.simpanRencana({ tugasId: "t2", programId: "gaza", jenis: "jeda iklan", rincian: jeda });
+    gw.seedTab(CFG, AKSI_TAB, [
+      ...gw.snapshot(CFG, AKSI_TAB),
+      ["aks_rusak", "t3", "sudan", "jeda iklan", "{rusak", "{}", "rencana", "", "x", "x"],
+    ]);
+    expect(await repo.list()).toEqual([a, b]);
+    expect(await repo.list({ programId: "sudan" })).toEqual([a]);
+    expect(await repo.list({ programId: "lain" })).toEqual([]);
+  });
 });

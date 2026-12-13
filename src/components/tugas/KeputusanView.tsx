@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LABEL_PEMANTAUAN, keputusanDariPemantauan } from "../../lib/aksi/usulan";
 import type { Keputusan, KeputusanStatus, Tugas } from "../../lib/tugas/types";
 import type { LangkahTimeline } from "../../lib/tugas/timeline";
 import { labelStatusKeputusan, labelStatusTugas } from "../../lib/tugas/status";
@@ -41,7 +42,7 @@ export function KeputusanDetailView({
     <article className="flex flex-col gap-6">
       <PageHeader
         title={<span className="break-words">{k.teks}</span>}
-        intro={`${namaProgram} · ${k.rapatJudul || "Dicatat pemilik"} · dicatat ${waktuLabel(k.dibuat)}`}
+        intro={`${namaProgram} · ${keputusanDariPemantauan(k) ? LABEL_PEMANTAUAN : k.rapatJudul || "Dicatat pemilik"} · dicatat ${waktuLabel(k.dibuat)}`}
         aside={<Chip status={NADA[k.status]}>{labelStatusKeputusan(k.status)}</Chip>}
       />
       {k.laporanId && (

@@ -119,6 +119,15 @@ export function ProgramForm({ program }: { program?: Program }) {
         <input type="checkbox" className={checkbox} name="aktif" defaultChecked={program ? program.aktif : true} />
         Aktif (ikut tarikan harian)
       </label>
+      <label className="col-span-full flex min-h-11 items-start gap-2.5 text-sm">
+        <input type="checkbox" className={`${checkbox} mt-1`} name="agen_ubah_langsung" defaultChecked={program?.agenUbahLangsung ?? false} />
+        <span className="flex flex-col gap-0.5">
+          Agen boleh mengubah iklan langsung
+          <span className="text-xs font-normal text-muted">
+            Agen boleh menjeda iklan yang kalah dan mengubah anggaran harian sampai 20% tanpa menunggu persetujuan. Semua perubahan tercatat dan bisa dibatalkan.
+          </span>
+        </span>
+      </label>
       <div className="col-span-full flex flex-wrap items-center gap-3">
         <button type="submit" disabled={pending} className={btnPrimary}>
           {pending ? "Menyimpan..." : editing ? "Simpan perubahan" : "Tambah program"}

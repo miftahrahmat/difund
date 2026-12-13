@@ -21,6 +21,7 @@ const sudan: Program = {
   metaPageId: "",
   metaIgUserId: "",
   urlTujuan: "",
+  agenUbahLangsung: false,
 };
 const k1: Kampanye = { programId: "sudan", metaCampaignId: "c1", nama: "Satu" };
 const k2: Kampanye = { programId: "sudan", metaCampaignId: "c2", nama: "Dua" };
@@ -41,7 +42,7 @@ describe("ConfigRepo", () => {
       "id", "nama", "spreadsheet_id", "meta_ad_account_id", "meta_result_action_type",
       "metabase_card_ids", "metabase_program_param", "aktif",
       "nama_mitra", "logo_file_id", "budget_iklan", "tanggal_mulai_iklan", "folder_konten_id",
-      "meta_page_id", "meta_ig_user_id", "url_tujuan",
+      "meta_page_id", "meta_ig_user_id", "url_tujuan", "agen_ubah_langsung",
     ]);
     expect(gw.snapshot(CFG, "Kampanye")).toEqual([["program_id", "meta_campaign_id", "nama"]]);
     expect(gw.snapshot(CFG, "Log")[0]).toEqual([
@@ -67,12 +68,12 @@ describe("ConfigRepo", () => {
     await new ConfigRepo(g, CFG).ensureTabs();
     const programCalls = spy.mock.calls.filter(([, d]) => d[0].range.startsWith("Program!"));
     expect(programCalls).toHaveLength(1);
-    expect(programCalls[0][1]).toEqual([{ range: "Program!A1:P1", values: [gw.snapshot(CFG, "Program")[0]] }]);
-    expect(g.snapshot(CFG, "Program")[0]).toHaveLength(16);
+    expect(programCalls[0][1]).toEqual([{ range: "Program!A1:Q1", values: [gw.snapshot(CFG, "Program")[0]] }]);
+    expect(g.snapshot(CFG, "Program")[0]).toHaveLength(17);
     expect(g.snapshot(CFG, "Program")[1]).toEqual(data);
   });
 
-  it("ensureTabs melebarkan header 13 kolom ke A1:P1", async () => {
+  it("ensureTabs melebarkan header 13 kolom ke A1:Q1", async () => {
     const g = new FakeSheetsGateway();
     const lama = gw.snapshot(CFG, "Program")[0].slice(0, 13);
     const data = ["a", "A", "s", "1", "lead", "56", "", "TRUE", "", "", "", "", ""];
@@ -80,8 +81,8 @@ describe("ConfigRepo", () => {
     const spy = vi.spyOn(g, "writeRanges");
     await new ConfigRepo(g, CFG).ensureTabs();
     const calls = spy.mock.calls.filter(([, d]) => d[0].range.startsWith("Program!"));
-    expect(calls[0][1][0].range).toBe("Program!A1:P1");
-    expect(g.snapshot(CFG, "Program")[0]).toHaveLength(16);
+    expect(calls[0][1][0].range).toBe("Program!A1:Q1");
+    expect(g.snapshot(CFG, "Program")[0]).toHaveLength(17);
     expect(g.snapshot(CFG, "Program")[1]).toEqual(data);
   });
 
@@ -101,6 +102,37 @@ describe("ConfigRepo", () => {
       metaPageId: "1234567890", metaIgUserId: "17841400000000000",
       urlTujuan: "https://www.amalsholeh.com/sedekahrutinsubuh?utm_source=meta",
     });
+  });
+
+  it("agen_ubah_langsung: TRUE/ya/1 → true; kosong, FALSE, atau baris lama tanpa kolom → false", async () => {
+    const baris = (id: string, v?: string) => {
+      const r = [id, "P", "s", "1", "lead", "56", "", "TRUE", "", "", "", "", "", "", "", ""];
+      return v === undefined ? r : [...r, v];
+    };
+    await gw.appendRows(CFG, "Program", [
+      baris("a", "TRUE"), baris("b", "ya"), baris("c", "1"), baris("d", "FALSE"), baris("e", ""), baris("f"),
+    ]);
+    const hasil = Object.fromEntries((await repo.listPrograms()).map((p) => [p.id, p.agenUbahLangsung]));
+    expect(hasil).toEqual({ a: true, b: true, c: true, d: false, e: false, f: false });
+  });
+
+  it("agen_ubah_langsung tersimpan lewat upsertProgram (TRUE/FALSE, kolom Q)", async () => {
+    await repo.upsertProgram({ ...sudan, agenUbahLangsung: true });
+    expect(gw.snapshot(CFG, "Program")[1][16]).toBe("TRUE");
+    expect((await repo.getProgram("sudan"))!.agenUbahLangsung).toBe(true);
+    await repo.upsertProgram({ ...sudan, agenUbahLangsung: false });
+    expect(gw.snapshot(CFG, "Program")[1][16]).toBe("FALSE");
+    expect((await repo.getProgram("sudan"))!.agenUbahLangsung).toBe(false);
+  });
+
+  it("ensureTabs melebarkan header Program lama (16 kolom) sampai agen_ubah_langsung", async () => {
+    const g = new FakeSheetsGateway();
+    const r = new ConfigRepo(g, CFG);
+    g.seedTab(CFG, "Program", [["id", "nama", "spreadsheet_id", "meta_ad_account_id", "meta_result_action_type",
+      "metabase_card_ids", "metabase_program_param", "aktif", "nama_mitra", "logo_file_id", "budget_iklan",
+      "tanggal_mulai_iklan", "folder_konten_id", "meta_page_id", "meta_ig_user_id", "url_tujuan"]]);
+    await r.ensureTabs();
+    expect(g.snapshot(CFG, "Program")[0][16]).toBe("agen_ubah_langsung");
   });
 
   it("listPrograms membaca baris lama A-H dengan default kolom baru", async () => {
@@ -128,13 +160,13 @@ describe("ConfigRepo", () => {
     expect(hasil).toMatchObject({ p1: "", p2: "", p3: "", p4: "2026-11-01" });
   });
 
-  it("upsertProgram menulis A-P, budget null jadi kosong", async () => {
+  it("upsertProgram menulis A-Q, budget null jadi kosong", async () => {
     await repo.upsertProgram(sudan);
     const spy = vi.spyOn(gw, "writeRanges");
     await repo.upsertProgram({ ...sudan, namaMitra: "M", budgetIklan: 1000, metaPageId: "111", urlTujuan: "https://x.com" });
-    expect(spy.mock.calls[0][1][0].range).toBe("Program!A2:P2");
+    expect(spy.mock.calls[0][1][0].range).toBe("Program!A2:Q2");
     const row = gw.snapshot(CFG, "Program")[1];
-    expect(row.slice(8)).toEqual(["M", "", 1000, "", "", "111", "", "https://x.com"]);
+    expect(row.slice(8)).toEqual(["M", "", 1000, "", "", "111", "", "https://x.com", "FALSE"]);
     await repo.upsertProgram(sudan);
     expect(gw.snapshot(CFG, "Program")[1][10]).toBe("");
   });
@@ -238,6 +270,35 @@ describe("ConfigRepo", () => {
       ["lain", "z", "Z"],
     ]);
     expect(await repo.listKampanye()).toEqual([{ programId: "lain", metaCampaignId: "z", nama: "Z" }]);
+  });
+
+  it("tambahKampanye menambah di akhir daftar program dan idempoten", async () => {
+    const other: Kampanye = { programId: "lain", metaCampaignId: "z", nama: "Z" };
+    await repo.setKampanye("lain", [other]);
+    await repo.setKampanye("sudan", [k1]);
+    await repo.tambahKampanye("sudan", { metaCampaignId: "c2", nama: "Dua" });
+    await repo.tambahKampanye("sudan", { metaCampaignId: "c2", nama: "Dua lagi" });
+    expect(await repo.listKampanye("sudan")).toEqual([k1, k2]);
+    expect(await repo.listKampanye("lain")).toEqual([other]);
+  });
+
+  it("tambahKampanye tanpa perubahan tidak menulis", async () => {
+    await repo.setKampanye("sudan", [k1]);
+    const write = vi.spyOn(gw, "writeRanges");
+    await repo.tambahKampanye("sudan", { metaCampaignId: "c1", nama: "Satu" });
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it("hapusKampanye menghapus satu kampanye program saja; yang tidak ada tidak menulis", async () => {
+    const other: Kampanye = { programId: "lain", metaCampaignId: "c2", nama: "Z" };
+    await repo.setKampanye("lain", [other]);
+    await repo.setKampanye("sudan", [k1, k2]);
+    await repo.hapusKampanye("sudan", "c2");
+    expect(await repo.listKampanye("sudan")).toEqual([k1]);
+    expect(await repo.listKampanye("lain")).toEqual([other]);
+    const write = vi.spyOn(gw, "writeRanges");
+    await repo.hapusKampanye("sudan", "c2");
+    expect(write).not.toHaveBeenCalled();
   });
 
   it("appendLog dan recentLogs terbaru dulu", async () => {

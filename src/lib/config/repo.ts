@@ -20,6 +20,7 @@ const PROGRAM_HEADER = [
   "meta_page_id",
   "meta_ig_user_id",
   "url_tujuan",
+  "agen_ubah_langsung",
 ];
 const KAMPANYE_HEADER = ["program_id", "meta_campaign_id", "nama"];
 const LOG_HEADER = [
@@ -84,6 +85,7 @@ function parseProgram(row: CellValue[]): Program | null {
     metaPageId: str(row[13]),
     metaIgUserId: str(row[14]),
     urlTujuan: str(row[15]),
+    agenUbahLangsung: parseAktif(row[16]),
   };
 }
 
@@ -105,6 +107,7 @@ function programToRow(p: Program): CellValue[] {
     p.metaPageId,
     p.metaIgUserId,
     p.urlTujuan,
+    p.agenUbahLangsung ? "TRUE" : "FALSE",
   ];
 }
 
@@ -132,7 +135,7 @@ export class ConfigRepo {
   }
 
   async listPrograms(): Promise<Program[]> {
-    const rows = await this.gw.read(this.configSpreadsheetId, "Program!A2:P");
+    const rows = await this.gw.read(this.configSpreadsheetId, "Program!A2:Q");
     return rows.map(parseProgram).filter((p): p is Program => p !== null);
   }
 
@@ -142,7 +145,7 @@ export class ConfigRepo {
 
   /** ID file logo dari baris mentah, tanpa menunggu baris lolos validasi. */
   async getLogoFileId(id: string): Promise<string> {
-    const rows = await this.gw.read(this.configSpreadsheetId, "Program!A2:P");
+    const rows = await this.gw.read(this.configSpreadsheetId, "Program!A2:Q");
     const row = rows.find((r) => str(r[0]) === id);
     return row ? str(row[9]) : "";
   }
@@ -154,7 +157,7 @@ export class ConfigRepo {
   }
 
   async upsertProgram(p: Program): Promise<void> {
-    const rows = await this.gw.read(this.configSpreadsheetId, "Program!A2:P");
+    const rows = await this.gw.read(this.configSpreadsheetId, "Program!A2:Q");
     const idx = rows.findIndex((r) => str(r[0]) === p.id);
     if (idx === -1) {
       await this.gw.appendRows(this.configSpreadsheetId, "Program", [programToRow(p)]);
@@ -162,7 +165,7 @@ export class ConfigRepo {
     }
     const n = idx + 2;
     await this.gw.writeRanges(this.configSpreadsheetId, [
-      { range: `Program!A${n}:P${n}`, values: [programToRow(p)] },
+      { range: `Program!A${n}:Q${n}`, values: [programToRow(p)] },
     ]);
   }
 
@@ -191,6 +194,21 @@ export class ConfigRepo {
     await this.gw.writeRanges(this.configSpreadsheetId, [
       { range: `Kampanye!A2:C${height + 1}`, values: next },
     ]);
+  }
+
+  /** Kampanye yang dibuat Difund masuk daftar program; idempoten (ID yang sudah ada tidak ditambah lagi). */
+  async tambahKampanye(programId: string, k: { metaCampaignId: string; nama: string }): Promise<void> {
+    const ada = await this.listKampanye(programId);
+    if (ada.some((x) => x.metaCampaignId === k.metaCampaignId)) return;
+    await this.setKampanye(programId, [...ada, { programId, ...k }]);
+  }
+
+  /** Hapus satu kampanye dari daftar program; tidak menulis bila ID itu tidak ada. */
+  async hapusKampanye(programId: string, metaCampaignId: string): Promise<void> {
+    const ada = await this.listKampanye(programId);
+    const sisa = ada.filter((x) => x.metaCampaignId !== metaCampaignId);
+    if (sisa.length === ada.length) return;
+    await this.setKampanye(programId, sisa);
   }
 
   async appendLog(entries: LogEntry[]): Promise<void> {

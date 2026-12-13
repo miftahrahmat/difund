@@ -5,9 +5,10 @@ import type { SheetsGateway } from "../sheets/gateway";
 import { getEnv } from "../env";
 import { KontenRepo } from "../konten/repo";
 import { LaporanRepo } from "../laporan/repo";
+import { PerubahanRepo } from "../perubahan/repo";
 import { KeputusanRepo, RiwayatRepo, TugasRepo } from "./repo";
 
-/** Satu gateway Sheets untuk semua repo keputusan, tugas, riwayat, laporan, konten, aksi, dan konfigurasi. */
+/** Satu gateway Sheets untuk semua repo keputusan, tugas, riwayat, laporan, konten, aksi, perubahan langsung, dan konfigurasi. */
 export async function createKerjaRepo(): Promise<{
   keputusan: KeputusanRepo;
   tugas: TugasRepo;
@@ -15,6 +16,7 @@ export async function createKerjaRepo(): Promise<{
   laporan: LaporanRepo;
   konten: KontenRepo;
   aksi: AksiRepo;
+  perubahan: PerubahanRepo;
   config: ConfigRepo;
   /** Gateway yang sama dengan repo di atas (mis. untuk membaca biaya iklan). */
   sheets: SheetsGateway;
@@ -28,6 +30,7 @@ export async function createKerjaRepo(): Promise<{
     laporan: new LaporanRepo(gw, id),
     konten: new KontenRepo(gw, id),
     aksi: new AksiRepo(gw, id),
+    perubahan: new PerubahanRepo(gw, id),
     config: repo,
     sheets: gw,
   };
