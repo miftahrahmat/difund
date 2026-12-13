@@ -24,7 +24,7 @@ const saved = { ...process.env };
 const program: Program = {
   id: "sudan", nama: "Sudan", spreadsheetId: "s", metaAdAccountId: "77", metaResultActionType: "x",
   metabaseCardIds: [1], metabaseProgramParam: "sudan-bantu", aktif: true, namaMitra: "", logoFileId: "",
-  budgetIklan: null, tanggalMulaiIklan: "", folderKontenId: "", metaPageId: "pg1", metaIgUserId: "ig1", urlTujuan: "",
+  budgetIklan: null, tanggalMulaiIklan: "", folderKontenId: "", metaPageId: "pg1", metaIgUserId: "ig1", urlTujuan: "", agenUbahLangsung: false,
 };
 
 type Rute = { m?: "GET" | "POST"; k: string; res: unknown; status?: number };

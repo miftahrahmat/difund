@@ -110,6 +110,7 @@ export function parseProgramForm(fd: FormData): Result {
       metaPageId,
       metaIgUserId,
       urlTujuan,
+      agenUbahLangsung: fd.get("agen_ubah_langsung") === "on",
     },
   };
 }

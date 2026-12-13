@@ -39,6 +39,7 @@ describe("parseProgramForm", () => {
         metaPageId: "",
         metaIgUserId: "",
         urlTujuan: "",
+        agenUbahLangsung: false,
       },
     });
   });
@@ -143,6 +144,10 @@ describe("kolom Meta per program", () => {
     });
   });
 
+  it("agen_ubah_langsung: dicentang → true, bawaan false", () => {
+    expect(parseProgramForm(fd({ ...valid, agen_ubah_langsung: "on" }))).toMatchObject({ ok: true, program: { agenUbahLangsung: true } });
+    expect(parseProgramForm(fd(valid))).toMatchObject({ ok: true, program: { agenUbahLangsung: false } });
+  });
   it("url_tujuan harus https atau kosong", () => {
     expect(parseProgramForm(fd({ ...valid, url_tujuan: "http://x.com" }))).toEqual({ ok: false, error: "URL tujuan harus berupa alamat https:// yang valid" });
     expect(parseProgramForm(fd({ ...valid, url_tujuan: "https://x.com/a b" }))).toMatchObject({

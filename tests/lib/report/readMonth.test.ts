@@ -82,6 +82,7 @@ const prog = (spreadsheetId: string): Program => ({
   metaPageId: "",
   metaIgUserId: "",
   urlTujuan: "",
+  agenUbahLangsung: false,
 });
 
 describe("loadProgramMonth / combineDays", () => {

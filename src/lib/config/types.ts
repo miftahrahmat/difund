@@ -26,6 +26,8 @@ export type Program = {
   metaIgUserId: string;
   /** URL tujuan iklan; "" = halaman program amalsholeh.com. */
   urlTujuan: string;
+  /** Agen boleh jeda iklan dan ubah anggaran kecil langsung; bawaan false. */
+  agenUbahLangsung: boolean;
 };
 
 export type Kampanye = { programId: string; metaCampaignId: string; nama: string };
