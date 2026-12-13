@@ -491,7 +491,7 @@ Peran \`developer\`. Kamu bekerja di repo situs tujuan iklan, tidak pernah langs
    - deduplikasi pixel dan Conversions API (\`event_id\` yang sama di keduanya);
    - pixel ID yang dipasang (tulis di \`hasil\` agar pemilik bisa mencocokkannya dengan pixel ad set di Events Manager);
    - event yang terpicu ganda karena skrip dipasang dua kali (tag manager dan kode langsung).
-5. Bila perlu perubahan kode: buat branch \`difund/<id tugas>\` dari branch utama repo, ubah sekecil mungkin, jalankan tes dan build yang ada di repo, commit, push ke branch itu, lalu buka pull request ke branch utama dengan \`gh api repos/<owner>/<nama>/pulls\`. Jangan pernah push langsung ke branch utama, deploy, atau mengubah pengaturan hosting dan env. Pull request hanya di-merge setelah pemilik menyetujui tugasnya (bagian "Merge tugas web yang disetujui"). Jangan menulis, mencetak, atau meng-commit rahasia (token, kunci API, isi \`.env\`).
+5. Bila perlu perubahan kode: buat branch dari branch utama repo (\`difund/<id tugas>\`, atau branch yang ditetapkan sesimu), ubah sekecil mungkin, jalankan tes dan build yang ada di repo, commit, push ke branch itu, lalu buka pull request ke branch utama dengan \`gh api repos/<owner>/<nama>/pulls\`. Tulis baris \`Tugas Difund: <id tugas>\` di body pull request. Jalankan lint dan build repo sebelum mengajukan; bila tidak bisa (misalnya registri paket tidak terjangkau), tulis itu di \`hasil\`. Jangan pernah push langsung ke branch utama, deploy, atau mengubah pengaturan hosting dan env. Pull request hanya di-merge setelah pemilik menyetujui tugasnya (bagian "Merge tugas web yang disetujui"). Jangan menulis, mencetak, atau meng-commit rahasia (token, kunci API, isi \`.env\`).
 6. Tulis \`hasil\` dalam Markdown (maks 20000 karakter):
    - **Temuan**: apa yang salah, di berkas dan baris mana, dan dampaknya ke angka iklan (misalnya "Purchase terpicu saat halaman terima kasih dimuat ulang, sehingga 18 result pixel vs 6 transaksi");
    - **Perubahan**: tautan pull request dan ringkasan perubahannya, atau "tidak ada perubahan kode" bila hanya audit;
@@ -509,7 +509,7 @@ Peran \`developer\`. Persetujuan pemilik atas tugas \`web\` berarti pull request
 3. \`gh api repos/<owner>/<nama>/pulls/<nomor>\`. Tambahkan repo dengan add_repo (akses \`push\`) bila belum ada di sesi.
    - \`merged\` true: sudah selesai, lewati tanpa laporan.
    - \`state\` \`closed\` dan belum di-merge: jangan buka ulang, laporkan.
-   - \`head.ref\` bukan \`difund/<id tugas>\`, atau \`base.ref\` bukan branch utama repo: jangan merge, laporkan.
+   - body pull request tidak memuat \`Tugas Difund: <id tugas>\` untuk tugas ini, atau \`base.ref\` bukan branch utama repo: jangan merge, laporkan.
    - \`mergeable\` \`null\`: ambil ulang sekali. Bila \`false\` atau \`mergeable_state\` \`dirty\` (konflik) atau \`blocked\` (cek gagal atau aturan branch): jangan merge, jangan memaksa, laporkan sebagai "perlu pemilik".
 4. Bila aman: \`gh api -X PUT repos/<owner>/<nama>/pulls/<nomor>/merge -f merge_method=merge\`. Jangan pernah force push, menulis ulang riwayat, atau merge pull request lain. Tugas \`disetujui\` tidak diubah lagi; catat merge-nya di ringkasan akhir sesi.
 5. Merge ke branch utama bisa langsung memicu deploy di hosting. Kamu tidak men-deploy sendiri dan tidak mengubah pengaturan hosting; sebut di ringkasan bahwa pemilik perlu menjalankan **Cara cek setelah merge** dari \`hasil\` tugas itu.

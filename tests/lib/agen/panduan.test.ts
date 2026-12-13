@@ -80,7 +80,7 @@ describe("PANDUAN", () => {
     const bagian = PANDUAN.split("## Merge tugas web yang disetujui")[1].split("\n## ")[0];
     expect(bagian).toContain("/api/agen/tugas?status=disetujui");
     expect(bagian).toContain("pulls/<nomor>/merge -f merge_method=merge");
-    expect(bagian).toContain("difund/<id tugas>");
+    expect(bagian).toContain("Tugas Difund: <id tugas>");
     expect(bagian).toContain("jangan merge");
     expect(PANDUAN).toContain("Jangan pernah push langsung ke branch utama");
     expect(PANDUAN).not.toContain("merge pull request, deploy");
