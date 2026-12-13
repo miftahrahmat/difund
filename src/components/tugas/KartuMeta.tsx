@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { setujuiDanJalankan, siapkanDiMeta, tayangkan } from "../../app/(admin)/tugas/aksi-actions";
 import type { ActionResult } from "../../app/(admin)/tugas/actions";
 import type { KartuMetaData } from "../../lib/aksi/kartu";
-import type { AdsetBaru, MetaIds, RincianAnggaran, RincianJeda } from "../../lib/aksi/types";
+import type { AdsetBaru, MetaIds, RincianAnggaran, RincianJeda, RincianTarget } from "../../lib/aksi/types";
 import { rupiah } from "../../lib/format";
+import { labelPenempatan } from "../../lib/meta/posisi";
 import type { TugasStatus } from "../../lib/tugas/types";
 import { ErrorBox } from "../ErrorBox";
 import { btnPrimary, card } from "../ui";
@@ -63,11 +64,6 @@ function Pratinjau({ judul, src, lebar, tinggi }: { judul: string; src: string; 
 }
 
 const LABEL_GENDER: Record<AdsetBaru["gender"], string> = { semua: "Semua", pria: "Pria", wanita: "Wanita" };
-const LABEL_PENEMPATAN: Record<AdsetBaru["penempatan"], string> = {
-  otomatis: "Otomatis (Advantage+)",
-  instagram: "Instagram saja",
-  facebook: "Facebook saja",
-};
 
 function uangHarian(n: number, mataUang: string): string {
   return !mataUang || mataUang.toUpperCase() === "IDR" ? rupiah(n) : `${mataUang} ${n}`;
@@ -92,7 +88,7 @@ function RincianAdsetBaru({ data }: { data: NonNullable<DataIklan["adsetBaru"]> 
         Umur {a.umurMin}–{a.umurMaks}
         {a.umurMaks === 65 ? "+" : ""} · {LABEL_GENDER[a.gender]} · lokasi sama dengan ad set acuan
       </Baris>
-      <Baris label="Penempatan">{LABEL_PENEMPATAN[a.penempatan]}</Baris>
+      <Baris label="Penempatan">{labelPenempatan(a.penempatan)}</Baris>
       <Baris label="Anggaran harian">
         {a.anggaranHarian === null ? "Memakai anggaran kampanye" : `${uangHarian(a.anggaranHarian, data.mataUang)} per hari`}
       </Baris>
@@ -159,7 +155,9 @@ export function KartuMeta({ tugasId, statusTugas, data }: Props) {
       () => setujuiDanJalankan(tugasId),
       data.jenis === "jeda iklan"
         ? "Jalankan sekarang? Target akan dijeda di Meta."
-        : "Jalankan sekarang? Anggaran harian di Meta akan berubah.",
+        : data.jenis === "ubah target"
+          ? "Jalankan sekarang? Target ad set di Meta akan berubah dan ad set bisa kembali ke fase pembelajaran."
+          : "Jalankan sekarang? Anggaran harian di Meta akan berubah.",
     );
   const adsetBaru = data.jenis === "iklan baru" ? data.adsetBaru : null;
   const konfirmasiTayang = adsetBaru
@@ -292,7 +290,7 @@ export function KartuMeta({ tugasId, statusTugas, data }: Props) {
   );
 }
 
-/** Ringkasan target dan alasan untuk jeda dan anggaran; iklan baru sudah tampil di kartu. */
+/** Ringkasan target dan alasan untuk jeda, anggaran, dan target; iklan baru sudah tampil di kartu. */
 function RincianRingkas(data: KartuMetaData): React.ReactNode {
   if (data.jenis === "jeda iklan" && data.aksi) {
     const r = data.aksi.rincian as RincianJeda;
@@ -322,6 +320,41 @@ function RincianRingkas(data: KartuMetaData): React.ReactNode {
         )}
         {!data.tempat && <Baris label="Usulan">{rupiah(data.usulan)} per hari</Baris>}
         {data.sisaBudgetProgram !== null && <Baris label="Sisa budget program">{rupiah(data.sisaBudgetProgram)}</Baris>}
+        <Baris label="Alasan agen">{r.alasan}</Baris>
+      </dl>
+    );
+  }
+  if (data.jenis === "ubah target" && data.aksi) {
+    const r = data.aksi.rincian as RincianTarget;
+    const s = data.sekarang;
+    const u = data.usulan;
+    const baris = (label: string, kunci: "umur" | "gender" | "penempatan") =>
+      s && u ? (
+        <Baris label={label}>
+          {s[kunci] === u[kunci] ? (
+            <span className="text-muted">{s[kunci]} (tetap)</span>
+          ) : (
+            <>
+              {s[kunci]} → <span className="font-medium">{u[kunci]}</span>
+            </>
+          )}
+        </Baris>
+      ) : null;
+    const ubahAudiens = r.target.umurMin !== undefined || r.target.umurMaks !== undefined || r.target.gender !== undefined;
+    return (
+      <dl className="flex flex-col gap-1.5 text-sm">
+        <Baris label="Ad set">
+          {data.adset ? `${data.adset.nama} (${data.adset.status})` : "Tidak terbaca dari Meta"}
+          <span className="ml-1 text-muted">· ID {r.adsetId}</span>
+        </Baris>
+        {baris("Umur", "umur")}
+        {baris("Gender", "gender")}
+        {baris("Penempatan", "penempatan")}
+        {!s && r.target.penempatan !== undefined && <Baris label="Penempatan baru">{labelPenempatan(r.target.penempatan)}</Baris>}
+        <Baris label="Catatan">
+          Lokasi, minat, dan audiens ad set tetap.{ubahAudiens ? " Advantage+ audience dimatikan agar umur dan gender dipakai persis." : ""}{" "}
+          Mengubah target bisa membuat ad set kembali ke fase pembelajaran.
+        </Baris>
         <Baris label="Alasan agen">{r.alasan}</Baris>
       </dl>
     );

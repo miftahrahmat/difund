@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { memuatDataPribadi } from "../laporan/schema";
 import { CTA_META } from "../meta/creative";
-import { GENDER_ADSET, PENEMPATAN_ADSET, type AksiMeta, type JenisAksi } from "./types";
+import { GENDER_ADSET, NAMA_POSISI } from "../meta/target";
+import type { AksiMeta, JenisAksi } from "./types";
 
 const PESAN_PRIBADI = "Isi tidak boleh memuat email atau nomor telepon";
 
@@ -45,6 +46,19 @@ const umur = (nama: string) =>
     .min(18, `${nama} harus bilangan bulat 18–65`)
     .max(65, `${nama} harus bilangan bulat 18–65`);
 
+const PESAN_PENEMPATAN = `Penempatan harus otomatis, instagram, facebook, atau daftar posisi (${NAMA_POSISI.join(", ")})`;
+const penempatan = z.union(
+  [
+    z.enum(["otomatis", "instagram", "facebook"]),
+    z
+      .array(z.enum(NAMA_POSISI), { error: PESAN_PENEMPATAN })
+      .min(1, PESAN_PENEMPATAN)
+      .transform((a) => [...new Set(a)]),
+  ],
+  { error: PESAN_PENEMPATAN },
+);
+const gender = z.enum(GENDER_ADSET, { error: "Gender harus semua, pria, atau wanita" });
+
 const adsetBaru = z
   .object(
     {
@@ -53,10 +67,8 @@ const adsetBaru = z
       nama: wajib(200, "Nama ad set"),
       umurMin: umur("Umur minimal"),
       umurMaks: umur("Umur maksimal"),
-      gender: z.enum(GENDER_ADSET, { error: "Gender harus semua, pria, atau wanita" }).default("semua"),
-      penempatan: z
-        .enum(PENEMPATAN_ADSET, { error: "Penempatan harus otomatis, instagram, atau facebook" })
-        .default("otomatis"),
+      gender: gender.default("semua"),
+      penempatan: penempatan.default("otomatis"),
       anggaranHarian: z
         .number({ error: "Anggaran harian ad set harus bilangan bulat > 0" })
         .int("Anggaran harian ad set harus bilangan bulat > 0")
@@ -118,13 +130,38 @@ const anggaran = z.object(
   { error: "Body harus berupa objek JSON" },
 );
 
+const target = z.object(
+  {
+    adsetId: idTeks("ID ad set", true),
+    target: z
+      .object(
+        {
+          umurMin: umur("Umur minimal").optional(),
+          umurMaks: umur("Umur maksimal").optional(),
+          gender: gender.optional(),
+          penempatan: penempatan.optional(),
+        },
+        { error: "target harus berupa objek" },
+      )
+      .refine((t) => Object.values(t).some((v) => v !== undefined), {
+        message: "Isi minimal satu dari umurMin, umurMaks, gender, atau penempatan",
+      })
+      .refine((t) => t.umurMin === undefined || t.umurMaks === undefined || t.umurMin <= t.umurMaks, {
+        message: "Umur minimal tidak boleh lebih dari umur maksimal",
+      })
+      .transform((t) => Object.fromEntries(Object.entries(t).filter(([, v]) => v !== undefined)) as typeof t),
+    alasan,
+  },
+  { error: "Body harus berupa objek JSON" },
+);
+
 /** Rincian aksi dari agen menurut jenis tugas; teks bebas dijaga dari data pribadi. */
 export function parseAksiAgen(
   jenis: JenisAksi,
   raw: unknown,
 ): { ok: true; data: AksiMeta["rincian"] } | { ok: false; error: string } {
-  const parsed =
-    jenis === "iklan baru" ? iklanBaru.safeParse(raw) : jenis === "jeda iklan" ? jeda.safeParse(raw) : anggaran.safeParse(raw);
+  const skema = { "iklan baru": iklanBaru, "jeda iklan": jeda, "ubah anggaran": anggaran, "ubah target": target }[jenis];
+  const parsed = skema.safeParse(raw);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Data tidak valid" };
   }

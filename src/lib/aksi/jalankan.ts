@@ -7,6 +7,7 @@ import type { Konten, UkuranKonten } from "../konten/types";
 import { susunCreative, type CtaMeta } from "../meta/creative";
 import { bacaAcuanAdset, buatAdsetPaused, susunFormAdset } from "../meta/adset";
 import { MetaApiError } from "../meta/graph";
+import { bacaTargetAdset, ringkasTarget, terapkanTarget, ubahTargeting } from "../meta/target";
 import { bacaMataUang, kampanyeDari, tempatAnggaran } from "../meta/objek";
 import { buatCreative, buatIklanPaused, ubahAnggaranHarian, ubahStatus, unggahGambar } from "../meta/tulis";
 import { keSatuanMeta } from "../meta/uang";
@@ -14,7 +15,7 @@ import { safeMessage } from "../safeMessage";
 import { AlurTidakBoleh, ubahStatusTugasPemilik, type Repos } from "../tugas/alur";
 import type { Tugas } from "../tugas/types";
 import type { AksiRepo } from "./repo";
-import { jenisMeta, type AksiMeta, type MetaIds, type RincianAnggaran, type RincianIklanBaru, type RincianJeda } from "./types";
+import { jenisMeta, type AksiMeta, type MetaIds, type RincianAnggaran, type RincianIklanBaru, type RincianJeda, type RincianTarget } from "./types";
 import { validasiAksi, type DepsValidasi } from "./validasi";
 
 export type DepsJalankan = {
@@ -274,7 +275,17 @@ function uang(n: number, kode: string): string {
   return k === "IDR" ? rupiah(n) : `${k} ${nfUang.format(n)}`;
 }
 
-/** Jeda iklan atau ubah anggaran harian. Hasil: aksi `selesai` + tugas `disetujui`, atau aksi `gagal`. */
+/** "umur 25–65+ → 25–44; penempatan Otomatis → Facebook Reels, Instagram Feed" (hanya bagian yang berubah). */
+function bandingTarget(lama: Record<string, unknown>, baru: Record<string, unknown>): string {
+  const a = ringkasTarget(lama);
+  const b = ringkasTarget(baru);
+  const bagian = (["umur", "gender", "penempatan"] as const)
+    .filter((x) => a[x] !== b[x])
+    .map((x) => `${x} ${a[x]} → ${b[x]}`);
+  return bagian.length ? bagian.join("; ") : "tidak ada yang berubah";
+}
+
+/** Jeda iklan, ubah anggaran harian, atau ubah target ad set. Hasil: aksi `selesai` + tugas `disetujui`, atau aksi `gagal`. */
 export async function jalankanAksi(d: DepsMeta, tugasId: string): Promise<AksiMeta> {
   const k = await muat(d, tugasId);
   if (k.aksi.jenis === "iklan baru") {
@@ -289,6 +300,14 @@ export async function jalankanAksi(d: DepsMeta, tugasId: string): Promise<AksiMe
       const target = await kampanyeDari(j.level, j.targetId, d.fetchImpl);
       await ubahStatus(j.targetId, "PAUSED", d.fetchImpl);
       return `Dijeda: ${target.nama || j.targetId}`;
+    }
+    if (k.aksi.jenis === "ubah target") {
+      const t = r as RincianTarget;
+      // Targeting dibaca ulang tepat sebelum ditulis: lokasi, minat, dan audiens yang ada sekarang tetap.
+      const adset = await bacaTargetAdset(t.adsetId, d.fetchImpl);
+      const baru = terapkanTarget(adset.targeting, t.target);
+      await ubahTargeting(t.adsetId, baru, d.fetchImpl);
+      return `Target ${adset.nama || t.adsetId}: ${bandingTarget(adset.targeting, baru)}`;
     }
     const g = r as RincianAnggaran;
     // Anggaran bisa berada di kampanye (CBO) walau targetnya ad set: selalu baca ulang tempatnya.

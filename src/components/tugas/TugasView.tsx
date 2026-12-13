@@ -173,7 +173,7 @@ export function TugasDetailView({
   galatPaket?: string;
   /** Brief untuk tugas `konten gambar`: sub-tugas brief saudara, atau induk. */
   briefAsal?: { judul: string; isi: string } | null;
-  /** Hanya untuk tugas Meta (iklan baru, jeda iklan, ubah anggaran). */
+  /** Hanya untuk tugas Meta (iklan baru, jeda iklan, ubah anggaran, ubah target). */
   kartu?: KartuMetaData | null;
   galatKartu?: string;
 }) {

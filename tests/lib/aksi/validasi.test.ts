@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AksiDitolak, validasiAksi, type DepsValidasi } from "../../../src/lib/aksi/validasi";
-import type { AdsetBaru, RincianAnggaran, RincianIklanBaru, RincianJeda } from "../../../src/lib/aksi/types";
+import type { AdsetBaru, RincianAnggaran, RincianIklanBaru, RincianJeda, RincianTarget } from "../../../src/lib/aksi/types";
 import type { Program } from "../../../src/lib/config/types";
 import { resetEnvCacheForTests } from "../../../src/lib/env";
 import { KontenRepo } from "../../../src/lib/konten/repo";
@@ -28,6 +28,8 @@ function routed(routes: Rute[]) {
 }
 
 const RUTE: Rute[] = [
+  ["/610?fields=name,effective_status,campaign_id,targeting", { name: "Broad", campaign_id: "2", targeting: { age_min: 25, age_max: 65 } }],
+  ["/611?fields=name,effective_status,campaign_id,targeting", { name: "Lain", campaign_id: "9", targeting: {} }],
   ["/600?fields=name,campaign_id", { name: "Broad", campaign_id: "2", campaign: { id: "2", name: "K2", objective: "OUTCOME_SALES", daily_budget: "50000" }, targeting: { geo_locations: { countries: ["ID"] } } }],
   ["/601?fields=name,campaign_id", { name: "Broad K1", campaign_id: "1", campaign: { id: "1", name: "K1", objective: "OUTCOME_SALES" }, targeting: { geo_locations: { countries: ["ID"] } } }],
   ["/602?fields=name,campaign_id", { error: { message: "Unsupported get request", code: 100 } }, 400],
@@ -222,6 +224,24 @@ describe("validasiAksi iklan baru dengan ad set baru", () => {
     const pesan = "Ad set acuan harus berada di kampanye yang sama";
     await tolak(validasiAksi(d, tugasMeta("iklan baru"), program, baru({ acuanAdsetId: "601" })), pesan);
     await tolak(validasiAksi(d, tugasMeta("iklan baru"), program, baru({ acuanAdsetId: "602" })), pesan);
+  });
+});
+
+describe("validasiAksi ubah target", () => {
+  const r = (o: Partial<RincianTarget> = {}): RincianTarget => ({ adsetId: "610", target: { umurMaks: 44 }, alasan: "a", ...o });
+  it("sah: ad set milik program; hanya GET", async () => {
+    expect(await validasiAksi(d, tugasMeta("ubah target"), program, r())).toEqual(r());
+    expect(semuaGet()).toBe(true);
+  });
+  it("ad set di luar program atau tidak terbaca ditolak", async () => {
+    await tolak(validasiAksi(d, tugasMeta("ubah target"), program, r({ adsetId: "611" })), "Ad set bukan milik kampanye program ini");
+    await tolak(validasiAksi(d, tugasMeta("ubah target"), program, r({ adsetId: "404" })), "Ad set bukan milik kampanye program ini");
+  });
+  it("umur minimal baru melebihi umur maksimal ad set ditolak", async () => {
+    await tolak(
+      validasiAksi(d, tugasMeta("ubah target"), program, r({ target: { umurMaks: 24 } })),
+      "Umur minimal tidak boleh lebih dari umur maksimal ad set",
+    );
   });
 });
 

@@ -1,5 +1,6 @@
 import type { AdsetBaru } from "../aksi/types";
 import { MetaApiError, getJson, graphUrl, postForm } from "./graph";
+import { terapkanTarget } from "./target";
 
 type Mentah = Record<string, unknown>;
 
@@ -49,7 +50,6 @@ export async function bacaAcuanAdset(id: string, f?: typeof fetch): Promise<Acua
 
 /** Kunci targeting acuan yang disalin: lokasi dan bahasa. Minat dan audiens khusus sengaja tidak (target luas). */
 const SALIN_TARGETING = ["geo_locations", "excluded_geo_locations", "locales"];
-const GENDER_META: Record<AdsetBaru["gender"], number[] | null> = { semua: null, pria: [1], wanita: [2] };
 
 /** Targeting ad set baru: lokasi acuan + umur, gender, dan penempatan dari rencana; Advantage+ audience mati. */
 export function susunTargeting(acuan: Mentah, a: AdsetBaru): Mentah {
@@ -57,15 +57,9 @@ export function susunTargeting(acuan: Mentah, a: AdsetBaru): Mentah {
   const out: Mentah = {};
   for (const k of SALIN_TARGETING) if (t[k] !== undefined) out[k] = t[k];
   if (!out.geo_locations) throw new MetaApiError("Meta API: ad set acuan tidak punya lokasi target");
-  out.age_min = a.umurMin;
-  out.age_max = a.umurMaks;
-  const g = GENDER_META[a.gender];
-  if (g) out.genders = g;
-  // Tanpa publisher_platforms Meta memakai penempatan otomatis (Advantage+ placements).
-  if (a.penempatan !== "otomatis") out.publisher_platforms = [a.penempatan];
-  // Umur dan gender rencana dipakai apa adanya, bukan sekadar saran untuk Advantage+ audience.
-  out.targeting_automation = { advantage_audience: 0 };
-  return out;
+  // Tanpa publisher_platforms Meta memakai penempatan otomatis (Advantage+ placements). Umur dan gender rencana
+  // dipakai apa adanya (Advantage+ audience mati), bukan sekadar saran.
+  return terapkanTarget(out, { umurMin: a.umurMin, umurMaks: a.umurMaks, gender: a.gender, penempatan: a.penempatan });
 }
 
 const SALIN_LANGSUNG = ["optimization_goal", "billing_event", "destination_type"];

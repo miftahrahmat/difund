@@ -51,7 +51,7 @@ export async function tayangkan(tugasId: string): Promise<ActionResult> {
   return eksekusiPemilik(tugasId, (d) => tayangkanIklan(d, tugasId));
 }
 
-/** Jeda iklan atau ubah anggaran harian; tugas disetujui. */
+/** Jeda iklan, ubah anggaran harian, atau ubah target ad set; tugas disetujui. */
 export async function setujuiDanJalankan(tugasId: string): Promise<ActionResult> {
   return eksekusiPemilik(tugasId, (d) => jalankanAksi(d, tugasId));
 }

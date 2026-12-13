@@ -12,6 +12,7 @@ export const JENIS_TUGAS = [
   "iklan baru",
   "jeda iklan",
   "ubah anggaran",
+  "ubah target",
 ] as const;
 export type JenisTugas = (typeof JENIS_TUGAS)[number];
 

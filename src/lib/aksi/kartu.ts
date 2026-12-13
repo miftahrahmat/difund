@@ -7,6 +7,7 @@ import type { CtaMeta } from "../meta/creative";
 import { bacaAcuanAdset } from "../meta/adset";
 import { getJson, graphUrl } from "../meta/graph";
 import { bacaMataUang, kampanyeDari, tempatAnggaran, type TempatAnggaran } from "../meta/objek";
+import { bacaTargetAdset, ringkasTarget, terapkanTarget, type RingkasTarget } from "../meta/target";
 import { pratinjau } from "../meta/tulis";
 import { bacaBiayaSejak, hitungBudget } from "../program/budget";
 import { safeMessage } from "../safeMessage";
@@ -14,7 +15,7 @@ import type { SheetsGateway } from "../sheets/gateway";
 import type { Tugas } from "../tugas/types";
 import { kunciAktif } from "./jalankan";
 import type { AksiRepo } from "./repo";
-import type { AdsetBaru, AksiMeta, RincianAnggaran, RincianIklanBaru, RincianJeda } from "./types";
+import type { AdsetBaru, AksiMeta, RincianAnggaran, RincianIklanBaru, RincianJeda, RincianTarget } from "./types";
 import type { DepsValidasi } from "./validasi";
 
 export type KartuMetaData = KartuMetaIsi & {
@@ -52,6 +53,15 @@ type KartuMetaIsi =
       usulan: number;
       mataUang: string;
       sisaBudgetProgram: number | null;
+      galat: string[];
+    }
+  | {
+      jenis: "ubah target";
+      aksi: AksiMeta | null;
+      adset: { nama: string; status: string } | null;
+      /** Target sekarang dan sesudah diubah, dibaca dari Meta; null bila tidak terbaca. */
+      sekarang: RingkasTarget | null;
+      usulan: RingkasTarget | null;
       galat: string[];
     };
 
@@ -200,6 +210,21 @@ async function kartuAnggaran(d: DepsKartu, aksi: AksiMeta | null, program: Progr
   };
 }
 
+async function kartuTarget(d: DepsKartu, aksi: AksiMeta | null): Promise<KartuMetaIsi> {
+  const galat: string[] = [];
+  const kosong = { jenis: "ubah target" as const, aksi, adset: null, sekarang: null, usulan: null, galat };
+  if (!aksi) return kosong;
+  const r = aksi.rincian as RincianTarget;
+  const a = await coba(galat, () => bacaTargetAdset(r.adsetId, d.fetchImpl));
+  if (!a) return kosong;
+  return {
+    ...kosong,
+    adset: { nama: a.nama, status: a.status },
+    sekarang: ringkasTarget(a.targeting),
+    usulan: ringkasTarget(terapkanTarget(a.targeting, r.target)),
+  };
+}
+
 /**
  * Data kartu persetujuan Meta untuk satu tugas. Fail-soft: galat membaca Meta atau Sheets
  * masuk ke `galat`, tidak pernah dilempar. Tanpa aksi, Meta tidak dipanggil.
@@ -210,6 +235,7 @@ export async function susunKartuMeta(d: DepsKartu, tugas: Tugas, program: Progra
   let kartu: KartuMetaIsi;
   if (tugas.jenis === "iklan baru") kartu = await kartuIklanBaru(d, aksi, program);
   else if (tugas.jenis === "jeda iklan") kartu = await kartuJeda(d, aksi);
+  else if (tugas.jenis === "ubah target") kartu = await kartuTarget(d, aksi);
   else kartu = await kartuAnggaran(d, aksi, program);
   const kunciBasi = !!aksi && aksi.status === "diproses" && !kunciAktif(aksi, (d.now ?? (() => new Date()))());
   return { ...kartu, galat: galat.length ? [...galat, ...kartu.galat] : kartu.galat, kunciBasi };
