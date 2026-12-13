@@ -14,10 +14,14 @@ import { auth } from "../../auth";
 import { createSheetsContext } from "../../lib/config/createRepo";
 import type { LogEntry, Program } from "../../lib/config/types";
 import { monthTabName, yesterdayJakarta } from "../../lib/dates";
+import { getEnv } from "../../lib/env";
 import { angka, bagi, rupiahAtauStrip, rupiahRingkas } from "../../lib/format";
+import { PerubahanRepo } from "../../lib/perubahan/repo";
+import type { PerubahanAgen as Perubahan } from "../../lib/perubahan/types";
 import { combineDays, loadProgramMonth, type ProgramMonth } from "../../lib/report/dashboard";
 import { LoadError } from "../../components/loadError";
 import { DailyChart } from "../../components/DailyChart";
+import { PerubahanAgen } from "../../components/PerubahanAgen";
 import { CardHeader, Chip, IconTile, Kpi, KpiGroup, card, td, th, type Tone } from "../../components/ui";
 import { attentionLogs, scheduledRunMissing, tarikanTerakhir } from "./attention";
 
@@ -37,13 +41,21 @@ function salam(now: Date): string {
   return "Selamat malam";
 }
 
-async function load(monthStart: string): Promise<{ programs: Program[]; logs: LogEntry[]; perProgram: ProgramMonth[] }> {
+async function load(
+  monthStart: string,
+  now: Date,
+): Promise<{ programs: Program[]; logs: LogEntry[]; perProgram: ProgramMonth[]; perubahan: Perubahan[] }> {
   const { gw, repo } = await createSheetsContext();
-  const [programs, logs] = await Promise.all([repo.listPrograms(), repo.recentLogs(200)]);
+  const sejak = new Date(now.getTime() - 14 * 86_400_000).toISOString();
+  const [programs, logs, perubahan] = await Promise.all([
+    repo.listPrograms(),
+    repo.recentLogs(200),
+    new PerubahanRepo(gw, getEnv().CONFIG_SPREADSHEET_ID).list({ sejak }),
+  ]);
   const perProgram = await Promise.all(
     programs.filter((p) => p.aktif).map((p) => loadProgramMonth(gw, p, monthStart)),
   );
-  return { programs, logs, perProgram };
+  return { programs, logs, perProgram, perubahan };
 }
 
 const ACTIONS: { href: string; icon: LucideIcon; tone: Tone; title: string; sub: string }[] = [
@@ -63,7 +75,7 @@ export default async function Beranda() {
 
   let data: Awaited<ReturnType<typeof load>>;
   try {
-    data = await load(monthStart);
+    data = await load(monthStart, now);
   } catch (e) {
     return (
       <div className="flex flex-col gap-6">
@@ -72,7 +84,7 @@ export default async function Beranda() {
       </div>
     );
   }
-  const { programs, logs, perProgram } = data;
+  const { programs, logs, perProgram, perubahan } = data;
   const nama = (id: string) =>
     id === "-" ? "Semua program" : (programs.find((p) => p.id === id)?.nama ?? id);
 
@@ -174,6 +186,8 @@ export default async function Beranda() {
           </div>
         </section>
       </div>
+
+      <PerubahanAgen perubahan={perubahan} namaProgram={Object.fromEntries(programs.map((p) => [p.id, p.nama]))} />
 
       <section className={`${card} overflow-hidden`}>
         <CardHeader title="Program" sub={`${bulan} · ${perProgram.length} program aktif`} />

@@ -246,12 +246,12 @@ export function jalankanPerubahan(d: DepsPerubahan, program: Program, p: Permint
 
 /**
  * Kunci per program: periksa → tulis → catat untuk satu program berjalan satu per satu, supaya dua permintaan
- * bersamaan tidak sama-sama lolos batas (iklan aktif terakhir, 72 jam). Kunci ini hanya berlaku di dalam satu
- * proses; cukup karena Difund berjalan sebagai satu container.
+ * bersamaan tidak sama-sama lolos batas (iklan aktif terakhir, 72 jam). Batalkan (batalkan.ts) memakai kunci
+ * yang sama. Kunci ini hanya berlaku di dalam satu proses; cukup karena Difund berjalan sebagai satu container.
  */
 const antrean = new Map<string, Promise<void>>();
 
-async function berurutan<T>(kunci: string, kerja: () => Promise<T>): Promise<T> {
+export async function berurutan<T>(kunci: string, kerja: () => Promise<T>): Promise<T> {
   const sebelumnya = antrean.get(kunci) ?? Promise.resolve();
   const ini = sebelumnya.then(kerja);
   // Ekor antrean tidak pernah ditolak: galat satu permintaan tidak menahan permintaan berikutnya.

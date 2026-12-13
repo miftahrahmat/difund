@@ -14,7 +14,10 @@ import {
 import { createSheetsContext } from "../../../lib/config/createRepo";
 import { monthRange } from "../../../lib/analysis/bahan";
 import { yesterdayJakarta } from "../../../lib/dates";
+import { getEnv } from "../../../lib/env";
 import { angka, bagi, persen, rupiahAtauStrip, rupiahRingkas } from "../../../lib/format";
+import { PerubahanRepo } from "../../../lib/perubahan/repo";
+import type { PerubahanAgen as Perubahan } from "../../../lib/perubahan/types";
 import { loadProgramMonth, type ProgramMonth } from "../../../lib/report/dashboard";
 import { LoadError } from "../../../components/loadError";
 import { ErrorBox } from "../../../components/ErrorBox";
@@ -22,6 +25,7 @@ import { DailyChart } from "../../../components/DailyChart";
 import { DailyTable } from "../../../components/DailyTable";
 import { BahanAnalisis, BahanSkeleton } from "../../../components/bahan/BahanAnalisis";
 import { IklanFilter } from "../../../components/IklanFilter";
+import { PerubahanAgen } from "../../../components/PerubahanAgen";
 import { CardHeader, Kpi, KpiGroup, PageHeader, btnPrimary, btnSecondary, card } from "../../../components/ui";
 
 export const dynamic = "force-dynamic";
@@ -36,6 +40,7 @@ export default async function DataIklan({
   const sp = await searchParams;
   let programs: { id: string; nama: string }[] = [];
   let data: ProgramMonth | null = null;
+  let perubahan: Perubahan[] = [];
   try {
     const { gw, repo } = await createSheetsContext();
     const all = await repo.listPrograms();
@@ -43,7 +48,11 @@ export default async function DataIklan({
     const program = all.find((p) => p.id === sp.program) ?? all.find((p) => p.aktif) ?? all[0];
     if (program) {
       const month = sp.bulan && /^\d{4}-\d{2}$/.test(sp.bulan) ? `${sp.bulan}-01` : null;
-      data = await loadProgramMonth(gw, program, month);
+      const sejak = new Date(Date.now() - 14 * 86_400_000).toISOString();
+      [data, perubahan] = await Promise.all([
+        loadProgramMonth(gw, program, month),
+        new PerubahanRepo(gw, getEnv().CONFIG_SPREADSHEET_ID).list({ programId: program.id, sejak }),
+      ]);
     }
   } catch (e) {
     return (
@@ -97,6 +106,7 @@ export default async function DataIklan({
             <Link href="/tarik" className={btnPrimary}>Tarik data</Link>
           </div>
         )}
+        <PerubahanAgen perubahan={perubahan} />
       </div>
     );
   }
@@ -168,6 +178,8 @@ export default async function DataIklan({
         />
         <DailyTable days={days} sums={s} reach={month.jangkauanBulanan} />
       </section>
+
+      <PerubahanAgen perubahan={perubahan} />
 
       {range && (
         <Suspense fallback={<BahanSkeleton />}>
