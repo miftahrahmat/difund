@@ -196,14 +196,17 @@ export function TugasDetailView({
         </p>
       )}
 
-      <section aria-labelledby="h-isi" className="flex flex-col gap-2">
-        <h2 id="h-isi" className="text-lg font-semibold">Isi tugas</h2>
-        <div className="flex max-w-3xl flex-col gap-2 text-[15px]">
-          {paragraf(t.isi).map((p, i) => (
-            <p key={i} className="break-words leading-relaxed">{p}</p>
-          ))}
-        </div>
-      </section>
+      {/* Hanya sub-tugas buatan agen yang punya isi; tugas dari keputusan cukup judul dan keputusan asalnya. */}
+      {t.isi.trim() !== "" && (
+        <section aria-labelledby="h-isi" className="flex flex-col gap-2">
+          <h2 id="h-isi" className="text-lg font-semibold">Isi tugas</h2>
+          <div className="flex max-w-3xl flex-col gap-2 text-[15px]">
+            {paragraf(t.isi).map((p, i) => (
+              <p key={i} className="break-words leading-relaxed">{p}</p>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section aria-labelledby="h-hasil" className="flex flex-col gap-2">
         <h2 id="h-hasil" className="text-lg font-semibold">Hasil</h2>
