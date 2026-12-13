@@ -166,6 +166,14 @@ describe("GET /api/agen/program/[id]", () => {
     const j = await (await DETAIL(req(), ctx("A"))).json();
     expect(j.iklan).toEqual({ siap: true, alasan: "", pageId: "pg1", igUserId: "ig1", urlTujuan: "https://donasi.mitra.org/a" });
   });
+  it("web: repo dari host URL tujuan program; host lain null", async () => {
+    repo.getProgram.mockResolvedValue({ ...program, urlTujuan: "https://ads.amalsholeh.com/" });
+    let j = await (await DETAIL(req(), ctx("A"))).json();
+    expect(j.web).toEqual({ url: "https://ads.amalsholeh.com/", host: "ads.amalsholeh.com", repo: "miftahrahmat/rutin-subuh" });
+    repo.getProgram.mockResolvedValue({ ...program, urlTujuan: "https://donasi.mitra.org/a" });
+    j = await (await DETAIL(req(), ctx("A"))).json();
+    expect(j.web).toEqual({ url: "https://donasi.mitra.org/a", host: "donasi.mitra.org", repo: null });
+  });
   it("budget kosong tanpa budgetIklan", async () => {
     repo.getProgram.mockResolvedValue({ ...program, budgetIklan: null });
     const j = await (await DETAIL(req(), ctx("A"))).json();

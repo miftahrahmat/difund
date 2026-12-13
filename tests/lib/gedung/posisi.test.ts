@@ -5,7 +5,7 @@ import { PERAN } from "../../../src/lib/tugas/types";
 const RUANG = ["balkon", "meja", "rapat", "garasi"] as const;
 
 describe("posisi gedung", () => {
-  it("POSISI punya kerja dan balkon untuk keenam peran", () => {
+  it("POSISI punya kerja dan balkon untuk ketujuh peran", () => {
     expect(Object.keys(POSISI).sort()).toEqual([...PERAN].sort());
     for (const p of PERAN) {
       for (const t of [POSISI[p].kerja, POSISI[p].balkon]) {
@@ -17,7 +17,7 @@ describe("posisi gedung", () => {
     expect(Number.isFinite(POSISI_PEMILIK.x + POSISI_PEMILIK.y + POSISI_PEMILIK.z)).toBe(true);
   });
 
-  it("enam titik balkon berjarak x ≥ 70 satu sama lain dan semuanya di lantai balkon (y sama)", () => {
+  it("tujuh titik balkon berjarak x ≥ 70 satu sama lain dan semuanya di lantai balkon (y sama)", () => {
     const balkon = PERAN.map((p) => POSISI[p].balkon);
     for (let i = 0; i < balkon.length; i++) {
       expect(balkon[i].y).toBe(balkon[0].y);

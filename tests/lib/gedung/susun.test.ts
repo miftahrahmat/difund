@@ -14,9 +14,9 @@ const kosong = { laporan: [], keputusan: [], tugas: [], riwayat: [] };
 const agen = (g: ReturnType<typeof susunGedung>, p: string) => g.agen.find((a) => a.peran === p)!;
 
 describe("susunGedung", () => {
-  it("data kosong: 6 agen di balkon, papan kosong, meja kamu kosong, aktivitas []", () => {
+  it("data kosong: 7 agen di balkon, papan kosong, meja kamu kosong, aktivitas []", () => {
     const g = susunGedung(kosong, now);
-    expect(g.agen).toHaveLength(6);
+    expect(g.agen).toHaveLength(7);
     for (const a of g.agen) {
       expect(a.ruang).toBe("balkon");
       expect(a.gelembung).toBe("Santai, belum ada tugas.");
@@ -234,7 +234,7 @@ describe("susunGedung", () => {
       now,
     );
     expect(g.lantai.l2).toEqual({ judul: "Area kerja & rapat", isi: "Bekerja: 1 · selesai: 1" });
-    expect(g.lantai.l3).toEqual({ judul: "Balkon · santai", isi: "Agen tanpa tugas: 5" });
+    expect(g.lantai.l3).toEqual({ judul: "Balkon · santai", isi: "Agen tanpa tugas: 6" });
     expect(g.lantai.l1).toEqual({ judul: "Ruang tamu & garasi", isi: "Menunggu kamu: 0" });
     expect(g.ringkas).toBe("1 tugas berjalan · putaran berikutnya ±13.00");
   });

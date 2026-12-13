@@ -17,6 +17,7 @@ export const WARNA_PERAN: Record<Siapa, string> = {
   desainer: "#e8833a",
   "video editor": "#6e56cf",
   "pengelola iklan": "#14a3a3",
+  developer: "#475569",
   pemilik: "#18181b",
 };
 
@@ -125,6 +126,27 @@ const RUPA: Record<Siapa, Rupa> = {
         <path d={RAMBUT_PENDEK} fill="#3a2a1f" />
         <path d="M19 22 C19 14 26 10 32 10 C39 10 45 14 45 22 Z" fill="#14a3a3" />
         <path d="M40 21 L52 22 L45 24 Z" fill="#0e7c7c" />
+      </>
+    ),
+  },
+  developer: {
+    kulit: "#c68e62",
+    baju: "#475569",
+    celana: "#27303f",
+    memegang: true,
+    kepala: (
+      <>
+        <path d={RAMBUT_PENDEK} fill="#1f1b2e" />
+        {/* Tudung jaket di belakang leher. */}
+        <path d="M20 40 C22 46 42 46 44 40 L44 44 C40 50 24 50 20 44 Z" fill="#334155" />
+      </>
+    ),
+    pegang: (
+      <>
+        <rect x={17} y={60} width={26} height={16} rx={2} fill="#27272a" />
+        <rect x={19} y={62} width={22} height={12} rx={1} fill="#0f172a" />
+        <path d="M21 65 L29 65 M21 68 L35 68 M23 71 L31 71" stroke="#4ade80" strokeWidth={1.2} />
+        <rect x={15} y={76} width={30} height={3} rx={1} fill="#52525b" />
       </>
     ),
   },

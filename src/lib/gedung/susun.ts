@@ -12,6 +12,7 @@ export const RUANG_KERJA: Record<Peran, Exclude<Ruang, "balkon">> = {
   "video editor": "meja",
   strategi: "rapat",
   "pengelola iklan": "garasi",
+  developer: "garasi",
 };
 
 export const LABEL_PERAN: Record<Peran, string> = {
@@ -21,6 +22,7 @@ export const LABEL_PERAN: Record<Peran, string> = {
   desainer: "Desainer",
   "video editor": "Video editor",
   "pengelola iklan": "Pengelola iklan",
+  developer: "Developer",
 };
 
 export const LABEL_RUANG: Record<Ruang, string> = {
