@@ -449,6 +449,16 @@ describe("jalankanAksi", () => {
     expect(riwayat.find((r) => r.ke === "disetujui")?.catatan).toBe("Dijeda: Iklan A");
   });
 
+  it("jeda dengan nyalakan: POST <targetId> status=ACTIVE; catatan Dinyalakan", async () => {
+    const t = await aksi("jeda iklan", { level: "ad", targetId: "888", alasan: "Iklan terbaik", nyalakan: true });
+    const a = await jalankanAksi(d, t.id);
+    expect(meta.posts().map((c) => [c.path, c.body.get("status")])).toEqual([["888", "ACTIVE"]]);
+    expect(a).toMatchObject({ status: "selesai", pesan: "Dinyalakan: Iklan A" });
+    expect((await d.repos.tugas.get(t.id))?.status).toBe("disetujui");
+    const riwayat = await d.repos.riwayat.list({ objekId: [t.id] });
+    expect(riwayat.find((r) => r.ke === "disetujui")?.catatan).toBe("Dinyalakan: Iklan A");
+  });
+
   it("anggaran IDR pada adset dengan kampanye CBO: POST <campaignId> daily_budget, catatan rupiah", async () => {
     const t = await aksi("ubah anggaran", { level: "adset", targetId: "600", anggaranHarianBaru: 75000, alasan: "ROAS bagus" });
     const a = await jalankanAksi(d, t.id);

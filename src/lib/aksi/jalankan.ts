@@ -169,7 +169,7 @@ function bandingTarget(lama: Record<string, unknown>, baru: Record<string, unkno
   return bagian.length ? bagian.join("; ") : "tidak ada yang berubah";
 }
 
-/** Jeda iklan, ubah anggaran harian, atau ubah target ad set. Hasil: aksi `selesai` + tugas `disetujui`, atau aksi `gagal`. */
+/** Jeda (atau nyalakan kembali) iklan, ubah anggaran harian, atau ubah target ad set. Hasil: aksi `selesai` + tugas `disetujui`, atau aksi `gagal`. */
 export async function jalankanAksi(d: DepsMeta, tugasId: string): Promise<AksiMeta> {
   const k = await muat(d, tugasId);
   if (k.aksi.jenis === "iklan baru") {
@@ -185,8 +185,9 @@ export async function jalankanAksi(d: DepsMeta, tugasId: string): Promise<AksiMe
     if (k.aksi.jenis === "jeda iklan") {
       const j = r as RincianJeda;
       const target = await kampanyeDari(j.level, j.targetId, d.fetchImpl);
-      await ubahStatus(j.targetId, "PAUSED", d.fetchImpl);
-      return `Dijeda: ${target.nama || j.targetId}`;
+      // `nyalakan` hanya datang dari usulan pemantauan; ACTIVE ditulis setelah pemilik menyetujui di kartu.
+      await ubahStatus(j.targetId, j.nyalakan ? "ACTIVE" : "PAUSED", d.fetchImpl);
+      return `${j.nyalakan ? "Dinyalakan" : "Dijeda"}: ${target.nama || j.targetId}`;
     }
     if (k.aksi.jenis === "ubah target") {
       const t = r as RincianTarget;

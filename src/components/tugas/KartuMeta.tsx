@@ -224,12 +224,15 @@ export function KartuMeta({ tugasId, statusTugas, data }: Props) {
       {label}
     </button>
   );
-  const tombolJalankan = (label = "Setujui & jalankan") =>
+  const nyalakan = data.jenis === "jeda iklan" && data.tindakan === "Nyalakan kembali";
+  const tombolJalankan = (label = nyalakan ? "Setujui & nyalakan kembali" : "Setujui & jalankan") =>
     tombol(
       label,
       () => setujuiDanJalankan(tugasId),
       data.jenis === "jeda iklan"
-        ? "Jalankan sekarang? Target akan dijeda di Meta."
+        ? nyalakan
+          ? "Nyalakan kembali sekarang? Target akan aktif lagi di Meta dan mulai memakai anggaran."
+          : "Jalankan sekarang? Target akan dijeda di Meta."
         : data.jenis === "ubah target"
           ? "Jalankan sekarang? Target ad set di Meta akan berubah dan ad set bisa kembali ke fase pembelajaran."
           : "Jalankan sekarang? Anggaran harian di Meta akan berubah.",
@@ -397,6 +400,7 @@ function RincianRingkas(data: KartuMetaData): React.ReactNode {
     const r = data.aksi.rincian as RincianJeda;
     return (
       <dl className="flex flex-col gap-1.5 text-sm">
+        <Baris label="Tindakan">{data.tindakan}</Baris>
         <Baris label="Target">
           {data.target ? `${data.target.nama} (${data.target.status})` : "Tidak terbaca dari Meta"}
           <span className="ml-1 text-muted">· ID {r.targetId}</span>

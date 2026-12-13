@@ -207,7 +207,7 @@ async function validasiTarget(d: DepsValidasi, kampanye: Set<string>, r: Rincian
  */
 export async function validasiAksi(
   d: DepsValidasi,
-  tugas: Tugas,
+  tugas: Pick<Tugas, "jenis" | "programId">,
   program: Program,
   rincian: AksiMeta["rincian"],
 ): Promise<AksiMeta["rincian"]> {

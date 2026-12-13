@@ -69,7 +69,14 @@ type KartuMetaIsi =
       url: string;
       galat: string[];
     }
-  | { jenis: "jeda iklan"; aksi: AksiMeta | null; target: { nama: string; status: string } | null; galat: string[] }
+  | {
+      jenis: "jeda iklan";
+      aksi: AksiMeta | null;
+      /** "Nyalakan kembali" bila rincian memakai `nyalakan`. */
+      tindakan: "Jeda" | "Nyalakan kembali";
+      target: { nama: string; status: string } | null;
+      galat: string[];
+    }
   | {
       jenis: "ubah anggaran";
       aksi: AksiMeta | null;
@@ -262,10 +269,11 @@ async function rencanaAdsetBaru(
 
 async function kartuJeda(d: DepsKartu, aksi: AksiMeta | null): Promise<KartuMetaIsi> {
   const galat: string[] = [];
-  if (!aksi) return { jenis: "jeda iklan", aksi, target: null, galat };
+  if (!aksi) return { jenis: "jeda iklan", aksi, tindakan: "Jeda", target: null, galat };
   const r = aksi.rincian as RincianJeda;
+  const tindakan = r.nyalakan ? "Nyalakan kembali" : "Jeda";
   const k = await coba(galat, () => kampanyeDari(r.level, r.targetId, d.fetchImpl));
-  return { jenis: "jeda iklan", aksi, target: k ? { nama: k.nama, status: k.status } : null, galat };
+  return { jenis: "jeda iklan", aksi, tindakan, target: k ? { nama: k.nama, status: k.status } : null, galat };
 }
 
 async function kartuAnggaran(d: DepsKartu, aksi: AksiMeta | null, program: Program): Promise<KartuMetaIsi> {

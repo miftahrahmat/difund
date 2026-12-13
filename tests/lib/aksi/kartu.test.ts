@@ -187,11 +187,18 @@ describe("susunKartuMeta", () => {
     const r: RincianJeda = { level: "ad", targetId: "888", alasan: "CPA tinggi" };
     await d.aksi.simpanRencana({ tugasId: "tgs_meta", programId: "sudan", jenis: "jeda iklan", rincian: r });
     let k = await susunKartuMeta(d, tugasMeta("jeda iklan"), program);
-    expect(k).toMatchObject({ jenis: "jeda iklan", target: { nama: "Iklan A", status: "ACTIVE" }, galat: [] });
+    expect(k).toMatchObject({ jenis: "jeda iklan", tindakan: "Jeda", target: { nama: "Iklan A", status: "ACTIVE" }, galat: [] });
     fetchMock.mockImplementation(async () => new Response(JSON.stringify({ error: { message: "mati", code: 2 } }), { status: 400 }));
     k = await susunKartuMeta(d, tugasMeta("jeda iklan"), program);
     expect(k).toMatchObject({ jenis: "jeda iklan", target: null });
     expect(k.galat.join(" ")).toContain("mati");
+  });
+
+  it("jeda iklan dengan nyalakan: tindakan Nyalakan kembali", async () => {
+    const r: RincianJeda = { level: "ad", targetId: "888", alasan: "Iklan terbaik", nyalakan: true };
+    await d.aksi.simpanRencana({ tugasId: "tgs_meta", programId: "sudan", jenis: "jeda iklan", rincian: r });
+    const k = await susunKartuMeta(d, tugasMeta("jeda iklan"), program);
+    expect(k).toMatchObject({ jenis: "jeda iklan", tindakan: "Nyalakan kembali", target: { nama: "Iklan A" } });
   });
 
   it("iklan baru dengan ad set baru: rencana dari acuan; ad set Meta hanya dibaca setelah dibuat", async () => {
