@@ -270,12 +270,12 @@ curl -sSfo foto.jpg "<foto[].url, fotoWeb[].url, atau url foto stok yang dipilih
    - **Logo:** bila \`logo.mitra\` ada, unduh juga sebagai \`logo-mitra.png\` dan isi \`logoMitra\`, sehingga kanvas memasang logo Amal Sholeh (\`logo.amalsholeh\`) dan logo mitra berdampingan ("amalsholeh × mitra"). Bila \`logo.mitra\` \`null\`, logo Amal Sholeh saja.
    - Jangan membuat atau menggambar ulang logo. Pakai berkas aslinya.
    - Tautan foto dan logo mitra berlaku minimal 1 jam. Bila kedaluwarsa, panggil ulang detail program.
-5. Potong latar foto utama: \`python3 potong.py foto.jpg subjek\`. Hasilnya \`subjek.png\`, \`subjek-pangkas.png\`, \`subjek-kotak.js\` (letak potongan di foto; biarkan di folder), dan \`subjek-cek.jpg\`. **Lihat \`subjek-cek.jpg\`.** Pakai potongan (isi \`subjek: "subjek.png"\`) hanya bila orangnya utuh dan tepinya bersih; bila potongan memakan sebagian tubuh, menyisakan latar, skrip mencetak \`MASALAH\`, atau skrip gagal dijalankan, kosongkan \`subjek\` dan pilih pola \`poster\` atau \`monokrom\`. Foto kerumunan dari jauh biasanya gagal; foto 1–4 orang setengah badan biasanya berhasil.
+5. Potong latar foto utama: \`python3 potong.py foto.jpg subjek\`. Hasilnya \`subjek.png\`, \`subjek-pangkas.png\`, \`subjek-kotak.js\` (letak potongan di foto; biarkan di folder), dan \`subjek-cek.jpg\`. **Lihat \`subjek-cek.jpg\`.** Pakai potongan (isi \`subjek: "subjek.png"\`) hanya bila orangnya utuh dan tepinya bersih; bila potongan memakan sebagian tubuh, menyisakan latar, skrip mencetak \`MASALAH\`, atau skrip gagal dijalankan, kosongkan \`subjek\` dan pilih pola \`poster\`. Foto kerumunan dari jauh biasanya gagal; foto 1–4 orang setengah badan biasanya berhasil.
 6. Pilih pola dari bagian "SOP desain" di bawah, lalu tulis \`data.js\` di folder yang sama. Kanvas menyusun desain 1080x1350 (feed 4:5), 1080x1920 (story/reels), dan 1080x1080 (feed 1:1) sendiri; kamu mengisi data:
 
 \`\`\`js
 window.DESAIN = {
-  pola: "poster",                 // poster | oranye | editorial | monokrom
+  pola: "poster",                 // poster | oranye | editorial
   nuansa: "terang",               // terang (bawaan) | gelap: gelap HANYA untuk kemanusiaan/bencana/darurat
   foto: "foto.jpg",
   subjek: "subjek.png",           // hasil potong.py; kosongkan bila potongan jelek
@@ -295,7 +295,6 @@ window.DESAIN = {
   pojok: "Setiap|Subuh",          // pola poster: dua kata di pojok kanan atas, boleh kosong
   aksen: "",                      // pola editorial: frasa tulisan tangan, 2–3 kata
   fotoKecil: [],                  // pola editorial: 0–3 foto kegiatan lain (nama berkas)
-  ikon: [],                       // pola monokrom: 0–3 { ikon, label 2 kata }
   logo: "logo-amalsholeh.png",
   logoMitra: null,                // "logo-mitra.png" bila ada mitra
   tagar: true
@@ -304,7 +303,7 @@ window.DESAIN = {
 
    - **Gaya baris judul:** \`kecil\` (kapital tebal berspasi lebar, untuk kalimat pengantar), \`besar\` (Montserrat Black kapital), \`tebal\` (Montserrat Black huruf apa adanya, cocok huruf kecil semua), \`ringan\` (Montserrat Medium kapital, baris penutup yang lebih tipis), \`padat\` (Anton, kapital ramping), \`serif\` (DM Serif Display), \`kuas\` (Kaushan Script, tulisan kuas miring), \`halus\` (Dancing Script). Setiap baris selain \`kuas\`/\`halus\` otomatis diperbesar selebar kolom, jadi **kata pendek di baris sendiri menjadi raksasa**: itulah kontras ukuran yang membuat poster menarik. Pecah kalimat menjadi baris pendek; padukan paling banyak tiga gaya.
    - **Warna baris:** \`putih\`, \`oranye\`, \`oranye-gelap\`, \`arang\`, \`krem\`, \`gradasi\` (arang ke oranye, untuk pola editorial). \`*kata*\` memberi warna aksen pada satu kata. \`lebar\` (0,3–1) mempersempit satu baris bila terlalu besar.
-   - Pilihan ikon: \`subuh\`, \`mudah\`, \`berkah\`, \`hati\`, \`tangan\`, \`rumah\`, \`kalender\`, \`air\`, \`makan\`, \`buku\`, \`masjid\`, \`orang\`. Foto kecil diunduh seperti foto utama.
+   - Foto kecil diunduh seperti foto utama.
    - Render: \`node render.cjs . 1080x1350 1080x1920\`. Hasilnya \`hasil-1080x1350.png\` (feed 4:5, dipakai iklan di feed Facebook dan Instagram) dan \`hasil-1080x1920.png\` (story/reels). Tambahkan \`1080x1080\` hanya bila brief meminta versi persegi. Kanvas memeriksa sendiri teks yang terlalu kecil, melebihi kolom, saling bertumpuk, keluar bidang, atau masuk zona aman story, lalu mencetaknya sebagai \`MASALAH\`. \`render.cjs\` juga mengukur **kontras setiap potongan teks terhadap piksel di belakangnya** (minimal 4,5:1 untuk teks biasa, 3:1 untuk teks besar atau tebal) dan mencetak \`MASALAH: Teks "..." kurang terbaca\`. Perbaiki \`data.js\` sampai tidak ada \`MASALAH\`: ganti warna baris (arang di bagian terang, putih di bagian gelap), geser \`fokus\`/\`perbesar\` supaya teks tidak jatuh di bagian foto yang terang atau ramai, atau pilih pola/nuansa lain. Jangan menurunkan ukuran teks untuk menghindari pemeriksaan.
    - Lalu **lihat kedua gambar** (buka berkasnya dengan alat baca gambar) dan jalankan "Cek sebelum unggah" di SOP. Bila wajah tertutup teks, ubah \`fokus\` dan \`perbesar\`, ganti pola, atau pilih foto lain, lalu render ulang. Bandingkan dua pola bila ragu, dan kirim yang lebih kuat.
 7. Kirim \`POST /api/agen/tugas/<id>/konten\` dengan gambar sebagai base64. Susun body dengan Python supaya tidak melewati batas panjang perintah:
@@ -460,7 +459,6 @@ Berlaku untuk setiap konten gambar. Tujuannya: orang berhenti menggulir, pesan t
 - **Pola poster: foto + judul bertumpuk.** Terang: foto cerah di bagian atas memudar ke panel krem, judul arang-oranye, bulatan oranye di sudut. Gelap: foto duoton memenuhi bidang dan digelapkan ke bawah, judul putih-oranye. Bila ada \`subjek\`, latarnya dikaburkan dan orangnya tetap tajam. Tombol dua bagian (label arang/krem + CTA oranye), lalu baris kaki tagar dan situs. Cocok untuk cerita penerima manfaat dan kegiatan; paling aman untuk foto apa pun.
 - **Pola oranye: bidang oranye + orang dipotong.** Latar oranye bercahaya dengan lengkung putih tipis (ikon logo) di belakang orang hasil potongan yang besar di kanan bawah. Judul putih timbul dan miring dengan baris pembuka tulisan kuas; tombol arang dan pil situs putih. Paling menarik perhatian; butuh potongan yang bersih.
 - **Pola editorial: krem + judul gradasi di balik orang.** Latar krem dengan bayangan foto pudar, judul raksasa huruf kecil bergradasi arang-oranye, orang hasil potongan hitam-putih menutupi sebagian judul, frasa tulisan tangan, 0–3 foto kegiatan dalam lingkaran, dan bidang oranye bulat. Cocok untuk laporan dampak dan membangun kepercayaan.
-- **Pola monokrom: poster satu warna ala iklan minuman.** Seluruh bidang oranye; foto latar diwarnai oranye dan dikaburkan, orang hasil potongan tampil besar dan tajam dengan warna asli yang dihangatkan di kiri bawah (keluar dari tepi kiri dan bawah; story: di bawah teks), latar kaburnya sejajar tepat di belakang orang seperti foto dengan ruang tajam sempit. Teks rata kanan di ruang oranye: judul gaya \`besar\` dengan baris putih dan arang berselang (beri \`warna: "arang"\` pada baris yang ditekankan; baris tanpa warna jadi putih) dan satu baris penutup gaya \`ringan\`, lalu garis kecil "— subjudul", ajakan arang tanpa tombol, ikon bergaris pemisah, dan tagar; logo hitam di kiri atas. Contoh judul: \`Seribu\` / \`rupiah.\` (arang) / \`Pahala\` (arang) / \`tanpa henti.\` (ringan). Terang: oranye cerah; gelap: oranye lebih tua. Label ikon maksimal dua kata pendek. Cocok untuk ajakan singkat dan angka; paling kuat bila ada \`subjek\` dengan satu atau dua orang.
 
 Feed dan story dalam satu paket memakai pola yang sama; kanvas menyusun ulang story secara vertikal.
 
