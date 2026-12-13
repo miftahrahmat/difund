@@ -91,22 +91,6 @@ body { -webkit-font-smoothing: antialiased; }
 .kaki { display: flex; justify-content: space-between; align-items: center; font: 600 24px var(--isi); letter-spacing: .06em; }
 .story .kaki { font-size: 28px; }
 
-/* ---------- ikon bergaris pemisah ---------- */
-.fitur { display: flex; align-items: center; }
-.fitur .it { display: flex; align-items: center; gap: 14px; padding: 0 24px; }
-.fitur .it + .it { border-left: 2px solid currentColor; }
-.fitur .it:first-child { padding-left: 0; }
-.fitur .it:last-child { padding-right: 0; }
-.fitur svg { width: 52px; height: 52px; flex: none; }
-.fitur span { font: 700 22px/1.1 "Montserrat", sans-serif; letter-spacing: .04em; text-transform: uppercase; }
-.fitur.rapat .it { gap: 10px; padding: 0 14px; }
-.fitur.rapat svg { width: 40px; height: 40px; }
-.fitur.tumpuk .it { flex-direction: column; gap: 8px; text-align: center; padding: 0 16px; }
-.fitur.tumpuk .it:first-child { padding-left: 0; }
-.fitur.tumpuk .it:last-child { padding-right: 0; }
-.story .fitur svg { width: 60px; height: 60px; }
-.story .fitur span { font-size: 25px; }
-
 .sub { font-family: var(--isi); font-weight: 600; line-height: 1.22; }
 .pojok { font-family: "Montserrat", sans-serif; text-align: right; line-height: 1; }
 .pojok b { display: block; font-weight: 900; font-size: 54px; }

@@ -2,8 +2,8 @@
 
 Pakai:  python3 potong.py <foto> [nama-keluar]
         contoh: python3 potong.py foto.jpg subjek
-Hasil:  subjek.png          ukuran sama dengan foto (untuk efek kedalaman di pola poster/monokrom)
-        subjek-pangkas.png  dipangkas rapat ke subjek (untuk pola oranye/editorial/monokrom)
+Hasil:  subjek.png          ukuran sama dengan foto (untuk efek kedalaman di pola poster)
+        subjek-pangkas.png  dipangkas rapat ke subjek (untuk pola oranye/editorial)
         subjek-kotak.js     letak potongan di foto (dibaca kanvas.js; biarkan di folder)
         subjek-cek.jpg      pratinjau di atas oranye; LIHAT berkas ini sebelum memakai potongan
 Butuh:  numpy, Pillow, onnxruntime (sudah ada di sesi) dan model/u2netp.onnx dari kit.

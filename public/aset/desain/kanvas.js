@@ -1,6 +1,6 @@
 /* Mesin tata letak kit desain Amal Sholeh.
  * Membaca window.DESAIN (dari data.js) dan ?ukuran=1080x1080|1080x1350|1080x1920, menyusun pola
- * poster / oranye / editorial / monokrom, lalu menyetel window.SIAP = true. Masalah (gambar gagal
+ * poster / oranye / editorial, lalu menyetel window.SIAP = true. Masalah (gambar gagal
  * dimuat, teks terlalu panjang, teks bertumpuk, teks di zona aman story) dicatat di window.MASALAH.
  * Jangan diubah oleh agen; cukup tulis data.js. */
 (function () {
@@ -47,7 +47,7 @@
   if (NUANSA !== "terang" && NUANSA !== "gelap") { MASALAH.push('nuansa "' + NUANSA + '" tidak ada. Pilihan: terang, gelap'); NUANSA = "terang"; }
   var TERANG = NUANSA === "terang";
 
-  /* Filter warna foto: duoton (arang-oranye-krem), oranye (monokrom), hitamputih, hangat. */
+  /* Filter warna foto: duoton (arang-oranye-krem), oranye, hitamputih, hangat. */
   document.body.insertAdjacentHTML("afterbegin",
     '<svg width="0" height="0" style="position:absolute"><defs>' +
     '<filter id="f-duoton" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/>' +
@@ -260,18 +260,6 @@
   }
   function kotakEl() { return teks(el("div", "kotak", svgIkon("hati") + ctaTeks()), "CTA"); }
   function situsEl() { return D.situs ? teks(el("div", "situs", BOLA + esc(D.situs)), "Situs") : null; }
-  function fiturEl(warna) {
-    var daftar = (D.ikon || []).slice(0, 3);
-    if (!daftar.length) return null;
-    var f = teks(el("div", "fitur"), "Ikon");
-    f.style.color = warna;
-    daftar.forEach(function (i) {
-      var label = esc(i.label || "").split(" ");
-      var tengah = Math.ceil(label.length / 2);
-      f.appendChild(el("div", "it", svgIkon(i.ikon) + "<span>" + label.slice(0, tengah).join(" ") + "<br>" + label.slice(tengah).join(" ") + "</span>"));
-    });
-    return f;
-  }
   function subEl(warna, rata) {
     if (!D.subjudul) return null;
     var s = teks(el("div", "sub", esc(D.subjudul)), "Subjudul");
@@ -456,79 +444,6 @@
     else if (D.situs) pasang(teks(el("div", "", esc(D.situs)), "Situs"), { right: M, bottom: BAWAH + 50, zIndex: 6, font: '700 32px "Source Sans 3"', color: "var(--arang-gelap)" });
   }
 
-  /* ================= Pola MONOKROM: foto satu warna oranye, teks di sisi (ref. 4) ================= */
-  function polaMonokrom() {
-    // Ref. 4 (poster minuman satu warna): seluruh bidang satu warna oranye, orang tajam dan besar di kiri bawah
-    // (keluar dari tepi kiri dan bawah) dengan latar kabur di belakangnya, judul tebal rata kanan dengan baris
-    // putih dan arang berselang, garis kecil subjudul, ajakan tanpa tombol, ikon di kanan bawah; logo di kiri atas.
-    // Oranye di belakang teks: terang #ec6400 (arang 5,0:1, putih 3,3:1), gelap #c84800 (putih 4,8:1, arang 3,4:1).
-    var p = perlakuan(D.warnaFoto, TERANG ? "oranye-muda" : "oranye");
-    var c = TERANG ? "236,100,0" : "200,72,0";
-    var tinta = TERANG ? "var(--arang-gelap)" : "#fff"; // teks kecil: ikon, kaki
-    var adaSubjek = !!(D.subjek && SUBJ);
-    pasang(el("div", "penuh"), { background: "rgb(" + c + ")" });
-    foto(wajib("foto"), { left: 0, top: 0, width: W, height: H }, { perbesar: true, filter: filter(p, D.subjek ? "blur(16px) brightness(1.04)" : "") });
-    var sapuan = pasang(el("div", "penuh"), { background: "rgba(" + c + "," + (adaSubjek ? ".3" : ".2") + ")" });
-
-    // kolom teks rata kanan
-    var lebar = story ? 640 : 470;
-    var kol = kolom(story ? { right: M, width: lebar, top: ATAS, zIndex: 3, alignItems: "flex-end" }
-      : { right: M, width: lebar, top: 56, bottom: 44, zIndex: 3, alignItems: "flex-end" });
-    if (!story) masuk(kol, el("div", ""), { flex: "1" });
-    masuk(kol, susun(barisJudul(), { lebar: lebar, tinggiMaks: story ? 430 : potret ? 500 : 410, rata: "kanan", warna: "putih", aksen: "arang", aksenArang: "putih", aksenLain: "putih", latarOranye: "arang" }));
-    if (D.subjudul) {
-      var s = masuk(kol, teks(el("div", "sub garis", "— " + esc(String(D.subjudul).replace(/^[\s—–-]+/, ""))), "Subjudul"), { marginTop: story ? "26px" : "20px", color: "#fff", textAlign: "right" });
-      muatkan(s, story ? 38 : 32, 30, lebar, story ? 140 : 84, "Subjudul");
-    }
-    masuk(kol, teks(el("div", "ajak", ctaTeks() + PANAH), "CTA"), { marginTop: story ? "18px" : "12px", color: "var(--arang-gelap)" });
-    var f = fiturEl(tinta);
-    if (f) {
-      masuk(kol, f, { marginTop: story ? "48px" : "38px" });
-      // ikon harus muat di kolom: rapatkan, lalu tumpuk ikon di atas label
-      if (f.scrollWidth > lebar + 1) f.className += " rapat";
-      if (f.scrollWidth > lebar + 1) f.className += " tumpuk";
-      if (f.scrollWidth > lebar + 1) MASALAH.push("Label ikon terlalu panjang untuk kolom; pendekkan (maks. dua kata pendek)");
-    }
-    var kaki = D.tagar === false && !D.situs ? null : teks(el("div", "kaki", esc(D.tagar === false ? D.situs : "#jembatankebaikan")), "Kaki");
-    if (kaki) masuk(kol, kaki, { marginTop: story ? "22px" : "16px", color: tinta });
-
-    // ruang untuk orang: kiri kolom teks (feed) atau di bawah kolom teks (story)
-    var bk = k.getBoundingClientRect(), rk = kol.getBoundingClientRect();
-    var kiriKolom = rk.left - bk.left, bawahKolom = rk.bottom - bk.top;
-    var batasKanan = story ? Math.round(W * 0.92) : Math.round(kiriKolom - 24);
-    var atas = story ? bawahKolom + 30 : Math.round(H * (potret ? 0.2 : 0.12));
-    if (adaSubjek) {
-      // orang dibuat besar (feed ±85% tinggi bidang); boleh terpotong tepi kiri sampai separuh lebarnya
-      var tinggi = Math.min(H * 1.06 - atas, story ? batasKanan / 0.7 / SUBJ.a : Math.min(H * 0.85, batasKanan / 0.5 / SUBJ.a));
-      var lebarS = tinggi * SUBJ.a;
-      var kiri = story ? Math.min(batasKanan - lebarS, Math.max(-0.3 * lebarS, (W - lebarS) * 0.3)) : Math.min(batasKanan - lebarS, -0.04 * lebarS);
-      var kotakS = { left: Math.round(kiri), top: Math.round(H + tinggi * 0.06 - tinggi), width: Math.round(lebarS), height: Math.round(tinggi), zIndex: 2 };
-      var kt = SUBJ.kotak;
-      if (kt) {
-        // latar kabur sejajar persis di belakang orang (efek ruang tajam), menutupi latar pengisi
-        var sk = tinggi / kt.h;
-        var bidang = { left: Math.round(kiri - kt.x * sk), top: Math.round(kotakS.top - kt.y * sk), width: Math.round(kt.W * sk), height: Math.round(kt.H * sk) };
-        var sejajar = foto(wajib("foto"), bidang, { fokus: "50% 50%", filter: filter(p, "blur(10px) brightness(1.04)") });
-        var tepi = "linear-gradient(to right, transparent, #000 10%, #000 90%, transparent), linear-gradient(to bottom, transparent, #000 10%, #000 90%, transparent)";
-        gaya(sejajar, { webkitMaskImage: tepi, webkitMaskComposite: "source-in", maskImage: tepi, maskComposite: "intersect" });
-        k.insertBefore(sejajar, sapuan);
-      }
-      // seperti referensi: orangnya berwarna asli yang dihangatkan, hanya latarnya yang satu warna
-      subjek(kotakS, "50% 100%", filter(perlakuan(D.warnaSubjek, "hangat"), "sepia(.4) saturate(1.05) contrast(1.06) drop-shadow(0 26px 44px rgba(90,30,0,.35))"), 0);
-    }
-    // oranye rata di belakang teks; memudar ke arah orang
-    if (story) {
-      pasang(el("div", ""), { left: 0, top: 0, width: W, height: Math.round(bawahKolom + 140), zIndex: 1,
-        background: "linear-gradient(90deg, rgba(" + c + ",.55) 0%, rgba(" + c + ",.93) " + Math.round(((kiriKolom - 60) / W) * 100) + "%, rgba(" + c + ",.95) 100%)",
-        webkitMaskImage: "linear-gradient(to bottom, #000 calc(100% - 140px), transparent)" });
-    } else {
-      var t0 = Math.round(((batasKanan - 140) / W) * 100), t1 = Math.round(((kiriKolom - 4) / W) * 100);
-      pasang(el("div", "penuh"), { zIndex: 1, background: "linear-gradient(90deg, rgba(" + c + ",0) " + t0 + "%, rgba(" + c + ",.93) " + t1 + "%, rgba(" + c + ",.95) 100%)" });
-    }
-    butir();
-    pasang(logoEl("hitam"), { left: M, top: story ? ATAS : 56, zIndex: 4 });
-  }
-
   /* ---------------- pemeriksaan akhir ---------------- */
   function periksa() {
     var b = k.getBoundingClientRect();
@@ -556,7 +471,7 @@
     }));
   }
 
-  var POLA = { poster: polaPoster, oranye: polaOranye, editorial: polaEditorial, monokrom: polaMonokrom };
+  var POLA = { poster: polaPoster, oranye: polaOranye, editorial: polaEditorial };
   var MUAT = ["500 40px Montserrat", "700 40px Montserrat", "800 40px Montserrat", "900 40px Montserrat", '400 40px "Source Sans 3"', '600 40px "Source Sans 3"', '700 40px "Source Sans 3"',
     '700 40px "Dancing Script"', "400 40px Anton", '400 40px "DM Serif Display"', '400 40px "Kaushan Script"'];
   /* letak potongan di foto (subjek-kotak.js dari potong.py) dan ukuran potongan; keduanya boleh tidak ada */
