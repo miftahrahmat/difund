@@ -142,6 +142,25 @@ describe("bacaHalamanProgram", () => {
     });
   });
 
+  it("galat jaringan dicoba sekali lagi", async () => {
+    let n = 0;
+    const f = vi.fn(async (u: string) => {
+      if (u.endsWith("/coba") && n++ === 0) throw new TypeError("fetch failed");
+      return new Response("<html><title>Coba</title></html>", { status: u.endsWith("/story") ? 404 : 200 });
+    });
+    const r = await bacaHalamanProgram("coba", { fetchImpl: f as unknown as typeof fetch, now: () => 0 });
+    expect(r.galat).toBe("");
+    expect(r.halaman).not.toBeNull();
+  });
+
+  it("galat jaringan menyebut kode penyebabnya", async () => {
+    const f = vi.fn(async () => {
+      throw new TypeError("fetch failed", { cause: Object.assign(new Error("x"), { code: "ECONNREFUSED" }) });
+    });
+    const r = await bacaHalamanProgram("sebab", { fetchImpl: f as unknown as typeof fetch, now: () => 0 });
+    expect(r.galat).toBe("Halaman program tidak bisa dibaca: fetch failed (ECONNREFUSED)");
+  });
+
   it("galat jaringan disimpan 10 menit", async () => {
     const f = vi.fn(async () => {
       throw new Error("boom");

@@ -147,6 +147,17 @@ export function resetHalamanCacheForTests(): void {
 
 class GalatHalaman extends Error {}
 
+/** Pesan galat beserta kode penyebabnya (mis. "fetch failed (ECONNREFUSED)"), tanpa detail lain. */
+function pesanGalat(e: unknown): string {
+  if (!(e instanceof Error)) return String(e);
+  const sebab = (e as { cause?: unknown }).cause;
+  const kode =
+    sebab && typeof sebab === "object" && typeof (sebab as { code?: unknown }).code === "string"
+      ? (sebab as { code: string }).code
+      : "";
+  return /^[A-Z0-9_]{2,40}$/.test(kode) ? `${e.message} (${kode})` : e.message;
+}
+
 export async function bacaHalamanProgram(
   slug: string,
   opts: { fetchImpl?: typeof fetch; now?: () => number } = {},
@@ -158,8 +169,10 @@ export async function bacaHalamanProgram(
   const tersimpan = cache.get(slug);
   if (tersimpan && tersimpan.sampai > t) return tersimpan.hasil;
 
-  const ambil = (u: string) =>
+  const sekali = (u: string) =>
     f(u, { headers: { "User-Agent": "Difund/1.0" }, redirect: "manual", signal: AbortSignal.timeout(10_000) });
+  // galat jaringan (bukan status HTTP) dicoba sekali lagi
+  const ambil = (u: string) => sekali(u).catch(() => sekali(u));
 
   let hasil: Hasil;
   try {
@@ -189,7 +202,7 @@ export async function bacaHalamanProgram(
     const galat =
       e instanceof GalatHalaman
         ? e.message
-        : `Halaman program tidak bisa dibaca: ${e instanceof Error ? e.message : String(e)}`;
+        : `Halaman program tidak bisa dibaca: ${pesanGalat(e)}`;
     hasil = { halaman: null, galat };
   }
   cache.set(slug, { hasil, sampai: t + (hasil.halaman ? TTL_OK : TTL_GAGAL) });
