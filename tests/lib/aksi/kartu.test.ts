@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { susunKartuMeta, type DepsKartu } from "../../../src/lib/aksi/kartu";
 import { AksiRepo } from "../../../src/lib/aksi/repo";
-import type { RincianAnggaran, RincianIklanBaru, RincianJeda } from "../../../src/lib/aksi/types";
+import type { RincianAnggaran, RincianIklanBaru, RincianJeda, RincianTarget } from "../../../src/lib/aksi/types";
 import type { Program } from "../../../src/lib/config/types";
 import { resetEnvCacheForTests } from "../../../src/lib/env";
 import { KontenRepo } from "../../../src/lib/konten/repo";
@@ -44,6 +44,7 @@ const RUTE: Rute[] = [
   ["/777?", { name: "AS anggaran", daily_budget: "50000", campaign: { id: "1", name: "K" } }],
   ["/888?", { name: "Iklan A", effective_status: "ACTIVE" }],
   ["/700?fields=name,campaign_id", { name: "Broad 25-65", campaign_id: "1", campaign: { id: "1", name: "Kampanye 1", objective: "OUTCOME_SALES" } }],
+  ["/610?fields=name,effective_status,campaign_id,targeting", { name: "Broad", effective_status: "ACTIVE", campaign_id: "1", targeting: { age_min: 25, age_max: 65 } }],
   ["/as9?", { name: "Sudan · Perempuan", effective_status: "PAUSED", campaign: { id: "1", name: "Kampanye 1" } }],
 ];
 
@@ -214,6 +215,23 @@ describe("susunKartuMeta", () => {
     k = await susunKartuMeta(d, tugasMeta("iklan baru"), p);
     if (k.jenis !== "iklan baru") throw new Error("jenis");
     expect(k.adset).toEqual({ nama: "Sudan · Perempuan", status: "PAUSED", kampanye: "Kampanye 1" });
+  });
+
+  it("ubah target: target sekarang dan usulan dari Meta; galat Meta masuk galat", async () => {
+    const r: RincianTarget = { adsetId: "610", target: { umurMaks: 44, penempatan: ["instagram_feed"] }, alasan: "x" };
+    await d.aksi.simpanRencana({ tugasId: "tgs_meta", programId: "sudan", jenis: "ubah target", rincian: r });
+    const k = await susunKartuMeta(d, tugasMeta("ubah target"), program);
+    if (k.jenis !== "ubah target") throw new Error("jenis");
+    expect(k.adset).toEqual({ nama: "Broad", status: "ACTIVE" });
+    expect(k.sekarang).toEqual({ umur: "25–65+", gender: "Semua", penempatan: "Otomatis (Advantage+)" });
+    expect(k.usulan).toEqual({ umur: "25–44", gender: "Semua", penempatan: "Instagram Feed" });
+    expect(k.galat).toEqual([]);
+
+    d.fetchImpl = routed([["/610?", { error: { message: "Unsupported get request", code: 100 } }, 400]]) as unknown as typeof fetch;
+    const k2 = await susunKartuMeta(d, tugasMeta("ubah target"), program);
+    if (k2.jenis !== "ubah target") throw new Error("jenis");
+    expect(k2.sekarang).toBeNull();
+    expect(k2.galat[0]).toContain("Unsupported get request");
   });
 
   it("ubah anggaran: tempat dan usulan; sisa budget dari hitungBudget atau null", async () => {

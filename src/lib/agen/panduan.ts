@@ -1,3 +1,7 @@
+import { NAMA_POSISI } from "../meta/posisi";
+
+const DAFTAR_POSISI = NAMA_POSISI.map((p) => `\`${p}\``).join(", ");
+
 export const PANDUAN = `# Panduan agen Difund
 
 ## Peranmu
@@ -7,7 +11,7 @@ Kamu agen Difund untuk iklan Meta lembaga donasi Amal Sholeh. Satu sesi memakai 
 - \`analis\`: membaca bahan dan menulis laporan (bagian "Analisis mingguan").
 - \`strategi\`: mengusulkan keputusan dari rapat dan merencanakan tugasnya (bagian "Memproses rapat").
 - \`copywriter\`, \`desainer\`, \`video editor\`: mengerjakan tugas sesuai perannya (bagian "Mengerjakan tugas").
-- \`pengelola iklan\`: menyiapkan aksi Meta (iklan baru, jeda iklan, ubah anggaran) lewat bagian "Menyiapkan aksi Meta".
+- \`pengelola iklan\`: menyiapkan aksi Meta (iklan baru, jeda iklan, ubah anggaran, ubah target) lewat bagian "Menyiapkan aksi Meta".
 
 Larangan:
 
@@ -41,7 +45,7 @@ Endpoint yang kamu pakai:
 - \`POST /api/agen/keputusan\`. Body JSON seperti contoh di bawah. Berhasil dengan 201 dan \`{ "keputusan": {...} }\` berstatus \`usulan\`. Program atau laporan yang tidak ada ditolak 404. \`rapatId\` dan \`teks\` yang sama persis dengan keputusan yang sudah ada ditolak 409 "Keputusan ini sudah ada".
 - \`GET /api/agen/tugas?status=<status,status>&program=<id>\`. Status boleh beberapa, dipisah koma: \`antre\`, \`dikerjakan\`, \`menunggu persetujuan\`, \`revisi\`, \`disetujui\`, \`dibatalkan\`. Respons: \`{ "tugas": [...] }\`. Tiap tugas punya \`id\`, \`keputusanId\`, \`indukId\` (kosong untuk tingkat atas), \`programId\`, \`jenis\`, \`peran\`, \`judul\`, \`isi\`, \`status\`, \`hasil\`, \`catatanPemilik\`.
 - \`GET /api/agen/program/<id>/meta\`. Struktur kampanye Meta program, dibaca langsung dari Meta. Respons: \`{ "mataUang", "kampanye": [{ "id", "nama", "status", "objective", "anggaranHarian", "anggaranTotal", "adset": [{ "id", "nama", "status", "anggaranHarian", "anggaranTotal", "dinamis" }] }] }\`. Angka anggaran dalam rupiah. 502 bila Meta gagal dibaca.
-- \`POST /api/agen/tugas/<id>/aksi\`. Mengirim rencana aksi Meta untuk tugas \`iklan baru\`, \`jeda iklan\`, atau \`ubah anggaran\` (lihat bagian "Menyiapkan aksi Meta"). Berhasil dengan 201 dan \`{ "aksi" }\`.
+- \`POST /api/agen/tugas/<id>/aksi\`. Mengirim rencana aksi Meta untuk tugas \`iklan baru\`, \`jeda iklan\`, \`ubah anggaran\`, atau \`ubah target\` (lihat bagian "Menyiapkan aksi Meta"). Berhasil dengan 201 dan \`{ "aksi" }\`.
 - \`GET /api/agen/tugas/<id>/aksi\`. Respons: \`{ "aksi": {...} }\` atau \`{ "aksi": null }\`.
 - \`GET /api/agen/tugas/<id>\`. Respons: \`{ "tugas", "subTugas", "keputusan", "riwayat" }\`. 404 "Tugas tidak ditemukan" bila tidak ada.
 - \`POST /api/agen/tugas\`. Hanya untuk sub-tugas. Body JSON seperti contoh di bawah. Berhasil dengan 201 dan \`{ "tugas": {...} }\`. Induk yang tidak ada: 404 "Tugas induk tidak ditemukan". Ditolak 409 bila induk bukan tugas tingkat atas, status induk bukan \`antre\`, \`dikerjakan\`, atau \`revisi\`, atau induk sudah punya 10 sub-tugas.
@@ -84,7 +88,8 @@ Setiap bagian dari \`konten\` sampai \`donasi\` berbentuk \`{ "ok": true, "data"
 - Usulan harus konkret dan bisa menjadi tugas, misalnya:
   - tambah konten gambar untuk segmen X;
   - jeda iklan Y yang lelah;
-  - geser anggaran ke penempatan Z;
+  - geser anggaran ke penempatan Z, atau keluarkan penempatan yang boros;
+  - ubah umur atau gender ad set yang menyerap biaya tanpa hasil;
   - uji teks pembuka baru.
 
   Sebutkan iklan, segmen, atau penempatannya, dan alasannya.
@@ -167,7 +172,7 @@ Dipakai bila prompt sesi berbunyi "jalankan bagian Pekerja". Urutannya: Memprose
    - \`kutipan\` pendek dari ringkasan rapat (maks 1000 karakter);
    - \`laporanId\` bila rapat membahas laporan tertentu (cari dengan \`GET /api/agen/laporan?program=<id>&status=siap dibahas\`);
    - \`rencana\`: 1–6 tugas tingkat atas, tiap item \`{ jenis, peran, judul }\` dengan judul 1–160 karakter, biasanya satu tugas \`umum\` berperan \`strategi\`. Tugas \`konten gambar\` untuk keputusan yang butuh gambar dibuat lewat sub-tugas dari tugas \`umum\` itu, bukan di \`rencana\`.
-4. Jenis tugas: \`umum\`, \`brief\`, \`copy\`, \`konten gambar\`, \`storyboard video\`, \`iklan baru\`, \`jeda iklan\`, \`ubah anggaran\`. Peran: \`analis\`, \`strategi\`, \`copywriter\`, \`desainer\`, \`video editor\`, \`pengelola iklan\`.
+4. Jenis tugas: \`umum\`, \`brief\`, \`copy\`, \`konten gambar\`, \`storyboard video\`, \`iklan baru\`, \`jeda iklan\`, \`ubah anggaran\`, \`ubah target\`. Peran: \`analis\`, \`strategi\`, \`copywriter\`, \`desainer\`, \`video editor\`, \`pengelola iklan\`.
 5. Keputusan yang kamu kirim berstatus \`usulan\`. Pemilik yang mengonfirmasinya di Difund, dan saat itu tugas dalam \`rencana\` dibuat.
 6. Tanpa konektor Meetings: lewati bagian ini dan sebut di akhir sesi.
 
@@ -178,10 +183,10 @@ Dipakai bila prompt sesi berbunyi "jalankan bagian Pekerja". Urutannya: Memprose
    - \`umum\` tanpa sub-tugas: buat sub-tugas dengan \`POST /api/agen/tugas\` (\`indukId\`, \`jenis\`, \`peran\`, \`judul\`, \`isi\`; maks 10 per induk), lalu \`PATCH\` induk ke \`dikerjakan\`. Sebelum mengirim ulang \`POST\` sub-tugas setelah respons 5xx, \`GET /api/agen/tugas/<id induk>\` dan jangan kirim bila \`judul\` yang sama sudah ada.
    - \`umum\` yang sudah punya sub-tugas: jangan pecah ulang. Kalau semua sub-tugas \`disetujui\` atau \`dibatalkan\` dan minimal satu \`disetujui\`, tulis ringkasan di \`hasil\` dan \`PATCH\` ke \`menunggu persetujuan\`. Bila semua sub-tugas \`dibatalkan\`, tulis catatan di \`hasil\` dan \`PATCH\` ke \`menunggu persetujuan\` agar pemilik yang memutuskan. Kalau belum, biarkan dan catat di ringkasan akhir sebagai "dilewati: menunggu sub-tugas".
    - \`umum\` berstatus \`revisi\`: baca \`catatanPemilik\`, sesuaikan atau tambah sub-tugas dalam batas 10 (jangan pernah menduplikasi \`judul\` sub-tugas yang sudah ada), lalu lanjutkan seperti butir di atas. \`hasil\` baru harus menjawab \`catatanPemilik\`; kalau perlu pekerjaan baru, tambahkan sub-tugas dulu.
-   - Sub-tugas boleh berjenis \`brief\`, \`copy\`, \`konten gambar\` (peran \`desainer\`), atau \`storyboard video\`; ditambah \`iklan baru\` (peran \`pengelola iklan\`) setelah sub-tugas \`konten gambar\`. Bila keputusan memerlukan gambar, buat sub-tugas \`konten gambar\` berperan \`desainer\` SETELAH sub-tugas \`brief\` dan \`copy\` dibuat, dan kerjakan di sesi yang sama begitu brief dan copy selesai. Bila keputusan memerlukan iklan baru, buat sub-tugas \`iklan baru\` (peran \`pengelola iklan\`) SETELAH sub-tugas \`konten gambar\`. Jeda iklan dan ubah anggaran bisa datang dari \`rencana\` keputusan atau kamu buat sebagai sub-tugas \`jeda iklan\` atau \`ubah anggaran\` (peran \`pengelola iklan\`); kerjakan dengan bagian "Menyiapkan aksi Meta". Saat menulis ringkasan akhir ke \`hasil\` induk, catatan kebutuhan gambar atau Meta tetap ditulis di \`hasil\` induk.
+   - Sub-tugas boleh berjenis \`brief\`, \`copy\`, \`konten gambar\` (peran \`desainer\`), atau \`storyboard video\`; ditambah \`iklan baru\` (peran \`pengelola iklan\`) setelah sub-tugas \`konten gambar\`. Bila keputusan memerlukan gambar, buat sub-tugas \`konten gambar\` berperan \`desainer\` SETELAH sub-tugas \`brief\` dan \`copy\` dibuat, dan kerjakan di sesi yang sama begitu brief dan copy selesai. Bila keputusan memerlukan iklan baru, buat sub-tugas \`iklan baru\` (peran \`pengelola iklan\`) SETELAH sub-tugas \`konten gambar\`. Jeda iklan, ubah anggaran, dan ubah target bisa datang dari \`rencana\` keputusan atau kamu buat sebagai sub-tugas \`jeda iklan\`, \`ubah anggaran\`, atau \`ubah target\` (peran \`pengelola iklan\`); kerjakan dengan bagian "Menyiapkan aksi Meta". Saat menulis ringkasan akhir ke \`hasil\` induk, catatan kebutuhan gambar atau Meta tetap ditulis di \`hasil\` induk.
    - \`brief\`, \`copy\`, \`storyboard video\` (baca bagian "Info program" lebih dulu untuk fakta program; berstatus \`antre\`, \`dikerjakan\` sisa sesi sebelumnya, atau \`revisi\`): ubah ke \`dikerjakan\` bila belum, tulis hasil dalam Markdown di \`hasil\` (maks 20000 karakter), lalu \`PATCH\` ke \`menunggu persetujuan\`. \`brief\` dan \`copy\` wajib mengikuti bagian "SOP copywriting" (hook, sudut emosi, dan cek sebelum kirim). Untuk \`revisi\`, baca \`catatanPemilik\` dan perbaiki \`hasil\`.
    - \`konten gambar\` (berstatus \`antre\`, \`dikerjakan\`, atau \`revisi\`): kerjakan dengan bagian "Mengerjakan konten gambar".
-   - \`iklan baru\`, \`jeda iklan\`, \`ubah anggaran\` (peran \`pengelola iklan\`): kerjakan dengan bagian "Menyiapkan aksi Meta".
+   - \`iklan baru\`, \`jeda iklan\`, \`ubah anggaran\`, \`ubah target\` (peran \`pengelola iklan\`): kerjakan dengan bagian "Menyiapkan aksi Meta".
 3. Sub-tugas (\`brief\`, \`copy\`, \`konten gambar\`, \`storyboard video\`) yang kamu buat di sesi ini kerjakan langsung di sesi yang sama, sebelum pindah ke tugas berikutnya. Setelah daftar selesai, ulangi langkah 1 satu kali dan proses tugas baru yang muncul (hanya sekali).
 4. Jangan mengubah tugas yang \`menunggu persetujuan\`, \`disetujui\`, atau \`dibatalkan\`. Tugas itu urusan pemilik.
 
@@ -198,7 +203,7 @@ Mulai dengan \`GET /api/agen/program/<id>/meta\` (struktur kampanye dan ad set) 
      - \`kampanyeId\`: kampanye program tempat ad set baru dibuat;
      - \`acuanAdsetId\`: ad set lain di kampanye itu yang hasilnya paling baik; tujuan optimasi, piksel dan event konversi, atribusi, dan lokasi target disalin darinya (minat dan audiens khusus tidak disalin, jadi targetnya luas);
      - \`nama\` berpola \`<Program> · <segmen>\`;
-     - \`umurMin\` dan \`umurMaks\` (18–65; 65 berarti 65 ke atas), \`gender\` (\`semua\` bawaan, \`pria\`, \`wanita\`), \`penempatan\` (\`otomatis\` bawaan, \`instagram\`, \`facebook\`);
+     - \`umurMin\` dan \`umurMaks\` (18–65; 65 berarti 65 ke atas), \`gender\` (\`semua\` bawaan, \`pria\`, \`wanita\`), \`penempatan\` (\`otomatis\` bawaan; lihat "Penempatan" di bawah);
      - \`anggaranHarian\` dalam rupiah penuh hanya bila kampanye memakai anggaran per ad set (\`anggaranHarian\` kampanye di \`…/meta\` \`null\`); bila kampanye punya anggaran harian sendiri, kirim \`null\` atau jangan kirim (bila salah, ditolak 400). Jangan melebihi sisa \`budget\` program dibagi sisa hari kampanye;
      - \`alasan\` dengan angka dari laporan atau keputusan rapat.
    - Ad set baru dibuat PAUSED bersama iklannya saat pemilik menekan Siapkan di Meta, dan ikut tayang saat pemilik menekan Tayangkan. Jangan membuat ad set baru bila ad set yang ada sudah sesuai segmen.
@@ -211,18 +216,25 @@ Mulai dengan \`GET /api/agen/program/<id>/meta\` (struktur kampanye dan ad set) 
    - \`anggaranHarianBaru\` dalam rupiah penuh (bilangan bulat);
    - jangan mengusulkan perubahan lebih dari 30% sekaligus kecuali keputusan rapat menyebut angkanya;
    - tulis \`alasan\` dengan angka.
-4. **Galat:**
-   - 400 berarti perbaiki rincian sesuai pesan (misalnya target bukan milik program, konten belum disetujui, ID Page belum diisi, ad set dynamic creative, ad set acuan di kampanye lain, anggaran ad set baru tidak sesuai tempat anggaran kampanye, host URL tidak diizinkan, atau anggaran total) lalu kirim ulang sekali;
+4. **Ubah target** (\`ubah target\`): ubah umur, gender, atau penempatan ad set yang sudah ada.
+   - Kirim \`adsetId\`, \`target\` berisi minimal satu dari \`umurMin\`, \`umurMaks\` (18–65; 65 berarti 65 ke atas), \`gender\` (\`semua\`, \`pria\`, \`wanita\`), \`penempatan\`, dan \`alasan\` dengan angka (misalnya biaya penempatan atau usia tanpa result).
+   - Isian yang tidak dikirim tidak berubah. Lokasi, minat, dan audiens ad set tetap. Bila umur atau gender diubah, Advantage+ audience dimatikan agar dipakai persis.
+   - Perubahan target bisa membuat ad set kembali ke fase pembelajaran: usulkan hanya bila datanya jelas (misalnya minimal dua pekan), dan gabungkan umur dan penempatan dalam satu aksi bila keduanya perlu diubah.
+   - Untuk menguji segmen baru tanpa mengganggu ad set yang berjalan, pakai ad set baru di tugas \`iklan baru\`.
+5. **Penempatan** (di \`adsetBaru\` dan \`ubah target\`): \`"otomatis"\` (Advantage+ placements), \`"instagram"\` atau \`"facebook"\` (semua posisi di platform itu), atau daftar posisi dari: ${DAFTAR_POSISI}. Posisi yang tidak disebut tidak dipakai, termasuk Audience Network dan Messenger.
+6. **Galat:**
+   - 400 berarti perbaiki rincian sesuai pesan (misalnya target bukan milik program, konten belum disetujui, ID Page belum diisi, ad set dynamic creative, ad set acuan di kampanye lain, umur minimal lebih dari maksimal, anggaran ad set baru tidak sesuai tempat anggaran kampanye, host URL tidak diizinkan, atau anggaran total) lalu kirim ulang sekali;
    - 409 berarti jangan diulang, sebut di akhir sesi;
    - 502 dari \`…/meta\` berarti coba sekali lagi di putaran berikutnya.
 
-Contoh body aksi (nilai fiktif): iklan baru di ad set yang ada, iklan baru di ad set baru, jeda iklan, ubah anggaran.
+Contoh body aksi (nilai fiktif): iklan baru di ad set yang ada, iklan baru di ad set baru, jeda iklan, ubah anggaran, ubah target.
 
 \`\`\`json
 { "kontenTugasId": "tgs_1a2b3c4d", "versi": 2, "adsetId": "120250495092020339", "namaIklan": "Sedekah Subuh · Perempuan 35–54 · v2", "cta": "DONATE_NOW" }
 { "kontenTugasId": "tgs_1a2b3c4d", "versi": 2, "adsetBaru": { "kampanyeId": "120250495092020300", "acuanAdsetId": "120250495092020339", "nama": "Sedekah Subuh · Perempuan 35–54", "umurMin": 35, "umurMaks": 54, "gender": "wanita", "penempatan": "otomatis", "anggaranHarian": 50000, "alasan": "Perempuan 35–54 menyumbang 48% transaksi 30 hari dengan CPR Rp5.100." }, "namaIklan": "Sedekah Subuh · Perempuan 35–54 · v2", "cta": "LEARN_MORE" }
 { "level": "ad", "targetId": "120250495092020400", "alasan": "Frekuensi 4,1 dan CPR naik 38% dalam 7 hari." }
 { "level": "adset", "targetId": "120250495092020339", "anggaranHarianBaru": 75000, "alasan": "CPR Rp6.200, 25% di bawah rata-rata program." }
+{ "adsetId": "120250495092020339", "target": { "umurMaks": 44, "penempatan": ["facebook_reels", "instagram_feed"] }, "alasan": "Usia 45+ menyerap Rp92.503 tanpa result dua pekan; Audience Network dan Instagram Stories 27,4% biaya dengan 1 result." }
 \`\`\`
 
 ## Info program

@@ -8,7 +8,7 @@ import {
   type DepsJalankan,
 } from "../../../src/lib/aksi/jalankan";
 import { AksiRepo } from "../../../src/lib/aksi/repo";
-import type { AksiMeta, RincianAnggaran, RincianIklanBaru, RincianJeda } from "../../../src/lib/aksi/types";
+import type { AksiMeta, RincianAnggaran, RincianIklanBaru, RincianJeda, RincianTarget } from "../../../src/lib/aksi/types";
 import type { Program } from "../../../src/lib/config/types";
 import { resetEnvCacheForTests } from "../../../src/lib/env";
 import { KontenRepo } from "../../../src/lib/konten/repo";
@@ -691,5 +691,59 @@ describe("iklan baru dengan ad set baru", () => {
     await arsipkanBilaPerlu(d, t2.id);
     expect(pathPost()).toEqual(["as9"]);
     expect((await d.repos.aksi.getByTugas(t2.id))?.status).toBe("diarsipkan");
+  });
+});
+
+describe("jalankanAksi ubah target", () => {
+  const TARGETING = {
+    geo_locations: { countries: ["ID"] },
+    age_min: 25,
+    age_max: 65,
+    publisher_platforms: ["facebook", "instagram", "audience_network"],
+    targeting_automation: { advantage_audience: 1 },
+  };
+  beforeEach(() =>
+    pasangFetch([
+      { k: "/610?fields=name,effective_status,campaign_id,targeting", res: { name: "Broad 25-65", effective_status: "ACTIVE", campaign_id: "2", targeting: TARGETING } },
+      { m: "POST", k: "610", res: { success: true } },
+      ...RUTE_DASAR,
+    ]),
+  );
+  async function aksiTarget(r: RincianTarget) {
+    const t = await tugasMeta("ubah target");
+    await d.repos.aksi.simpanRencana({ tugasId: t.id, programId: "sudan", jenis: "ubah target", rincian: r });
+    return t;
+  }
+
+  it("POST targeting gabungan; catatan hanya bagian yang berubah; tugas disetujui", async () => {
+    const t = await aksiTarget({ adsetId: "610", target: { umurMaks: 44, penempatan: ["facebook_reels", "instagram_feed"] }, alasan: "x" });
+    const a = await jalankanAksi(d, t.id);
+    const [post] = meta.posts();
+    expect(post.path).toBe("610");
+    expect(JSON.parse(post.body.get("targeting") ?? "{}")).toEqual({
+      geo_locations: { countries: ["ID"] },
+      age_min: 25,
+      age_max: 44,
+      targeting_automation: { advantage_audience: 0 },
+      publisher_platforms: ["facebook", "instagram"],
+      facebook_positions: ["facebook_reels"],
+      instagram_positions: ["stream"],
+    });
+    expect(a).toMatchObject({
+      status: "selesai",
+      pesan: "Target Broad 25-65: umur 25–65+ → 25–44; penempatan Facebook (semua posisi), Instagram (semua posisi), Audience Network → Facebook Reels, Instagram Feed",
+    });
+    expect((await d.repos.tugas.get(t.id))?.status).toBe("disetujui");
+  });
+
+  it("gagal di Meta → aksi gagal, tugas tetap menunggu", async () => {
+    pasangFetch([
+      { k: "/610?fields=name,effective_status,campaign_id,targeting", res: { name: "B", campaign_id: "2", targeting: TARGETING } },
+      { m: "POST", k: "610", res: { error: { message: "Invalid parameter", code: 100 } }, status: 400 },
+      ...RUTE_DASAR,
+    ]);
+    const t = await aksiTarget({ adsetId: "610", target: { gender: "pria" }, alasan: "x" });
+    expect(await jalankanAksi(d, t.id)).toMatchObject({ status: "gagal", pesan: "Meta API: Invalid parameter (kode 100)" });
+    expect((await d.repos.tugas.get(t.id))?.status).toBe("menunggu persetujuan");
   });
 });

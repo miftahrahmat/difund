@@ -1,14 +1,12 @@
 import type { CtaMeta } from "../meta/creative";
 import type { Level } from "../meta/objek";
+import type { GenderAdset, Penempatan, UbahTarget } from "../meta/target";
 
-export const JENIS_AKSI = ["iklan baru", "jeda iklan", "ubah anggaran"] as const;
+export const JENIS_AKSI = ["iklan baru", "jeda iklan", "ubah anggaran", "ubah target"] as const;
 export type JenisAksi = (typeof JENIS_AKSI)[number];
 
 export const STATUS_AKSI = ["rencana", "diproses", "disiapkan", "selesai", "gagal", "diarsipkan"] as const;
 export type StatusAksi = (typeof STATUS_AKSI)[number];
-
-export const GENDER_ADSET = ["semua", "pria", "wanita"] as const;
-export const PENEMPATAN_ADSET = ["otomatis", "instagram", "facebook"] as const;
 
 /**
  * Ad set baru (PAUSED) di kampanye program. Pengaturan pengiriman (tujuan optimasi, piksel, atribusi, lokasi)
@@ -20,8 +18,8 @@ export type AdsetBaru = {
   nama: string;
   umurMin: number;
   umurMaks: number;
-  gender: (typeof GENDER_ADSET)[number];
-  penempatan: (typeof PENEMPATAN_ADSET)[number];
+  gender: GenderAdset;
+  penempatan: Penempatan;
   /** Satuan utama mata uang akun (rupiah). Wajib bila kampanye tidak memakai anggaran kampanye; null bila memakai. */
   anggaranHarian: number | null;
   alasan: string;
@@ -45,6 +43,8 @@ export type RincianAnggaran = {
   anggaranHarianBaru: number;
   alasan: string;
 };
+/** Ubah umur, gender, dan/atau penempatan ad set yang sudah ada; minimal satu isian `target`. */
+export type RincianTarget = { adsetId: string; target: UbahTarget; alasan: string };
 /** `cta`: tombol yang dipakai creative tersimpan (bisa beda dari rincian bila Meta menolak tombol rencana). */
 /** `adsetBaruId`: ad set yang dibuat Difund untuk aksi ini (hanya bila rincian memakai `adsetBaru`). */
 export type MetaIds = {
@@ -61,7 +61,7 @@ export type AksiMeta = {
   tugasId: string;
   programId: string;
   jenis: JenisAksi;
-  rincian: RincianIklanBaru | RincianJeda | RincianAnggaran;
+  rincian: RincianIklanBaru | RincianJeda | RincianAnggaran | RincianTarget;
   meta: MetaIds;
   status: StatusAksi;
   pesan: string;
@@ -78,5 +78,6 @@ export function jenisMeta(jenis: string): jenis is JenisAksi {
 export function jenisRincian(r: AksiMeta["rincian"]): JenisAksi {
   if ("kontenTugasId" in r) return "iklan baru";
   if ("anggaranHarianBaru" in r) return "ubah anggaran";
+  if ("target" in r) return "ubah target";
   return "jeda iklan";
 }

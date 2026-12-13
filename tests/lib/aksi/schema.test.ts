@@ -102,7 +102,9 @@ describe("parseAksiAgen iklan baru dengan adsetBaru", () => {
   it("gender, penempatan, anggaran, dan ID diperiksa", () => {
     const g = (o: object) => galat(parseAksiAgen("iklan baru", { ...tanpaAdset, adsetBaru: { ...baru, ...o } }));
     expect(g({ gender: "lainnya" })).toBe("Gender harus semua, pria, atau wanita");
-    expect(g({ penempatan: "audience_network" })).toBe("Penempatan harus otomatis, instagram, atau facebook");
+    expect(g({ penempatan: "audience_network" })).toMatch(/^Penempatan harus otomatis, instagram, facebook, atau daftar posisi/);
+    expect(g({ penempatan: ["facebook_reels", "audience_network"] })).toMatch(/^Penempatan harus/);
+    expect(g({ penempatan: [] })).toMatch(/^Penempatan harus/);
     expect(g({ anggaranHarian: 0 })).toBe("Anggaran harian ad set harus bilangan bulat > 0");
     expect(g({ acuanAdsetId: "x1" })).toBe("ID ad set acuan harus berupa angka");
     expect(g({ kampanyeId: "" })).toBe("ID kampanye wajib diisi");
@@ -112,6 +114,27 @@ describe("parseAksiAgen iklan baru dengan adsetBaru", () => {
     const g = (o: object) => galat(parseAksiAgen("iklan baru", { ...tanpaAdset, adsetBaru: { ...baru, ...o } }));
     expect(g({ nama: "hubungi 081234567890" })).toBe("Isi tidak boleh memuat email atau nomor telepon");
     expect(g({ alasan: "tanya a@b.co" })).toBe("Isi tidak boleh memuat email atau nomor telepon");
+  });
+});
+
+describe("parseAksiAgen ubah target", () => {
+  const t = { adsetId: "120", target: { umurMaks: 44, penempatan: ["facebook_reels", "instagram_feed", "facebook_reels"] }, alasan: "45+ tanpa result" };
+  it("sah: hanya isian yang dikirim, posisi ganda dibuang", () => {
+    expect(parseAksiAgen("ubah target", t)).toEqual({
+      ok: true,
+      data: { adsetId: "120", target: { umurMaks: 44, penempatan: ["facebook_reels", "instagram_feed"] }, alasan: "45+ tanpa result" },
+    });
+    expect(parseAksiAgen("ubah target", { ...t, target: { gender: "pria" } }).ok).toBe(true);
+    expect(parseAksiAgen("ubah target", { ...t, target: { penempatan: "otomatis" } }).ok).toBe(true);
+  });
+  it("target kosong, umur terbalik, posisi asing, alasan pribadi ditolak", () => {
+    expect(galat(parseAksiAgen("ubah target", { ...t, target: {} }))).toBe("Isi minimal satu dari umurMin, umurMaks, gender, atau penempatan");
+    expect(galat(parseAksiAgen("ubah target", { ...t, target: { umurMin: 45, umurMaks: 44 } }))).toBe(
+      "Umur minimal tidak boleh lebih dari umur maksimal",
+    );
+    expect(galat(parseAksiAgen("ubah target", { ...t, target: { penempatan: ["messenger_inbox"] } }))).toMatch(/^Penempatan harus/);
+    expect(galat(parseAksiAgen("ubah target", { ...t, adsetId: "x" }))).toBe("ID ad set harus berupa angka");
+    expect(galat(parseAksiAgen("ubah target", { ...t, alasan: "a@b.co" }))).toBe("Isi tidak boleh memuat email atau nomor telepon");
   });
 });
 
