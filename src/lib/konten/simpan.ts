@@ -2,7 +2,7 @@ import type { DriveGateway } from "../drive/gateway";
 import { GoogleNotConnectedError } from "../google/client";
 import { safeMessage } from "../safeMessage";
 import { folderDifund } from "../drive/folder";
-import { AlurTidakBoleh, type Repos } from "../tugas/alur";
+import { AlurTidakBoleh, pastikanCopyDisetujui, type Repos } from "../tugas/alur";
 import { bolehAgenUbahHasil } from "../tugas/status";
 import { idKonten } from "./repo";
 import type { KontenAgenInput } from "./schema";
@@ -22,6 +22,7 @@ export async function simpanKonten(
   if (!bolehAgenUbahHasil(tugas.status)) {
     throw new AlurTidakBoleh("Tugas sedang menunggu atau sudah selesai, tidak bisa diubah agen");
   }
+  await pastikanCopyDisetujui(d.repos, tugas);
 
   // Semua gambar diunduh dan diperiksa dulu; tulis ke Drive/Sheets hanya bila semuanya sah.
   const unduhan = [];

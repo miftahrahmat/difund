@@ -250,6 +250,44 @@ describe("batalkan induk", () => {
   });
 });
 
+describe("konten gambar menunggu copy disetujui", () => {
+  const konten = (indukId: string) => ({ indukId, jenis: "konten gambar" as const, peran: "desainer" as const, judul: "Gambar", isi: "" });
+
+  it("copy saudara belum disetujui: dikerjakan ditolak, baris tidak berubah", async () => {
+    const p = await induk("dikerjakan");
+    const c = (await buatSubTugas(r, sub(p.id)))!;
+    const g = (await buatSubTugas(r, konten(p.id)))!;
+    await ubahTugasAgen(r, c.id, { status: "dikerjakan" });
+    await ubahTugasAgen(r, c.id, { status: "menunggu persetujuan" });
+    await expect(ubahTugasAgen(r, g.id, { status: "dikerjakan" })).rejects.toThrow(
+      "Copy belum disetujui pemilik: kerjakan konten gambar setelah tugas copy disetujui",
+    );
+    expect((await r.tugas.get(g.id))!.status).toBe("antre");
+  });
+
+  it("copy disetujui atau dibatalkan, atau tanpa copy: boleh dikerjakan", async () => {
+    const p = await induk("dikerjakan");
+    const c1 = (await buatSubTugas(r, sub(p.id)))!;
+    const c2 = (await buatSubTugas(r, { ...sub(p.id), judul: "Sub 2" }))!;
+    const g = (await buatSubTugas(r, konten(p.id)))!;
+    await r.tugas.update(c1.id, { status: "disetujui" });
+    await r.tugas.update(c2.id, { status: "dibatalkan" });
+    expect((await ubahTugasAgen(r, g.id, { status: "dikerjakan" }))!.status).toBe("dikerjakan");
+
+    const q = await induk("dikerjakan");
+    const g2 = (await buatSubTugas(r, konten(q.id)))!;
+    expect((await ubahTugasAgen(r, g2.id, { status: "dikerjakan" }))!.status).toBe("dikerjakan");
+  });
+
+  it("copy di induk lain tidak menghalangi", async () => {
+    const p = await induk("dikerjakan");
+    const q = await induk("dikerjakan");
+    await buatSubTugas(r, sub(q.id));
+    const g = (await buatSubTugas(r, konten(p.id)))!;
+    expect((await ubahTugasAgen(r, g.id, { status: "dikerjakan" }))!.status).toBe("dikerjakan");
+  });
+});
+
 describe("ubah status / hasil", () => {
   it("agen dikerjakan → menunggu persetujuan: riwayat pelaku = peran tugas", async () => {
     const p = await induk("dikerjakan");
