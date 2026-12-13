@@ -240,6 +240,35 @@ describe("ConfigRepo", () => {
     expect(await repo.listKampanye()).toEqual([{ programId: "lain", metaCampaignId: "z", nama: "Z" }]);
   });
 
+  it("tambahKampanye menambah di akhir daftar program dan idempoten", async () => {
+    const other: Kampanye = { programId: "lain", metaCampaignId: "z", nama: "Z" };
+    await repo.setKampanye("lain", [other]);
+    await repo.setKampanye("sudan", [k1]);
+    await repo.tambahKampanye("sudan", { metaCampaignId: "c2", nama: "Dua" });
+    await repo.tambahKampanye("sudan", { metaCampaignId: "c2", nama: "Dua lagi" });
+    expect(await repo.listKampanye("sudan")).toEqual([k1, k2]);
+    expect(await repo.listKampanye("lain")).toEqual([other]);
+  });
+
+  it("tambahKampanye tanpa perubahan tidak menulis", async () => {
+    await repo.setKampanye("sudan", [k1]);
+    const write = vi.spyOn(gw, "writeRanges");
+    await repo.tambahKampanye("sudan", { metaCampaignId: "c1", nama: "Satu" });
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it("hapusKampanye menghapus satu kampanye program saja; yang tidak ada tidak menulis", async () => {
+    const other: Kampanye = { programId: "lain", metaCampaignId: "c2", nama: "Z" };
+    await repo.setKampanye("lain", [other]);
+    await repo.setKampanye("sudan", [k1, k2]);
+    await repo.hapusKampanye("sudan", "c2");
+    expect(await repo.listKampanye("sudan")).toEqual([k1]);
+    expect(await repo.listKampanye("lain")).toEqual([other]);
+    const write = vi.spyOn(gw, "writeRanges");
+    await repo.hapusKampanye("sudan", "c2");
+    expect(write).not.toHaveBeenCalled();
+  });
+
   it("appendLog dan recentLogs terbaru dulu", async () => {
     const base = {
       jenis: "manual" as const, programId: "sudan", tanggalMulai: "2026-12-01",

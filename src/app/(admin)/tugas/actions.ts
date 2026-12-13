@@ -29,8 +29,10 @@ async function pemilik(): Promise<boolean> {
   return isOwner(session?.user?.email, getEnv().OWNER_EMAIL);
 }
 
+type KerjaRepo = Repos & Awaited<ReturnType<typeof createKerjaRepo>>;
+
 /** Jalankan dengan repo; galat diubah jadi hasil aman (tanpa rahasia). */
-async function jalankan<T>(fn: (r: Repos) => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
+async function jalankan<T>(fn: (r: KerjaRepo) => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
   try {
     return await fn(await createKerjaRepo());
   } catch (e) {
@@ -83,7 +85,7 @@ export async function tolakKeputusanAction(id: string): Promise<ActionResult> {
  * diperiksa sebelumnya. Mengembalikan pesan galat bila pengarsipan gagal (status tugas tidak diubah),
  * atau null bila boleh lanjut.
  */
-async function arsipkanIklanDulu(r: Repos, id: string, ke: TugasStatus, catatan?: string): Promise<string | null> {
+async function arsipkanIklanDulu(r: KerjaRepo, id: string, ke: TugasStatus, catatan?: string): Promise<string | null> {
   if (ke !== "revisi" && ke !== "dibatalkan") return null;
   const t = await r.tugas.get(id);
   if (!t) return null;
@@ -101,7 +103,7 @@ async function arsipkanIklanDulu(r: Repos, id: string, ke: TugasStatus, catatan?
   for (const tugasId of sasaran) {
     const [tg, ak] = await Promise.all([r.tugas.get(tugasId), r.aksi.getByTugas(tugasId)]);
     if (tg && ak?.status === "selesai" && tg.status === "menunggu persetujuan") {
-      const tombol = tg.jenis === "iklan baru" ? "Tayangkan" : "Setujui & jalankan";
+      const tombol = tg.jenis === "iklan baru" || tg.jenis === "kampanye baru" ? "Tayangkan" : "Setujui & jalankan";
       throw new AlurTidakBoleh(
         `Aksi untuk "${tg.judul}" sudah dijalankan di Meta, tetapi tugasnya belum tuntas. Tekan ${tombol} untuk menuntaskan tugas dulu, baru revisi atau batalkan.`,
       );

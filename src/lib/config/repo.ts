@@ -193,6 +193,21 @@ export class ConfigRepo {
     ]);
   }
 
+  /** Kampanye yang dibuat Difund masuk daftar program; idempoten (ID yang sudah ada tidak ditambah lagi). */
+  async tambahKampanye(programId: string, k: { metaCampaignId: string; nama: string }): Promise<void> {
+    const ada = await this.listKampanye(programId);
+    if (ada.some((x) => x.metaCampaignId === k.metaCampaignId)) return;
+    await this.setKampanye(programId, [...ada, { programId, ...k }]);
+  }
+
+  /** Hapus satu kampanye dari daftar program; tidak menulis bila ID itu tidak ada. */
+  async hapusKampanye(programId: string, metaCampaignId: string): Promise<void> {
+    const ada = await this.listKampanye(programId);
+    const sisa = ada.filter((x) => x.metaCampaignId !== metaCampaignId);
+    if (sisa.length === ada.length) return;
+    await this.setKampanye(programId, sisa);
+  }
+
   async appendLog(entries: LogEntry[]): Promise<void> {
     if (entries.length === 0) return;
     await this.gw.appendRows(
