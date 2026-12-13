@@ -173,7 +173,7 @@ Dipakai bila prompt sesi berbunyi "jalankan bagian Pekerja". Urutannya: Memprose
    - \`kutipan\` pendek dari ringkasan rapat (maks 1000 karakter);
    - \`laporanId\` bila rapat membahas laporan tertentu (cari dengan \`GET /api/agen/laporan?program=<id>&status=siap dibahas\`);
    - \`rencana\`: 1–6 tugas tingkat atas, tiap item \`{ jenis, peran, judul }\` dengan judul 1–160 karakter, biasanya satu tugas \`umum\` berperan \`strategi\`. Tugas \`konten gambar\` untuk keputusan yang butuh gambar dibuat lewat sub-tugas dari tugas \`umum\` itu, bukan di \`rencana\`.
-4. Jenis tugas: \`umum\`, \`brief\`, \`copy\`, \`konten gambar\`, \`storyboard video\`, \`iklan baru\`, \`jeda iklan\`, \`ubah anggaran\`, \`ubah target\`, \`web\`. Peran: \`analis\`, \`strategi\`, \`copywriter\`, \`desainer\`, \`video editor\`, \`pengelola iklan\`, \`developer\`.
+4. Jenis tugas: \`umum\`, \`brief\`, \`copy\`, \`konten gambar\`, \`storyboard video\`, \`iklan baru\`, \`kampanye baru\`, \`jeda iklan\`, \`ubah anggaran\`, \`ubah target\`, \`web\`. Peran: \`analis\`, \`strategi\`, \`copywriter\`, \`desainer\`, \`video editor\`, \`pengelola iklan\`, \`developer\`.
 5. Keputusan yang kamu kirim berstatus \`usulan\`. Pemilik yang mengonfirmasinya di Difund, dan saat itu tugas dalam \`rencana\` dibuat.
 6. Tanpa konektor Meetings: lewati bagian ini dan sebut di akhir sesi.
 

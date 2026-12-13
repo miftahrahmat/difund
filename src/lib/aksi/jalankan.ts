@@ -291,6 +291,8 @@ export async function jalankanAksi(d: DepsMeta, tugasId: string): Promise<AksiMe
   if (k.aksi.jenis === "iklan baru") {
     throw new AlurTidakBoleh("Iklan baru dijalankan lewat Siapkan di Meta lalu Tayangkan");
   }
+  // Sementara: Task 4 menggantinya dengan Siapkan dan Tayangkan kampanye baru.
+  if (k.aksi.jenis === "kampanye baru") throw new AlurTidakBoleh("Belum didukung");
   if (k.aksi.status === "selesai") return setujuiTugas(d, k.tugas, k.aksi);
   if (!bolehMulai(k.aksi)) throw new AlurTidakBoleh("Aksi ini sudah tidak bisa dijalankan");
   return eksekusi(d, k, async () => {

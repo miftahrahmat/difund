@@ -141,8 +141,8 @@ describe("parseAksiAgen ubah target", () => {
 describe("parseAksiAgen jeda iklan", () => {
   const jeda = { level: "ad", targetId: "999", alasan: "Frekuensi tinggi" };
   it("sah", () => {
-    expect(parseAksiAgen("jeda iklan", jeda)).toEqual({ ok: true, data: jeda });
-    expect(parseAksiAgen("jeda iklan", { ...jeda, targetId: 999 })).toEqual({ ok: true, data: jeda });
+    expect(parseAksiAgen("jeda iklan", jeda)).toEqual({ ok: true, data: { ...jeda, nyalakan: false } });
+    expect(parseAksiAgen("jeda iklan", { ...jeda, targetId: 999 })).toEqual({ ok: true, data: { ...jeda, nyalakan: false } });
   });
   it("level, targetId digit, alasan 1–1000", () => {
     expect(galat(parseAksiAgen("jeda iklan", { ...jeda, level: "akun" }))).toBe("Level harus campaign, adset, atau ad");
@@ -174,5 +174,52 @@ describe("parseAksiAgen ubah anggaran", () => {
     expect(galat(parseAksiAgen("ubah anggaran", { ...ang, alasan: "telp 0812-3456-7890" }))).toBe(
       "Isi tidak boleh memuat email atau nomor telepon",
     );
+  });
+});
+
+describe("parseAksiAgen kampanye baru", () => {
+  const sah = {
+    kampanye: { nama: "SS · Uji", anggaranHarian: 300000, acuanAdsetId: "1203", alasan: "CPR Rp24.800" },
+    adset: [{ nama: "SS · Luas", umurMin: 25, umurMaks: 54 }],
+    iklan: [
+      { kontenTugasId: "tgs_a", versi: 2, namaIklan: "SS · A · v2" },
+      { kontenTugasId: "tgs_b", versi: 1, namaIklan: "SS · B · v1" },
+    ],
+  };
+  it("sah; bawaan gender semua, penempatan otomatis, cta LEARN_MORE, urlTujuan ''", () => {
+    expect(parseAksiAgen("kampanye baru", sah)).toEqual({
+      ok: true,
+      data: {
+        kampanye: sah.kampanye,
+        adset: [{ nama: "SS · Luas", umurMin: 25, umurMaks: 54, gender: "semua", penempatan: "otomatis" }],
+        iklan: sah.iklan.map((i) => ({ ...i, cta: "LEARN_MORE" })),
+        urlTujuan: "",
+      },
+    });
+  });
+  it.each([
+    [{ ...sah, adset: [] }, "Minimal 1 ad set"],
+    [{ ...sah, adset: Array(4).fill(sah.adset[0]) }, "Maksimal 3 ad set"],
+    [{ ...sah, iklan: [sah.iklan[0]] }, "Minimal 2 iklan"],
+    [{ ...sah, iklan: Array(7).fill(sah.iklan[0]) }, "Maksimal 6 iklan"],
+    [{ ...sah, iklan: [sah.iklan[0], sah.iklan[0]] }, "Konten iklan tidak boleh ganda"],
+    [
+      { ...sah, kampanye: { ...sah.kampanye, anggaranHarian: 99000 }, adset: [sah.adset[0], sah.adset[0]] },
+      "Anggaran harian kampanye minimal Rp 50.000 per ad set",
+    ],
+    [{ ...sah, kampanye: { ...sah.kampanye, alasan: "hubungi 081234567890" } }, "Isi tidak boleh memuat email atau nomor telepon"],
+    [{ ...sah, adset: [{ ...sah.adset[0], nama: "hubungi 081234567890" }] }, "Isi tidak boleh memuat email atau nomor telepon"],
+    [{ ...sah, kampanye: { ...sah.kampanye, nama: "a@b.com" } }, "Isi tidak boleh memuat email atau nomor telepon"],
+    [{ ...sah, iklan: [{ ...sah.iklan[0], namaIklan: "081234567890" }, sah.iklan[1]] }, "Isi tidak boleh memuat email atau nomor telepon"],
+  ])("menolak %#", (raw, pesan) => {
+    expect(parseAksiAgen("kampanye baru", raw)).toEqual({ ok: false, error: pesan });
+  });
+});
+
+describe("parseAksiAgen jeda iklan nyalakan", () => {
+  const jeda = { level: "ad", targetId: "123", alasan: "CPR tinggi" };
+  it("menerima nyalakan: true; bawaan false", () => {
+    expect(parseAksiAgen("jeda iklan", { ...jeda, nyalakan: true })).toMatchObject({ ok: true, data: { nyalakan: true } });
+    expect(parseAksiAgen("jeda iklan", jeda)).toMatchObject({ ok: true, data: { nyalakan: false } });
   });
 });

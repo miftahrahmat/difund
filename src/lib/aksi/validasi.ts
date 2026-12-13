@@ -173,6 +173,8 @@ export async function validasiAksi(
     (await d.config.listKampanye(program.id)).map((k) => k.metaCampaignId.trim()).filter((id) => id !== ""),
   );
 
+  // Sementara: Task 3 menggantinya dengan validasi kampanye baru.
+  if (tugas.jenis === "kampanye baru") throw new AksiDitolak("Belum didukung");
   if (tugas.jenis === "iklan baru") return validasiIklanBaru(d, program, kampanye, rincian as RincianIklanBaru);
   if (tugas.jenis === "ubah anggaran") return validasiAnggaran(d, program, kampanye, rincian as RincianAnggaran);
   if (tugas.jenis === "ubah target") return validasiTarget(d, kampanye, rincian as RincianTarget);

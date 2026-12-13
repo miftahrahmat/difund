@@ -181,7 +181,7 @@ describe("POST /api/agen/tugas/[id]/aksi", () => {
     const t = await tugas("jeda iklan", "antre");
     const res = await POST(post(t.id, { level: "ad", targetId: "888", alasan: "CPA tinggi" }), params(t.id));
     expect(res.status).toBe(201);
-    expect((await res.json()).aksi.rincian).toEqual({ level: "ad", targetId: "888", alasan: "CPA tinggi" });
+    expect((await res.json()).aksi.rincian).toEqual({ level: "ad", targetId: "888", alasan: "CPA tinggi", nyalakan: false });
     expect(semuaGetKeMeta()).toBe(true);
   });
   it("409 bila aksi lama disiapkan atau diproses", async () => {

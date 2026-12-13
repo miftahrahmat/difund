@@ -45,6 +45,8 @@ type KartuMetaIsi =
       pratinjau: { feed?: string; story?: string };
       galat: string[];
     }
+  // Sementara: Task 5 mengganti bentuk ini dengan kartu kampanye baru yang lengkap.
+  | { jenis: "kampanye baru"; aksi: AksiMeta | null; galat: string[] }
   | { jenis: "jeda iklan"; aksi: AksiMeta | null; target: { nama: string; status: string } | null; galat: string[] }
   | {
       jenis: "ubah anggaran";
@@ -233,7 +235,8 @@ export async function susunKartuMeta(d: DepsKartu, tugas: Tugas, program: Progra
   const galat: string[] = [];
   const aksi = await coba(galat, () => d.aksi.getByTugas(tugas.id));
   let kartu: KartuMetaIsi;
-  if (tugas.jenis === "iklan baru") kartu = await kartuIklanBaru(d, aksi, program);
+  if (tugas.jenis === "kampanye baru") kartu = { jenis: "kampanye baru", aksi, galat: ["Belum didukung"] };
+  else if (tugas.jenis === "iklan baru") kartu = await kartuIklanBaru(d, aksi, program);
   else if (tugas.jenis === "jeda iklan") kartu = await kartuJeda(d, aksi);
   else if (tugas.jenis === "ubah target") kartu = await kartuTarget(d, aksi);
   else kartu = await kartuAnggaran(d, aksi, program);
