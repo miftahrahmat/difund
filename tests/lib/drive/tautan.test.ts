@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { resetEnvCacheForTests } from "../../../src/lib/env";
-import { buatTautanBerkas, periksaTanda } from "../../../src/lib/drive/tautan";
+import { buatTautanBerkas, buatTautanFotoWeb, periksaTanda, periksaTandaFotoWeb } from "../../../src/lib/drive/tautan";
 
 const NOW = 1_000_000_000_000;
 beforeEach(() => {
@@ -52,5 +52,19 @@ describe("tautan berkas bertanda", () => {
     expect(periksaTanda("abc", "abc", sig, NOW)).toBe(false);
     expect(periksaTanda("abc", exp, sig.slice(0, 10), NOW)).toBe(false);
     expect(periksaTanda("abc", exp, "", NOW)).toBe(false);
+  });
+});
+
+describe("tautan foto web bertanda", () => {
+  const src = "https://amalsholeh-s3.imgix.net/content/Abc.jpg";
+  it("berlaku untuk alamat yang sama, tidak untuk alamat lain atau sebagai tanda berkas Drive", () => {
+    const u = new URL(buatTautanFotoWeb(src, NOW));
+    expect(u.pathname).toBe("/api/berkas/web");
+    expect(u.searchParams.get("u")).toBe(src);
+    const exp = u.searchParams.get("exp")!;
+    const sig = u.searchParams.get("sig")!;
+    expect(periksaTandaFotoWeb(src, exp, sig, NOW)).toBe(true);
+    expect(periksaTandaFotoWeb(src.replace("Abc", "Abd"), exp, sig, NOW)).toBe(false);
+    expect(periksaTanda(src, exp, sig, NOW)).toBe(false);
   });
 });

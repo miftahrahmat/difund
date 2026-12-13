@@ -5,6 +5,8 @@ export type HalamanProgram = {
   danaTersedia: string;
   mitra: string;
   cerita: string;
+  /** Foto kegiatan di halaman program (CDN konten amalsholeh), alamat asli tanpa parameter; cerita lebih dulu. */
+  foto: string[];
   diambil: string;
 };
 
@@ -87,6 +89,24 @@ function ceritaDariUtama(html: string): string {
   return paragraf(blok.slice(0, Math.min(...batas))).join("\n");
 }
 
+const FOTO_RE = /https:\/\/amalsholeh-s3\.imgix\.net\/content\/[A-Za-z0-9_-]+\.(?:jpe?g|png|webp)/gi;
+const MAKS_FOTO = 20;
+
+/**
+ * Foto konten dari HTML halaman program (juga yang ada di dalam JSON ber-escape). Sampul dan avatar
+ * tidak diambil: sampul biasanya poster bertulisan, avatar foto profil. Gambar dari host lain dilewati.
+ */
+export function fotoDariHtml(...html: (string | null)[]): string[] {
+  const hasil: string[] = [];
+  for (const h of html) {
+    for (const m of (h ?? "").matchAll(FOTO_RE)) {
+      if (!hasil.includes(m[0])) hasil.push(m[0]);
+      if (hasil.length >= MAKS_FOTO) return hasil;
+    }
+  }
+  return hasil;
+}
+
 export function uraiHalaman(
   htmlUtama: string,
   htmlCerita: string | null,
@@ -115,7 +135,7 @@ export function uraiHalaman(
   cerita = cerita.slice(0, MAKS_CERITA);
   if (/[\uD800-\uDBFF]$/.test(cerita)) cerita = cerita.slice(0, -1);
 
-  return { url, judul, tagline, danaTersedia, mitra, cerita };
+  return { url, judul, tagline, danaTersedia, mitra, cerita, foto: fotoDariHtml(htmlCerita, htmlUtama) };
 }
 
 type Hasil = { halaman: HalamanProgram | null; galat: string };
