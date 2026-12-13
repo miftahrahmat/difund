@@ -1,11 +1,25 @@
 import { describe, expect, it } from "vitest";
 import { PANDUAN } from "../../../src/lib/agen/panduan";
+import { parseAksiAgen } from "../../../src/lib/aksi/schema";
+import { parseUsulan } from "../../../src/lib/aksi/usulan";
 import { parseLaporanBaru } from "../../../src/lib/laporan/schema";
+import { parsePermintaanPerubahan } from "../../../src/lib/perubahan/jalankan";
 import { parseKeputusanAgen, parseSubTugasAgen } from "../../../src/lib/tugas/schema";
 import { JENIS_TUGAS, PERAN } from "../../../src/lib/tugas/types";
 
 const blokJson = (judul: string) =>
   JSON.parse(PANDUAN.split(judul)[1].split("```json")[1].split("```")[0]);
+
+/** Blok JSON berisi satu objek per baris (seperti contoh body aksi). */
+const barisJson = (judul: string): unknown[] =>
+  PANDUAN.split(judul)[1]
+    .split("```json")[1]
+    .split("```")[0]
+    .trim()
+    .split("\n")
+    .map((b) => JSON.parse(b));
+
+const bagian = (judul: string) => PANDUAN.split(judul)[1].split("\n## ")[0];
 
 describe("PANDUAN", () => {
   it("memuat bagian wajib", () => {
@@ -76,7 +90,7 @@ describe("PANDUAN", () => {
   });
   it("developer me-merge pull request hanya setelah tugas web disetujui", () => {
     expect(PANDUAN).toContain("## Merge tugas web yang disetujui");
-    expect(PANDUAN).toContain("lalu Merge tugas web yang disetujui, lalu Akhir sesi");
+    expect(PANDUAN).toContain("lalu Merge tugas web yang disetujui, lalu Memantau iklan, lalu Akhir sesi");
     const bagian = PANDUAN.split("## Merge tugas web yang disetujui")[1].split("\n## ")[0];
     expect(bagian).toContain("/api/agen/tugas?status=disetujui");
     expect(bagian).toContain("pulls/<nomor>/merge -f merge_method=merge");
@@ -199,5 +213,137 @@ describe("PANDUAN", () => {
     for (const t of ["**Semua kata di gambar dan teks iklan berasal dari copywriter.**", "diambil dari **Judul visual** varian itu", "tidak menulis kalimat baru", "varian copy yang dipakai, dan perubahan teks bila ada"]) {
       expect(PANDUAN).toContain(t);
     }
+  });
+
+  it("perubahan kecil langsung menggantikan larangan lama mengubah Meta", () => {
+    expect(PANDUAN).not.toContain("Agen tidak pernah mengubah Meta");
+    expect(PANDUAN).toContain("Jangan pernah menyalakan kembali");
+    const peran = bagian("## Peranmu");
+    for (const t of ["POST /api/agen/program/<id>/perubahan", "iklan aktif terakhir", "20%", "72 jam", "Agen boleh mengubah iklan langsung"]) {
+      expect(peran).toContain(t);
+    }
+  });
+  it("menyebut endpoint pemantauan, perubahan, dan usulan", () => {
+    for (const ep of [
+      "POST /api/agen/program/<id>/perubahan",
+      "GET /api/agen/program/<id>/perubahan?sejak=",
+      "POST /api/agen/program/<id>/usulan",
+      "GET /api/agen/program/<id>/pantau",
+      "POST /api/agen/program/<id>/pantau",
+    ]) {
+      expect(PANDUAN).toContain(ep);
+    }
+  });
+  it("urutan Pekerja memuat Memantau iklan sebelum Akhir sesi", () => {
+    expect(PANDUAN).toContain(
+      "Urutannya: Memproses rapat, lalu Mengerjakan tugas, lalu Merge tugas web yang disetujui, lalu Memantau iklan, lalu Akhir sesi.",
+    );
+    const i = (j: string) => PANDUAN.indexOf(j);
+    expect(i("## Merge tugas web yang disetujui")).toBeLessThan(i("## Memantau iklan"));
+    expect(i("## Memantau iklan")).toBeLessThan(i("## Akhir sesi"));
+  });
+  it("kampanye baru: susunan, anggaran, dan contoh body yang lolos skema", () => {
+    expect(PANDUAN).toContain("## Kampanye baru");
+    const k = bagian("## Kampanye baru");
+    for (const t of [
+      "minimal dua",
+      "50 hasil per pekan",
+      "CPR 30 hari program × 50 ÷ 7 × jumlah ad set",
+      "Rp 50.000",
+      "× 14",
+      "LEARN_MORE",
+      "2–4 iklan",
+      "Feed",
+      "jeda iklan",
+      "POST /api/agen/tugas/<id>/aksi",
+    ]) {
+      expect(k).toContain(t);
+    }
+    expect(parseAksiAgen("kampanye baru", blokJson("Contoh body kampanye baru")).ok).toBe(true);
+  });
+  it("mengerjakan tugas: satu konten gambar per varian copy lalu kampanye baru", () => {
+    const m = bagian("## Mengerjakan tugas");
+    expect(m).toContain("satu per varian copy");
+    expect(m).toContain("`kampanye baru`");
+    expect(m).toContain("minimal dua");
+  });
+  it("memantau iklan memuat semua angka aturan penilaian", () => {
+    expect(PANDUAN).toContain("## Memantau iklan");
+    const m = bagian("## Memantau iklan");
+    for (const t of [
+      "iklan aktif terakhir",
+      "20%",
+      "72 jam",
+      "kurang dari 3 hari",
+      "2× target CPR",
+      "1,2×",
+      "3× target CPR",
+      "1,5×",
+      "0,8×",
+      "minimal 10 hasil",
+      "90%",
+      "1,3×",
+      "3,5",
+      "30%",
+      "Jangan pernah menyalakan kembali",
+      "lebih hati-hati, tidak boleh lebih berani",
+    ]) {
+      expect(m).toContain(t);
+    }
+  });
+  it("memantau iklan: catatan data pantau", () => {
+    const m = bagian("## Memantau iklan");
+    for (const t of [
+      "terakhirDipantau",
+      "WIB",
+      "berakhir kemarin",
+      "sejakDibuat",
+      "36 bulan",
+      "0.0083",
+      "0,83%",
+      "effective_status",
+      "hasilMeta7",
+      "transaksi7",
+      "angka.h3.belanja",
+      "perubahanTerakhir",
+      "dibatalkan",
+    ]) {
+      expect(m).toContain(t);
+    }
+  });
+  it("memantau iklan: galat perubahan dan usulan", () => {
+    const m = bagian("## Memantau iklan");
+    for (const t of [
+      "Perubahan ini perlu persetujuan pemilik: kirim usulan <jenis>",
+      "403",
+      "409",
+      "502",
+      "satu per satu",
+      "\"nyalakan\": true",
+      "Usulan untuk objek ini masih menunggu",
+    ]) {
+      expect(m).toContain(t);
+    }
+  });
+  it("memantau iklan: keputusan pemantauan dan ringkasan", () => {
+    const m = bagian("## Memantau iklan");
+    expect(m).toContain("pemantauan-<yyyy-mm-dd>");
+    expect(m).toContain("Pemantauan iklan <tanggal>");
+    expect(m).toContain("Materi baru untuk <kampanye>");
+    expect(bagian("## Akhir sesi")).toContain("Pemantauan iklan");
+  });
+  it("contoh body pemantauan lolos skema perubahan, usulan, dan keputusan", () => {
+    const [jeda, anggaran, usulanJeda, usulanNyala, keputusan] = barisJson("Contoh body pemantauan") as Record<string, unknown>[];
+    expect(parsePermintaanPerubahan(jeda).ok).toBe(true);
+    expect(parsePermintaanPerubahan(anggaran).ok).toBe(true);
+    for (const u of [usulanJeda, usulanNyala]) {
+      const p = parseUsulan(u);
+      expect(p.ok).toBe(true);
+      if (p.ok) expect(parseAksiAgen(p.data.jenis, p.data.aksi).ok).toBe(true);
+    }
+    expect((usulanNyala.aksi as Record<string, unknown>).nyalakan).toBe(true);
+    expect(parseKeputusanAgen(keputusan).ok).toBe(true);
+    expect(String(keputusan.rapatId)).toMatch(/^pemantauan-\d{4}-\d{2}-\d{2}$/);
+    expect(String(keputusan.rapatJudul)).toMatch(/^Pemantauan iklan /);
   });
 });
