@@ -57,7 +57,8 @@ type LetakGelembung = { x: number; bawah: number; z: number; lebar: number; ting
  * dari dinding kiri dan yang lain ikut bergeser supaya tidak bertumpuk.
  * Strategi duduk di ujung kiri meja rapat; gelembungnya di kanannya, di bawah papan tugas, dan seluruhnya
  * di kanan dinding kaca (x 680): gelembung yang memotong kaca tampak di balik kaca (berwarna dan tergaris).
- * Dua gelembung garasi dijauhkan dari dinding kiri (terpotong tiang) dan dari satu sama lain.
+ * Dua gelembung studio iklan & web (lantai 1) di atas mejanya, dijauhkan dari dinding kiri (terpotong tiang)
+ * dan dari dinding kaca (x 470).
  */
 const GELEMBUNG_KERJA: Record<Peran, LetakGelembung> = {
   analis: { x: 22, bawah: 374, z: -120, lebar: 144 },
@@ -65,8 +66,8 @@ const GELEMBUNG_KERJA: Record<Peran, LetakGelembung> = {
   desainer: { x: 338, bawah: 374, z: -120, lebar: 144 },
   "video editor": { x: 494, bawah: 374, z: -120, lebar: 144 },
   strategi: { x: 760, bawah: 476, z: -140, lebar: 228, tinggi: 104, samping: 24 },
-  "pengelola iklan": { x: 248, bawah: 650, z: -40, lebar: 196 },
-  developer: { x: 28, bawah: 650, z: -40, lebar: 180 },
+  "pengelola iklan": { x: 252, bawah: 648, z: -120, lebar: 196 },
+  developer: { x: 24, bawah: 648, z: -120, lebar: 190 },
 };
 /**
  * Gelembung pemilik di atas kepalanya di pojok Kopi Difund. Harus tetap di bawah balok atap (y 0–14):

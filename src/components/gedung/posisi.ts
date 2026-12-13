@@ -1,10 +1,10 @@
 /**
  * Titik karakter di adegan Gedung Difund. Koordinat di ruang akar 3D (1000×758, sama dengan mockup),
  * titik = kaki karakter (tengah bawah). Semua angka diturunkan dari konstanta pemandangan di `latar.ts`.
- * Semua tokoh duduk: di meja kerja, di ruang rapat, di garasi, di balkon, dan pemilik di Kopi Difund.
+ * Semua tokoh duduk: di meja kerja, di ruang rapat, di studio iklan & web, di balkon, dan pemilik di Kopi Difund.
  */
 import type { Peran } from "../../lib/tugas/types";
-import { DUDUK_BALKON, KURSI_DEVELOPER, KURSI_GARASI, KURSI_KOPI, KURSI_MEJA, KURSI_RAPAT, type Titik3D } from "./latar";
+import { DUDUK_BALKON, KURSI_KOPI, KURSI_MEJA, KURSI_RAPAT, KURSI_STUDIO, type Titik3D } from "./latar";
 
 export type Titik = Titik3D;
 
@@ -14,8 +14,8 @@ export const POSISI: Record<Peran, { kerja: Titik; balkon: Titik }> = {
   copywriter: { kerja: KURSI_MEJA[1], balkon: DUDUK_BALKON[2] },
   desainer: { kerja: KURSI_MEJA[2], balkon: DUDUK_BALKON[3] },
   "video editor": { kerja: KURSI_MEJA[3], balkon: DUDUK_BALKON[4] },
-  "pengelola iklan": { kerja: KURSI_GARASI, balkon: DUDUK_BALKON[5] },
-  developer: { kerja: KURSI_DEVELOPER, balkon: DUDUK_BALKON[6] },
+  "pengelola iklan": { kerja: KURSI_STUDIO[1], balkon: DUDUK_BALKON[5] },
+  developer: { kerja: KURSI_STUDIO[0], balkon: DUDUK_BALKON[6] },
 };
 
 /** Pemilik duduk di pojok Kopi Difund. */

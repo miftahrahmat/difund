@@ -3,7 +3,7 @@ import { putaranBerikutnya } from "../tugas/putaran";
 import { statusAktif } from "../tugas/status";
 import { PERAN, type Keputusan, type Peran, type Riwayat, type Tugas } from "../tugas/types";
 
-export type Ruang = "balkon" | "meja" | "rapat" | "garasi";
+export type Ruang = "balkon" | "meja" | "rapat" | "studio";
 
 export const RUANG_KERJA: Record<Peran, Exclude<Ruang, "balkon">> = {
   analis: "meja",
@@ -11,8 +11,8 @@ export const RUANG_KERJA: Record<Peran, Exclude<Ruang, "balkon">> = {
   desainer: "meja",
   "video editor": "meja",
   strategi: "rapat",
-  "pengelola iklan": "garasi",
-  developer: "garasi",
+  "pengelola iklan": "studio",
+  developer: "studio",
 };
 
 export const LABEL_PERAN: Record<Peran, string> = {
@@ -29,7 +29,7 @@ export const LABEL_RUANG: Record<Ruang, string> = {
   balkon: "balkon",
   meja: "meja kerja",
   rapat: "ruang rapat",
-  garasi: "garasi",
+  studio: "studio iklan & web",
 };
 
 export type KeadaanAgen = {
@@ -242,7 +242,7 @@ export function susunGedung(d: Data, now: Date): Gedung {
   }).length;
   const balkon = agen.filter((a) => a.ruang === "balkon").length;
   const bekerja = agen.filter((a) => a.ruang === "meja" || a.ruang === "rapat").length;
-  const diGarasi = agen.filter((a) => a.ruang === "garasi").length;
+  const diStudio = agen.filter((a) => a.ruang === "studio").length;
   return {
     agen,
     papan: susunPapanGedung(d),
@@ -250,7 +250,7 @@ export function susunGedung(d: Data, now: Date): Gedung {
     lantai: {
       l3: { judul: "Balkon & Kopi Difund", isi: `Santai: ${balkon} · menunggu kamu: ${mejaKamu.jumlah}` },
       l2: { judul: "Area kerja & rapat", isi: `Bekerja: ${bekerja} · selesai: ${selesai}` },
-      l1: { judul: "Garasi & ruang tamu", isi: `Bekerja di garasi: ${diGarasi}` },
+      l1: { judul: "Studio & ruang tamu", isi: `Bekerja di studio: ${diStudio}` },
     },
     ringkas: `${nAktif} tugas berjalan · putaran berikutnya ${p}`,
     aktivitas: susunAktivitas(d),

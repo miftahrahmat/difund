@@ -31,10 +31,11 @@ export const KURSI_RAPAT: Titik3D = { x: 722, y: 482, z: -200 };
 export const KURSI_KOPI: Titik3D = { x: 715, y: 210, z: -70 };
 /** Meja kopi kecil di sebelah kanan kursi pemilik: tengah daun meja (tumpukan kertas di atasnya). */
 export const MEJA_KOPI: Titik3D = { x: 776, y: 176, z: -72 };
-/** Kursi pengelola iklan di garasi, di sebelah motor. */
-export const KURSI_GARASI: Titik3D = { x: 400, y: 758, z: -110 };
-/** Kursi developer di garasi, di depan mobil. */
-export const KURSI_DEVELOPER: Titik3D = { x: 130, y: 758, z: -110 };
+/** Meja studio iklan & web di lantai 1 (developer, pengelola iklan), sama seperti meja lantai 2. */
+export const MEJA_STUDIO_X = [40, 270] as const;
+/** Meja lantai 1 lebih rendah 274 (lantai 758 vs 484). */
+const TURUN_L1 = LANTAI_Y.l1 - LANTAI_Y.l2;
+export const KURSI_STUDIO: readonly Titik3D[] = MEJA_STUDIO_X.map((x) => ({ x: x + 66, y: 482 + TURUN_L1, z: -190 }));
 /**
  * Tempat duduk di balkon, dari kiri ke kanan: dua kursi dan dua beanbag di kiri tiang atap depan,
  * tiga di bangku di kanannya. Berjarak ≥ 70. Tiang (x 326–340, z 6) tampak bergeser ke kanan
@@ -55,28 +56,28 @@ export const KURSI_BALKON: readonly Titik3D[] = DUDUK_BALKON.slice(0, 2);
 /** Bingkai papan tugas kosong di dinding ruang rapat (isi digambar di atasnya, mis. z −266). */
 export const PAPAN_TUGAS = { x: 706, y: 262, z: -267, w: 288, h: 110 } as const;
 
-/** Bidang satu meja kerja (daun meja, panel depan, kaki, laptop) dengan sisi kiri di x. */
-function meja(x: number): Bidang[] {
+/** Bidang satu meja kerja (daun meja, panel depan, kaki, laptop) dengan sisi kiri di x, turun `dy` dari lantai 2. */
+function meja(x: number, dy = 0): Bidang[] {
   const w = LEBAR_MEJA;
   const kaki = (kx: number): Bidang[] => [
-    { w: 6, h: 6, t: `translate3d(${kx}px, 437px, -114px) rotateX(-90deg)`, bg: "#52525b" },
-    { w: 6, h: 47, t: `translate3d(${kx}px, 437px, -114px)`, bg: "#3f3f46" },
-    { w: 6, h: 47, t: `translate3d(${kx}px, 437px, -114px) rotateY(90deg)`, bg: "#27272a" },
-    { w: 6, h: 47, t: `translate3d(${kx + 6}px, 437px, -114px) rotateY(90deg)`, bg: "#27272a" },
+    { w: 6, h: 6, t: `translate3d(${kx}px, ${437 + dy}px, -114px) rotateX(-90deg)`, bg: "#52525b" },
+    { w: 6, h: 47, t: `translate3d(${kx}px, ${437 + dy}px, -114px)`, bg: "#3f3f46" },
+    { w: 6, h: 47, t: `translate3d(${kx}px, ${437 + dy}px, -114px) rotateY(90deg)`, bg: "#27272a" },
+    { w: 6, h: 47, t: `translate3d(${kx + 6}px, ${437 + dy}px, -114px) rotateY(90deg)`, bg: "#27272a" },
   ];
   const lx = x + w - 54;
   return [
-    { w, h: 60, t: `translate3d(${x}px, 430px, -110px) rotateX(-90deg)`, bg: "#e9d5b5" },
-    { w, h: 7, t: `translate3d(${x}px, 430px, -110px)`, bg: "#cfae84" },
-    { w: 60, h: 7, t: `translate3d(${x}px, 430px, -110px) rotateY(90deg)`, bg: "#b8946a" },
-    { w: 60, h: 7, t: `translate3d(${x + w}px, 430px, -110px) rotateY(90deg)`, bg: "#b8946a" },
-    { w: w - 8, h: 20, t: `translate3d(${x + 4}px, 437px, -112px)`, bg: "#b8946a" },
+    { w, h: 60, t: `translate3d(${x}px, ${430 + dy}px, -110px) rotateX(-90deg)`, bg: "#e9d5b5" },
+    { w, h: 7, t: `translate3d(${x}px, ${430 + dy}px, -110px)`, bg: "#cfae84" },
+    { w: 60, h: 7, t: `translate3d(${x}px, ${430 + dy}px, -110px) rotateY(90deg)`, bg: "#b8946a" },
+    { w: 60, h: 7, t: `translate3d(${x + w}px, ${430 + dy}px, -110px) rotateY(90deg)`, bg: "#b8946a" },
+    { w: w - 8, h: 20, t: `translate3d(${x + 4}px, ${437 + dy}px, -112px)`, bg: "#b8946a" },
     ...kaki(x + 6),
     ...kaki(x + w - 12),
-    { w: 40, h: 4, t: `translate3d(${lx}px, 408px, -150px) rotateX(-90deg)`, bg: "#a1a1aa" },
-    { w: 40, h: 22, t: `translate3d(${lx}px, 408px, -150px)`, bg: "#d4d4d8" },
-    { w: 4, h: 22, t: `translate3d(${lx}px, 408px, -150px) rotateY(90deg)`, bg: "#a1a1aa" },
-    { w: 4, h: 22, t: `translate3d(${lx + 40}px, 408px, -150px) rotateY(90deg)`, bg: "#a1a1aa" },
+    { w: 40, h: 4, t: `translate3d(${lx}px, ${408 + dy}px, -150px) rotateX(-90deg)`, bg: "#a1a1aa" },
+    { w: 40, h: 22, t: `translate3d(${lx}px, ${408 + dy}px, -150px)`, bg: "#d4d4d8" },
+    { w: 4, h: 22, t: `translate3d(${lx}px, ${408 + dy}px, -150px) rotateY(90deg)`, bg: "#a1a1aa" },
+    { w: 4, h: 22, t: `translate3d(${lx + 40}px, ${408 + dy}px, -150px) rotateY(90deg)`, bg: "#a1a1aa" },
   ];
 }
 
@@ -104,14 +105,12 @@ const BIDANG_MOCKUP: Bidang[] = [
   { w: 2000, h: 70, t: "translate3d(-500px, 757.4px, 360px) rotateX(-90deg)", bg: "#52525b" },
   { w: 2000, h: 6, t: "translate3d(-500px, 757.3px, 330px) rotateX(-90deg)", bg: "repeating-linear-gradient(90deg, #f5f5f4 0 40px, transparent 40px 80px)" },
   { w: 1028, h: 40, t: "translate3d(-14px, 757.6px, 40px) rotateX(-90deg)", bg: "#e7e5e4" },
-  // Lantai 1: garasi dan ruang tamu
+  // Lantai 1: studio iklan & web dan ruang tamu
   { w: 1000, h: 250, t: "translate3d(0px, 508px, -270px)", bg: "#f3ead9" },
   { w: 1000, h: 270, t: "translate3d(0px, 758px, 0px) rotateX(-90deg)", bg: "#e2cfae" },
   { w: 270, h: 250, t: "translate3d(0px, 508px, 0px) rotateY(90deg)", bg: "#e7e0d2" },
   { w: 270, h: 250, t: "translate3d(1000px, 508px, 0px) rotateY(90deg)", bg: "#ddd3c1" },
   { w: 1000, h: 270, t: "translate3d(0px, 508px, 0px) rotateX(-90deg)", bg: "#efe9df" },
-  { w: 470, h: 270, t: "translate3d(0px, 757.5px, 0px) rotateX(-90deg)", bg: "#cfcac4" },
-  { w: 470, h: 250, t: "translate3d(0px, 508px, -269px)", bg: "#bdb7b0" },
   { w: 270, h: 250, t: "translate3d(470px, 508px, 0px) rotateY(90deg)", bg: "rgba(186, 215, 233, 0.3)", gaya: { borderLeft: "6px solid #27272a", borderRight: "6px solid #27272a", boxSizing: "border-box" } },
   { w: 200, h: 250, t: "translate3d(640px, 508px, -268px)", bg: "#b07a52" },
   { w: 40, h: 10, t: "translate3d(80px, 509px, -120px) rotateX(-90deg)", bg: "#fde68a", gaya: { borderRadius: "6px", boxShadow: "0 0 22px 8px rgba(253,230,138,0.65)" } },
@@ -226,4 +225,8 @@ const BIDANG_MOCKUP: Bidang[] = [
   { w: 60, h: 80, t: "translate3d(980px, 130px, -190px) rotateY(90deg)", bg: "#d6d3d1" },
 ];
 
-export const BIDANG: Bidang[] = [...BIDANG_MOCKUP, ...MEJA_X.flatMap(meja)];
+export const BIDANG: Bidang[] = [
+  ...BIDANG_MOCKUP,
+  ...MEJA_X.flatMap((x) => meja(x)),
+  ...MEJA_STUDIO_X.flatMap((x) => meja(x, TURUN_L1)),
+];
