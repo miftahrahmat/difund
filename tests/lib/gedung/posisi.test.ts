@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { POSISI, POSISI_PEMILIK, harusSegarkan, poseDi } from "../../../src/components/gedung/posisi";
+import { KURSI_BALKON, KURSI_KOPI, LANTAI_Y } from "../../../src/components/gedung/latar";
+import { POSISI, POSISI_PEMILIK, harusSegarkan } from "../../../src/components/gedung/posisi";
 import { PERAN } from "../../../src/lib/tugas/types";
-
-const RUANG = ["balkon", "meja", "rapat", "garasi"] as const;
 
 describe("posisi gedung", () => {
   it("POSISI punya kerja dan balkon untuk ketujuh peran", () => {
@@ -36,15 +35,22 @@ describe("posisi gedung", () => {
     }
   });
 
-  it("poseDi: duduk hanya untuk ruang meja", () => {
-    for (const p of ["analis", "copywriter", "desainer", "video editor"] as const) {
-      expect(poseDi(p, "meja")).toBe("duduk");
-    }
+  it("semua titik duduk di lantainya (balkon, lantai 2, lantai 1) dan tidak di belakang tiang atap", () => {
+    const lantai = [LANTAI_Y.balkon, LANTAI_Y.l2, LANTAI_Y.l1];
     for (const p of PERAN) {
-      for (const r of RUANG.filter((r) => r !== "meja")) {
-        expect(poseDi(p, r)).toBe("berdiri");
+      for (const t of [POSISI[p].kerja, POSISI[p].balkon]) {
+        expect(lantai.some((y) => t.y <= y && t.y >= y - 4)).toBe(true);
       }
+      const b = POSISI[p].balkon;
+      expect(b.x < 296 || b.x > 370).toBe(true);
     }
+  });
+
+  it("pemilik duduk di kursi Kopi Difund; kursi balkon dipakai agen balkon", () => {
+    expect(POSISI_PEMILIK).toEqual(KURSI_KOPI);
+    expect(POSISI_PEMILIK.y).toBe(LANTAI_Y.balkon);
+    const balkon = PERAN.map((p) => POSISI[p].balkon);
+    for (const k of KURSI_BALKON) expect(balkon).toContainEqual(k);
   });
 
   it("harusSegarkan: false saat tersembunyi; false sebelum 30 detik; true saat terlihat dan ≥ 30 detik", () => {
