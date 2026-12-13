@@ -103,6 +103,15 @@ describe("GET /api/agen/program/[id]", () => {
     expect(JSON.stringify(j)).not.toContain("ACC-777");
     expect(daftarGambar).toHaveBeenCalledWith("fold1", 60);
   });
+  it("fotoWeb: foto halaman program jadi tautan bertanda Difund; alamat CDN tidak ikut di halaman", async () => {
+    const src = "https://amalsholeh-s3.imgix.net/content/Abc_1.jpg";
+    vi.mocked(bacaHalamanProgram).mockResolvedValue({ halaman: { judul: "J", foto: [src] } as never, galat: "" });
+    const j = await (await DETAIL(req(), ctx("A"))).json();
+    expect(j.halaman).toEqual({ judul: "J" });
+    expect(j.fotoWeb).toHaveLength(1);
+    expect(j.fotoWeb[0].nama).toBe("web-Abc_1.jpg");
+    expect(j.fotoWeb[0].url).toMatch(/^https:\/\/indit\.amalsholeh\.com\/api\/berkas\/web\?u=https%3A%2F%2Famalsholeh-s3/);
+  });
   it("Drive kurang izin: 200, foto kosong, logo.mitra tetap tautan", async () => {
     daftarGambar.mockRejectedValue(new IzinDriveKurang());
     const j = await (await DETAIL(req(), ctx("A"))).json();

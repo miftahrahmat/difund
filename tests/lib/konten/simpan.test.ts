@@ -69,6 +69,19 @@ describe("simpanKonten", () => {
       "Tugas sedang menunggu atau sudah selesai, tidak bisa diubah agen",
     );
   });
+  it("copy saudara belum disetujui: ditolak tanpa unggah; setelah disetujui berhasil", async () => {
+    const [c] = await r.tugas.createMany([
+      { keputusanId: "k", indukId: "", programId: "sudan", jenis: "copy", peran: "copywriter", judul: "C", isi: "", status: "menunggu persetujuan" },
+    ]);
+    const t = await tugas();
+    const f = fetchOk();
+    await expect(simpanKonten({ repos: r, drive, fetchImpl: f }, t.id, input())).rejects.toThrow(
+      "Copy belum disetujui pemilik",
+    );
+    expect(f).not.toHaveBeenCalled();
+    await r.tugas.update(c.id, { status: "disetujui" });
+    expect((await simpanKonten({ repos: r, drive, fetchImpl: f }, t.id, input()))!.versi).toBe(1);
+  });
   it("gambar kedua gagal: tidak ada unggah maupun append", async () => {
     const t = await tugas();
     const unggah = vi.spyOn(drive, "unggah");

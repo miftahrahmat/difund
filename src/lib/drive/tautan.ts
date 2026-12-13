@@ -27,6 +27,20 @@ export function periksaTanda(fileId: string, exp: string, sig: string, now: numb
   return timingSafeEqual(tanda(fileId, exp), Buffer.from(sig, "hex"));
 }
 
+/**
+ * Tautan bertanda ke foto halaman program di amalsholeh.com, lewat Difund (sesi agen hanya bisa membuka Difund).
+ * Tanda memakai kunci yang sama dengan berkas Drive, dengan awalan "web:" supaya tidak bisa dipertukarkan.
+ */
+export function buatTautanFotoWeb(src: string, now: number = Date.now()): string {
+  const exp = String((Math.floor(now / 1000 / JAM) + 2) * JAM);
+  const sig = tanda(`web:${src}`, exp).toString("hex");
+  return `${getEnv().DIFUND_URL}/api/berkas/web?u=${encodeURIComponent(src)}&exp=${exp}&sig=${sig}`;
+}
+
+export function periksaTandaFotoWeb(src: string, exp: string, sig: string, now: number = Date.now()): boolean {
+  return periksaTanda(`web:${src}`, exp, sig, now);
+}
+
 /** Logo Amalsholeh (aset statis Difund); tidak perlu tanda karena publik. */
 export function tautanLogoAmalsholeh(): string {
   return `${getEnv().DIFUND_URL}/aset/logo-amalsholeh.png`;

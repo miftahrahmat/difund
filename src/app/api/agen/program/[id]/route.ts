@@ -3,7 +3,8 @@ import { agentGuard } from "../../../../../lib/agen/auth";
 import { createSheetsContext } from "../../../../../lib/config/createRepo";
 import { slugProgram, urlHalamanProgram, urlTujuanProgram } from "../../../../../lib/config/slug";
 import { createGoogleDriveGateway } from "../../../../../lib/drive/gateway";
-import { buatTautanBerkas, tautanLogoAmalsholeh } from "../../../../../lib/drive/tautan";
+import { buatTautanBerkas, buatTautanFotoWeb, tautanLogoAmalsholeh } from "../../../../../lib/drive/tautan";
+import { namaFotoWeb } from "../../../../../lib/program/fotoWeb";
 import { bacaBiayaSejak, hitungBudget, type Budget } from "../../../../../lib/program/budget";
 import { bacaHalamanProgram, type HalamanProgram } from "../../../../../lib/program/halaman";
 import { webProgram } from "../../../../../lib/program/web";
@@ -72,6 +73,10 @@ export async function GET(request: Request, ctx: { params: Promise<{ id: string 
       mitra = null;
     }
 
+    // Foto halaman program dikirim terpisah sebagai tautan bertanda lewat Difund, bukan alamat CDN mentah.
+    const { foto: fotoHalaman = [], ...halaman } = hl.halaman ?? { foto: [] };
+    const fotoWeb = fotoHalaman.map((src) => ({ nama: namaFotoWeb(src), url: buatTautanFotoWeb(src) }));
+
     const iklanSiap = p.metaPageId !== "" && kampanye.length > 0;
     const iklan = {
       siap: iklanSiap,
@@ -103,10 +108,11 @@ export async function GET(request: Request, ctx: { params: Promise<{ id: string 
       budget: bg.budget,
       ...(bg.budgetGalat ? { budgetGalat: bg.budgetGalat } : {}),
       logo: { amalsholeh: tautanLogoAmalsholeh(), mitra },
-      halaman: hl.halaman,
+      halaman: hl.halaman ? halaman : null,
       halamanGalat: hl.galat,
       foto: ft.foto,
       fotoGalat: ft.fotoGalat,
+      fotoWeb,
       iklan,
       web: webProgram(urlTujuanProgram(p)),
     });

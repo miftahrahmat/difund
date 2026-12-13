@@ -184,12 +184,12 @@ Dipakai bila prompt sesi berbunyi "jalankan bagian Pekerja". Urutannya: Memprose
    - \`umum\` tanpa sub-tugas: buat sub-tugas dengan \`POST /api/agen/tugas\` (\`indukId\`, \`jenis\`, \`peran\`, \`judul\`, \`isi\`; maks 10 per induk), lalu \`PATCH\` induk ke \`dikerjakan\`. Sebelum mengirim ulang \`POST\` sub-tugas setelah respons 5xx, \`GET /api/agen/tugas/<id induk>\` dan jangan kirim bila \`judul\` yang sama sudah ada.
    - \`umum\` yang sudah punya sub-tugas: jangan pecah ulang. Kalau semua sub-tugas \`disetujui\` atau \`dibatalkan\` dan minimal satu \`disetujui\`, tulis ringkasan di \`hasil\` dan \`PATCH\` ke \`menunggu persetujuan\`. Bila semua sub-tugas \`dibatalkan\`, tulis catatan di \`hasil\` dan \`PATCH\` ke \`menunggu persetujuan\` agar pemilik yang memutuskan. Kalau belum, biarkan dan catat di ringkasan akhir sebagai "dilewati: menunggu sub-tugas".
    - \`umum\` berstatus \`revisi\`: baca \`catatanPemilik\`, sesuaikan atau tambah sub-tugas dalam batas 10 (jangan pernah menduplikasi \`judul\` sub-tugas yang sudah ada), lalu lanjutkan seperti butir di atas. \`hasil\` baru harus menjawab \`catatanPemilik\`; kalau perlu pekerjaan baru, tambahkan sub-tugas dulu.
-   - Sub-tugas boleh berjenis \`brief\`, \`copy\`, \`konten gambar\` (peran \`desainer\`), atau \`storyboard video\`; ditambah \`iklan baru\` (peran \`pengelola iklan\`) setelah sub-tugas \`konten gambar\`. Bila keputusan memerlukan gambar, buat sub-tugas \`konten gambar\` berperan \`desainer\` SETELAH sub-tugas \`brief\` dan \`copy\` dibuat, dan kerjakan di sesi yang sama begitu brief dan copy selesai. Bila keputusan memerlukan iklan baru, buat sub-tugas \`iklan baru\` (peran \`pengelola iklan\`) SETELAH sub-tugas \`konten gambar\`. Jeda iklan, ubah anggaran, dan ubah target bisa datang dari \`rencana\` keputusan atau kamu buat sebagai sub-tugas \`jeda iklan\`, \`ubah anggaran\`, atau \`ubah target\` (peran \`pengelola iklan\`); kerjakan dengan bagian "Menyiapkan aksi Meta". Bila keputusan menyangkut situs tujuan iklan (pixel, event konversi, halaman donasi, kecepatan halaman) dan \`web.repo\` program tidak \`null\` (lihat "Info program"), buat sub-tugas \`web\` berperan \`developer\`; bila \`web.repo\` \`null\`, jangan buat dan tulis di \`hasil\` induk bahwa situs itu belum punya repo di Difund. Saat menulis ringkasan akhir ke \`hasil\` induk, catatan kebutuhan gambar atau Meta tetap ditulis di \`hasil\` induk.
+   - Sub-tugas boleh berjenis \`brief\`, \`copy\`, \`konten gambar\` (peran \`desainer\`), atau \`storyboard video\`; ditambah \`iklan baru\` (peran \`pengelola iklan\`) setelah sub-tugas \`konten gambar\`. Bila keputusan memerlukan gambar, buat sub-tugas \`konten gambar\` berperan \`desainer\` SETELAH sub-tugas \`brief\` dan \`copy\` dibuat. Konten gambar baru dikerjakan setelah pemilik menyetujui sub-tugas \`copy\` di induk yang sama (Difund menolak 409 "Copy belum disetujui pemilik" sebelum itu); sampai saat itu biarkan \`antre\` dan sebut di akhir sesi sebagai "menunggu copy disetujui". Bila keputusan memerlukan iklan baru, buat sub-tugas \`iklan baru\` (peran \`pengelola iklan\`) SETELAH sub-tugas \`konten gambar\`. Jeda iklan, ubah anggaran, dan ubah target bisa datang dari \`rencana\` keputusan atau kamu buat sebagai sub-tugas \`jeda iklan\`, \`ubah anggaran\`, atau \`ubah target\` (peran \`pengelola iklan\`); kerjakan dengan bagian "Menyiapkan aksi Meta". Bila keputusan menyangkut situs tujuan iklan (pixel, event konversi, halaman donasi, kecepatan halaman) dan \`web.repo\` program tidak \`null\` (lihat "Info program"), buat sub-tugas \`web\` berperan \`developer\`; bila \`web.repo\` \`null\`, jangan buat dan tulis di \`hasil\` induk bahwa situs itu belum punya repo di Difund. Saat menulis ringkasan akhir ke \`hasil\` induk, catatan kebutuhan gambar atau Meta tetap ditulis di \`hasil\` induk.
    - \`brief\`, \`copy\`, \`storyboard video\` (baca bagian "Info program" lebih dulu untuk fakta program; berstatus \`antre\`, \`dikerjakan\` sisa sesi sebelumnya, atau \`revisi\`): ubah ke \`dikerjakan\` bila belum, tulis hasil dalam Markdown di \`hasil\` (maks 20000 karakter), lalu \`PATCH\` ke \`menunggu persetujuan\`. \`brief\` dan \`copy\` wajib mengikuti bagian "SOP copywriting" (hook, sudut emosi, dan cek sebelum kirim). Untuk \`revisi\`, baca \`catatanPemilik\` dan perbaiki \`hasil\`.
    - \`konten gambar\` (berstatus \`antre\`, \`dikerjakan\`, atau \`revisi\`): kerjakan dengan bagian "Mengerjakan konten gambar".
    - \`iklan baru\`, \`jeda iklan\`, \`ubah anggaran\`, \`ubah target\` (peran \`pengelola iklan\`): kerjakan dengan bagian "Menyiapkan aksi Meta".
    - \`web\` (peran \`developer\`, berstatus \`antre\`, \`dikerjakan\`, atau \`revisi\`): kerjakan dengan bagian "Mengerjakan tugas web".
-3. Sub-tugas (\`brief\`, \`copy\`, \`konten gambar\`, \`storyboard video\`) yang kamu buat di sesi ini kerjakan langsung di sesi yang sama, sebelum pindah ke tugas berikutnya. Setelah daftar selesai, ulangi langkah 1 satu kali dan proses tugas baru yang muncul (hanya sekali).
+3. Sub-tugas (\`brief\`, \`copy\`, \`storyboard video\`) yang kamu buat di sesi ini kerjakan langsung di sesi yang sama, sebelum pindah ke tugas berikutnya. Sub-tugas \`konten gambar\` menunggu copy disetujui pemilik, jadi biasanya dikerjakan di sesi berikutnya. Setelah daftar selesai, ulangi langkah 1 satu kali dan proses tugas baru yang muncul (hanya sekali).
 4. Jangan mengubah tugas yang \`menunggu persetujuan\`, \`disetujui\`, atau \`dibatalkan\`. Tugas itu urusan pemilik.
 
 ## Menyiapkan aksi Meta
@@ -241,21 +241,21 @@ Contoh body aksi (nilai fiktif): iklan baru di ad set yang ada, iklan baru di ad
 
 ## Info program
 
-- Panggil \`GET /api/agen/program/<id>\` sebelum menulis brief, copy, atau desain. Respons: \`{ "program", "budget", "logo", "halaman", "halamanGalat", "foto", "fotoGalat", "iklan" }\`, ditambah \`budgetGalat\` bila budget gagal dimuat. \`iklan\` berbentuk \`{ "siap", "alasan", "pageId", "igUserId", "urlTujuan" }\`: bila \`siap\` false, \`alasan\` menjelaskan apa yang belum diisi pemilik (misalnya ID Page Facebook).
+- Panggil \`GET /api/agen/program/<id>\` sebelum menulis brief, copy, atau desain. Respons: \`{ "program", "budget", "logo", "halaman", "halamanGalat", "foto", "fotoGalat", "fotoWeb", "iklan" }\`, ditambah \`budgetGalat\` bila budget gagal dimuat. \`iklan\` berbentuk \`{ "siap", "alasan", "pageId", "igUserId", "urlTujuan" }\`: bila \`siap\` false, \`alasan\` menjelaskan apa yang belum diisi pemilik (misalnya ID Page Facebook).
 - \`program\` memuat \`id\`, \`nama\`, \`aktif\`, \`namaMitra\`, \`slug\`, \`urlHalaman\`, \`budgetIklan\`, \`tanggalMulaiIklan\`, \`adaLogo\`, \`adaLinkKonten\`, \`metaResultActionType\`, dan \`kampanye\`.
 - Fakta program hanya dari \`halaman\` di detail program: \`judul\`, \`tagline\`, \`danaTersedia\`, \`mitra\`, \`cerita\`, \`url\`, dan waktu \`diambil\`. Jangan mengarang fakta, angka, atau kutipan di luar itu.
 - Bila \`halaman\` \`null\` (lihat \`halamanGalat\`): tulis catatan di \`hasil\` bahwa fakta program tidak tersedia, dan jangan mengarang.
 - \`budget\` (\`total\`, \`terpakai\`, \`sisa\`, \`sejak\`, \`sampai\`, atau \`null\`) dipakai untuk konteks strategi, bukan untuk ditulis di teks iklan.
 - \`web\` berbentuk \`{ "url", "host", "repo" }\`: situs tujuan iklan program (URL tujuan program) dan repo GitHub kodenya (\`owner/nama\`). \`repo\` \`null\` berarti situs itu belum punya repo di Difund, jadi tugas \`web\` tidak bisa dikerjakan. Saat ini hanya \`ads.amalsholeh.com\` yang punya repo (\`miftahrahmat/rutin-subuh\`).
-- \`logo.amalsholeh\` adalah URL publik permanen. \`logo.mitra\` bisa \`null\`. \`foto[].url\` dan \`logo.mitra\` adalah tautan bertanda yang berlaku minimal 1 jam.
+- \`logo.amalsholeh\` adalah URL publik permanen. \`logo.mitra\` bisa \`null\`. \`foto[].url\` dan \`logo.mitra\` adalah tautan bertanda yang berlaku minimal 1 jam. \`foto\` berasal dari Link konten (Drive). \`fotoWeb\` berisi foto kegiatan dari halaman program di amalsholeh.com, tiap item \`{ nama, url }\`; \`url\` juga tautan bertanda lewat Difund (berlaku minimal 1 jam), diunduh selebar 1600 piksel.
 
 ## Mengerjakan konten gambar
 
-1. \`PATCH\` status tugas ke \`dikerjakan\`.
+1. \`PATCH\` status tugas ke \`dikerjakan\`. Bila ditolak 409 "Copy belum disetujui pemilik", berhenti: biarkan tugas \`antre\`, jangan unggah apa pun, dan sebut di akhir sesi.
 2. Baca brief dan copy dari sub-tugas saudara: \`GET /api/agen/tugas/<indukId>\` lalu ambil \`hasil\` dari sub-tugas \`brief\` dan \`copy\` di \`subTugas\` (bila tidak ada sub-tugas \`brief\`, pakai \`isi\` tugas induk). Lalu baca detail program lewat \`GET /api/agen/program/<id>\`.
-   - **Semua kata di gambar dan teks iklan berasal dari copywriter.** Pakai varian yang disetujui pemilik (bila \`copy\` belum disetujui, pakai varian yang direkomendasikan copywriter). \`judul\` dan \`subjudul\` di \`data.js\` diambil dari **Judul visual** varian itu; \`teks.utama\`, \`teks.judul\`, \`teks.deskripsi\`, dan \`teks.cta\` disalin dari varian yang sama. Desainer hanya boleh memecah baris, memilih kata aksen, dan memendekkan bila tidak muat; tidak menulis kalimat baru. Copy lama tanpa Judul visual: ambil dari hook varian itu.
+   - **Semua kata di gambar dan teks iklan berasal dari copywriter.** Pakai copy yang sudah disetujui pemilik: varian yang dipilih pemilik bila disebut di \`catatanPemilik\` tugas \`copy\`, selain itu varian yang direkomendasikan copywriter. \`judul\` dan \`subjudul\` di \`data.js\` diambil dari **Judul visual** varian itu; \`teks.utama\`, \`teks.judul\`, \`teks.deskripsi\`, dan \`teks.cta\` disalin dari varian yang sama. Desainer hanya boleh memecah baris, memilih kata aksen, dan memendekkan bila tidak muat; tidak menulis kalimat baru. Copy lama tanpa Judul visual: ambil dari hook varian itu.
    - Bila teks harus diubah (terlalu panjang, melanggar SOP), tulis perubahannya dan alasannya di \`hasil\`. Bila copy tidak bisa dipakai sama sekali, jangan mengarang: tulis di \`hasil\` bahwa copy perlu direvisi.
-3. Pilih foto dari \`foto\` yang sesuai brief. Catat nama berkasnya.
+3. Pilih foto yang sesuai brief dari \`foto\` (Link konten) dan \`fotoWeb\` (halaman program di amalsholeh.com). Unduh beberapa kandidat dari keduanya dan **lihat dulu** dengan alat baca gambar sebelum memilih. Bila Link konten hanya berisi foto bersama, foto acara, atau foto yang tidak cocok, pakai \`fotoWeb\`; jangan langsung menyerah ke desain tanpa foto. Jangan pakai foto yang memuat logo, spanduk, kaos, atau papan lembaga lain, atau spanduk acara lain yang terbaca. Catat nama berkasnya (\`nama\` untuk \`fotoWeb\`).
 4. Siapkan kit desain di folder kerja baru. Kit berisi kanvas HTML, huruf merek, skrip render, dan pemotong latar foto; semuanya diambil dari Difund (sesi ini tidak bisa membuka situs lain). Jangan memakai Canva.
 
 \`\`\`bash
@@ -263,7 +263,7 @@ mkdir -p desain && cd desain
 B=https://indit.amalsholeh.com/aset/desain
 curl -sSf $B/berkas.txt | while read -r f; do mkdir -p "$(dirname "$f")"; curl -sSfo "$f" "$B/$f"; done
 curl -sSfo logo-amalsholeh.png "<logo.amalsholeh>"
-curl -sSfo foto.jpg "<foto[].url yang dipilih>"
+curl -sSfo foto.jpg "<foto[].url atau fotoWeb[].url yang dipilih>"
 \`\`\`
 
    - **Logo:** bila \`logo.mitra\` ada, unduh juga sebagai \`logo-mitra.png\` dan isi \`logoMitra\`, sehingga kanvas memasang logo Amal Sholeh (\`logo.amalsholeh\`) dan logo mitra berdampingan ("amalsholeh × mitra"). Bila \`logo.mitra\` \`null\`, logo Amal Sholeh saja.
@@ -332,13 +332,13 @@ curl -sS -X POST -H "Content-Type: application/json" --data-binary @body.json ht
 
 Untuk revisi: baca \`catatanPemilik\`, ubah \`data.js\` (atau pola, foto, potongan, dan teksnya), render ulang, \`POST\` konten lagi (jadi versi baru), lalu ajukan lagi. Bila catatan pemilik berbeda dengan SOP desain, ikuti catatan pemilik.
 
-**Aturan foto.** Gambar orang, kegiatan, atau penerima manfaat harus foto asli dari Link konten. Gambar buatan AI hanya untuk ilustrasi, latar, atau elemen grafis, dan tidak pernah tampil seolah dokumentasi nyata.
+**Aturan foto.** Gambar orang, kegiatan, atau penerima manfaat harus foto asli dari Link konten atau dari halaman program (\`fotoWeb\`). Gambar buatan AI hanya untuk ilustrasi, latar, atau elemen grafis, dan tidak pernah tampil seolah dokumentasi nyata.
 
 **Teks iklan.** Fakta program hanya dari \`halaman\` di detail program. Tanpa data pribadi, email, atau nomor telepon.
 
 **Galat:**
 
-- \`foto\` kosong atau ada \`fotoGalat\`: buat desain tipografi atau ilustrasi saja, dan tulis alasannya di \`hasil\`.
+- \`foto\` dan \`fotoWeb\` kosong, atau tidak ada satu pun yang cocok (\`fotoGalat\` hanya menyangkut Link konten): buat desain tipografi atau ilustrasi saja, dan tulis alasannya di \`hasil\`.
 - 400 dari \`POST\` konten: baca pesannya, perbaiki berkas atau body, lalu kirim sekali lagi.
 - 400 karena ukuran tidak sesuai: render ulang dengan \`node render.cjs . 1080x1350 1080x1920\`, lalu kirim sekali lagi.
 - 409 dengan pesan "Akun Google belum tersambung" atau "Difund belum punya izin Google Drive": berhenti mengerjakan konten gambar dan laporkan di akhir sesi; pemilik perlu masuk ulang.

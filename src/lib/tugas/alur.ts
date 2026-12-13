@@ -162,6 +162,18 @@ async function pastikanKontenSudahDiunggah(r: Repos, id: string): Promise<void> 
   }
 }
 
+/**
+ * Konten gambar dikerjakan dari copy yang sudah disetujui pemilik: semua tugas \`copy\` saudaranya
+ * (induk dan keputusan sama) yang tidak dibatalkan harus \`disetujui\`. Tanpa tugas copy, tidak ada syarat.
+ */
+export async function pastikanCopyDisetujui(r: Repos, t: Pick<Tugas, "id" | "keputusanId" | "indukId">): Promise<void> {
+  const saudara = await r.tugas.list({ keputusanId: t.keputusanId, indukId: t.indukId });
+  const copy = saudara.filter((x) => x.id !== t.id && x.jenis === "copy" && x.status !== "dibatalkan");
+  if (copy.some((x) => x.status !== "disetujui")) {
+    throw new AlurTidakBoleh("Copy belum disetujui pemilik: kerjakan konten gambar setelah tugas copy disetujui");
+  }
+}
+
 /** Pengajuan tugas Meta butuh aksi berstatus rencana yang dikirim (diubah) setelah revisi terakhir. */
 async function pastikanAksiSudahDikirim(r: Repos, id: string): Promise<void> {
   const [aksi, terakhir] = await Promise.all([r.aksi.getByTugas(id), revisiTerakhir(r, id)]);
@@ -184,6 +196,9 @@ export async function ubahTugasAgen(
   }
   if (patch.hasil !== undefined && !bolehAgenUbahHasil(cur.status)) {
     throw new AlurTidakBoleh("Tugas sedang menunggu atau sudah selesai, tidak bisa diubah agen");
+  }
+  if (cur.jenis === "konten gambar" && (patch.status === "dikerjakan" || patch.status === "menunggu persetujuan")) {
+    await pastikanCopyDisetujui(r, cur);
   }
   if (cur.jenis === "konten gambar" && patch.status === "menunggu persetujuan") {
     await pastikanKontenSudahDiunggah(r, id);
