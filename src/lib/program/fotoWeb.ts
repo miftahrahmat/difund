@@ -1,25 +1,25 @@
 /**
  * Foto luar yang boleh diambil Difund untuk agen: foto halaman program di amalsholeh.com
- * dan foto stok Pexels (hasil pencarian /api/agen/foto-stok).
+ * dan foto stok Pixabay (hasil pencarian /api/agen/foto-stok).
  */
 const FOTO_WEB_RE = /^https:\/\/amalsholeh-s3\.imgix\.net\/content\/[A-Za-z0-9_-]+\.(?:jpe?g|png|webp)$/i;
-const FOTO_PEXELS_RE = /^https:\/\/images\.pexels\.com\/photos\/(\d{1,12})\/[A-Za-z0-9_-]+\.(?:jpe?g|png)$/i;
+// Alamat "get" Pixabay berlaku 24 jam dan berukuran maks 1280 piksel.
+const FOTO_PIXABAY_RE = /^https:\/\/pixabay\.com\/get\/[A-Za-z0-9_-]+_1280\.(?:jpe?g|png)$/i;
 const MAKS_BYTE = 15 * 1024 * 1024;
 
 export function sahFotoWeb(src: string): boolean {
-  return FOTO_WEB_RE.test(src) || FOTO_PEXELS_RE.test(src);
+  return FOTO_WEB_RE.test(src) || FOTO_PIXABAY_RE.test(src);
 }
 
 /** Nama berkas untuk agen (dipakai di `fotoDipakai`). */
 export function namaFotoWeb(src: string): string {
-  const pexels = FOTO_PEXELS_RE.exec(src);
-  if (pexels) return `pexels-${pexels[1]}.jpg`;
-  return `web-${src.slice(src.lastIndexOf("/") + 1)}`;
+  const berkas = src.slice(src.lastIndexOf("/") + 1);
+  return FOTO_PIXABAY_RE.test(src) ? `pixabay-${berkas}` : `web-${berkas}`;
 }
 
-/** Diambil berukuran 1600 piksel lebar, JPEG: aslinya bisa 4000 piksel dan 7 MB. */
+/** Foto halaman diambil selebar 1600 piksel, JPEG (aslinya bisa 4000 piksel dan 7 MB); Pixabay apa adanya (1280 piksel). */
 export function alamatUnduhFotoWeb(src: string): string {
-  if (FOTO_PEXELS_RE.test(src)) return `${src}?auto=compress&cs=tinysrgb&w=1600`;
+  if (FOTO_PIXABAY_RE.test(src)) return src;
   return `${src}?w=1600&q=85&fm=jpg`;
 }
 

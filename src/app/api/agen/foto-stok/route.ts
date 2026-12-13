@@ -3,7 +3,7 @@ import { z } from "zod";
 import { agentGuard } from "../../../../lib/agen/auth";
 import { buatTautanFotoWeb } from "../../../../lib/drive/tautan";
 import { getEnv } from "../../../../lib/env";
-import { cariPexels, LISENSI_PEXELS, ORIENTASI, PexelsGagal } from "../../../../lib/foto/pexels";
+import { cariPixabay, LISENSI_PIXABAY, ORIENTASI, PixabayGagal } from "../../../../lib/foto/pixabay";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,21 +22,21 @@ export async function GET(request: Request): Promise<Response> {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Parameter tidak valid" }, { status: 400 });
   }
-  const apiKey = getEnv().PEXELS_API_KEY;
+  const apiKey = getEnv().PIXABAY_API_KEY;
   if (!apiKey) {
     return NextResponse.json(
-      { error: "Pencarian foto stok belum aktif: PEXELS_API_KEY belum diisi di Difund" },
+      { error: "Pencarian foto stok belum aktif: PIXABAY_API_KEY belum diisi di Difund" },
       { status: 503 },
     );
   }
   try {
-    const hasil = await cariPexels(parsed.data.q, { apiKey, orientasi: parsed.data.orientasi });
+    const hasil = await cariPixabay(parsed.data.q, { apiKey, orientasi: parsed.data.orientasi });
     return NextResponse.json({
       foto: hasil.map(({ src, ...x }) => ({ ...x, url: buatTautanFotoWeb(src) })),
-      lisensi: LISENSI_PEXELS,
+      lisensi: LISENSI_PIXABAY,
     });
   } catch (err) {
-    const pesan = err instanceof PexelsGagal ? err.message : "Pencarian foto stok sedang tidak bisa dipakai";
+    const pesan = err instanceof PixabayGagal ? err.message : "Pencarian foto stok sedang tidak bisa dipakai";
     return NextResponse.json({ error: pesan }, { status: 502 });
   }
 }
