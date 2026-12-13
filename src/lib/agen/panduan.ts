@@ -248,6 +248,7 @@ Contoh body aksi (nilai fiktif): iklan baru di ad set yang ada, iklan baru di ad
 - \`budget\` (\`total\`, \`terpakai\`, \`sisa\`, \`sejak\`, \`sampai\`, atau \`null\`) dipakai untuk konteks strategi, bukan untuk ditulis di teks iklan.
 - \`web\` berbentuk \`{ "url", "host", "repo" }\`: situs tujuan iklan program (URL tujuan program) dan repo GitHub kodenya (\`owner/nama\`). \`repo\` \`null\` berarti situs itu belum punya repo di Difund, jadi tugas \`web\` tidak bisa dikerjakan. Saat ini hanya \`ads.amalsholeh.com\` yang punya repo (\`miftahrahmat/rutin-subuh\`).
 - \`logo.amalsholeh\` adalah URL publik permanen. \`logo.mitra\` bisa \`null\`. \`foto[].url\` dan \`logo.mitra\` adalah tautan bertanda yang berlaku minimal 1 jam. \`foto\` berasal dari Link konten (Drive). \`fotoWeb\` berisi foto kegiatan dari halaman program di amalsholeh.com, tiap item \`{ nama, url }\`; \`url\` juga tautan bertanda lewat Difund (berlaku minimal 1 jam), diunduh selebar 1600 piksel.
+- \`GET /api/agen/foto-stok?q=<kata kunci>&orientasi=<portrait|landscape|square>\` mencari foto stok gratis di Pexels lewat Difund (\`orientasi\` opsional). Respons: \`{ "foto": [{ "nama", "url", "alt", "fotografer", "sumber", "lebar", "tinggi" }], "lisensi" }\`. \`url\` adalah tautan bertanda lewat Difund (berlaku minimal 1 jam, selebar 1600 piksel); \`sumber\` halaman foto di pexels.com. Kata kunci bahasa Inggris memberi hasil lebih banyak (mis. \`muslim man praying mosque\`, \`mosque dawn sky\`). 503 berarti pencarian belum diaktifkan pemilik; 502 berarti Pexels sedang menolak.
 
 ## Mengerjakan konten gambar
 
@@ -255,7 +256,7 @@ Contoh body aksi (nilai fiktif): iklan baru di ad set yang ada, iklan baru di ad
 2. Baca brief dan copy dari sub-tugas saudara: \`GET /api/agen/tugas/<indukId>\` lalu ambil \`hasil\` dari sub-tugas \`brief\` dan \`copy\` di \`subTugas\` (bila tidak ada sub-tugas \`brief\`, pakai \`isi\` tugas induk). Lalu baca detail program lewat \`GET /api/agen/program/<id>\`.
    - **Semua kata di gambar dan teks iklan berasal dari copywriter.** Pakai copy yang sudah disetujui pemilik: varian yang dipilih pemilik bila disebut di \`catatanPemilik\` tugas \`copy\`, selain itu varian yang direkomendasikan copywriter. \`judul\` dan \`subjudul\` di \`data.js\` diambil dari **Judul visual** varian itu; \`teks.utama\`, \`teks.judul\`, \`teks.deskripsi\`, dan \`teks.cta\` disalin dari varian yang sama. Desainer hanya boleh memecah baris, memilih kata aksen, dan memendekkan bila tidak muat; tidak menulis kalimat baru. Copy lama tanpa Judul visual: ambil dari hook varian itu.
    - Bila teks harus diubah (terlalu panjang, melanggar SOP), tulis perubahannya dan alasannya di \`hasil\`. Bila copy tidak bisa dipakai sama sekali, jangan mengarang: tulis di \`hasil\` bahwa copy perlu direvisi.
-3. Pilih foto yang sesuai brief dari \`foto\` (Link konten) dan \`fotoWeb\` (halaman program di amalsholeh.com). Unduh beberapa kandidat dari keduanya dan **lihat dulu** dengan alat baca gambar sebelum memilih. Bila Link konten hanya berisi foto bersama, foto acara, atau foto yang tidak cocok, pakai \`fotoWeb\`; jangan langsung menyerah ke desain tanpa foto. Jangan pakai foto yang memuat logo, spanduk, kaos, atau papan lembaga lain, atau spanduk acara lain yang terbaca. Catat nama berkasnya (\`nama\` untuk \`fotoWeb\`).
+3. Pilih foto yang sesuai brief dari \`foto\` (Link konten) dan \`fotoWeb\` (halaman program di amalsholeh.com). Unduh beberapa kandidat dari keduanya dan **lihat dulu** dengan alat baca gambar sebelum memilih. Bila Link konten hanya berisi foto bersama, foto acara, atau foto yang tidak cocok, pakai \`fotoWeb\`. Bila keduanya tidak ada yang cocok, cari foto stok dengan \`GET /api/agen/foto-stok\` (2–4 pencarian dengan kata kunci berbeda sesuai brief), unduh beberapa kandidat dan lihat dulu. Jangan langsung menyerah ke desain tanpa foto. Jangan pakai foto yang memuat logo, spanduk, kaos, atau papan lembaga lain, atau spanduk acara lain yang terbaca. Catat nama berkasnya (\`nama\` untuk \`fotoWeb\` dan foto stok); untuk foto stok catat juga \`fotografer\` dan \`sumber\` di \`hasil\`.
 4. Siapkan kit desain di folder kerja baru. Kit berisi kanvas HTML, huruf merek, skrip render, dan pemotong latar foto; semuanya diambil dari Difund (sesi ini tidak bisa membuka situs lain). Jangan memakai Canva.
 
 \`\`\`bash
@@ -263,7 +264,7 @@ mkdir -p desain && cd desain
 B=https://indit.amalsholeh.com/aset/desain
 curl -sSf $B/berkas.txt | while read -r f; do mkdir -p "$(dirname "$f")"; curl -sSfo "$f" "$B/$f"; done
 curl -sSfo logo-amalsholeh.png "<logo.amalsholeh>"
-curl -sSfo foto.jpg "<foto[].url atau fotoWeb[].url yang dipilih>"
+curl -sSfo foto.jpg "<foto[].url, fotoWeb[].url, atau url foto stok yang dipilih>"
 \`\`\`
 
    - **Logo:** bila \`logo.mitra\` ada, unduh juga sebagai \`logo-mitra.png\` dan isi \`logoMitra\`, sehingga kanvas memasang logo Amal Sholeh (\`logo.amalsholeh\`) dan logo mitra berdampingan ("amalsholeh × mitra"). Bila \`logo.mitra\` \`null\`, logo Amal Sholeh saja.
@@ -332,13 +333,22 @@ curl -sS -X POST -H "Content-Type: application/json" --data-binary @body.json ht
 
 Untuk revisi: baca \`catatanPemilik\`, ubah \`data.js\` (atau pola, foto, potongan, dan teksnya), render ulang, \`POST\` konten lagi (jadi versi baru), lalu ajukan lagi. Bila catatan pemilik berbeda dengan SOP desain, ikuti catatan pemilik.
 
-**Aturan foto.** Gambar orang, kegiatan, atau penerima manfaat harus foto asli dari Link konten atau dari halaman program (\`fotoWeb\`). Gambar buatan AI hanya untuk ilustrasi, latar, atau elemen grafis, dan tidak pernah tampil seolah dokumentasi nyata.
+**Aturan foto.** Foto penerima manfaat, penyaluran, atau kegiatan Amal Sholeh harus foto asli dari Link konten atau dari halaman program (\`fotoWeb\`). Gambar buatan AI hanya untuk ilustrasi, latar, atau elemen grafis, dan tidak pernah tampil seolah dokumentasi nyata.
+
+**Foto stok** (\`/api/agen/foto-stok\`) boleh dipakai untuk suasana dan ilustrasi: orang beribadah atau berdoa, masjid, langit subuh, tangan memberi, suasana pagi. Aturannya:
+- tidak pernah tampil sebagai penerima manfaat, penyaluran, atau kegiatan Amal Sholeh, dan tidak ditemani teks yang menyiratkan itu (mis. "inilah penerima sedekahmu");
+- tidak memakai foto anak, orang sakit, atau korban bencana dari stok;
+- konteks wajar untuk Muslim Indonesia: pakaian sopan, tidak ada simbol agama lain, minuman keras, atau suasana yang janggal;
+- tanpa logo, merek, tulisan, atau tanda air yang terbaca;
+- olahan sama dengan foto lain (potong, potong latar, warnai ulang), tanpa mengubah wajah.
+- Hanya dari \`/api/agen/foto-stok\`. Jangan mengambil gambar dari Pinterest, Google Images, atau media sosial: hak ciptanya tidak jelas.
 
 **Teks iklan.** Fakta program hanya dari \`halaman\` di detail program. Tanpa data pribadi, email, atau nomor telepon.
 
 **Galat:**
 
-- \`foto\` dan \`fotoWeb\` kosong, atau tidak ada satu pun yang cocok (\`fotoGalat\` hanya menyangkut Link konten): buat desain tipografi atau ilustrasi saja, dan tulis alasannya di \`hasil\`.
+- \`foto\`, \`fotoWeb\`, dan foto stok tidak ada yang cocok (\`fotoGalat\` hanya menyangkut Link konten): buat desain tipografi atau ilustrasi saja, dan tulis alasannya di \`hasil\`, termasuk kata kunci stok yang sudah dicoba.
+- 503 dari \`/api/agen/foto-stok\`: pencarian stok belum aktif; lanjut tanpa foto stok dan sebut di akhir sesi. 502: coba sekali lagi, lalu lanjut tanpa foto stok.
 - 400 dari \`POST\` konten: baca pesannya, perbaiki berkas atau body, lalu kirim sekali lagi.
 - 400 karena ukuran tidak sesuai: render ulang dengan \`node render.cjs . 1080x1350 1080x1920\`, lalu kirim sekali lagi.
 - 409 dengan pesan "Akun Google belum tersambung" atau "Difund belum punya izin Google Drive": berhenti mengerjakan konten gambar dan laporkan di akhir sesi; pemilik perlu masuk ulang.
