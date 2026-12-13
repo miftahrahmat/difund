@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { hitungBudget } from "../../../src/lib/program/budget";
 import { susunKartuMeta, type DepsKartu } from "../../../src/lib/aksi/kartu";
 import { AksiRepo } from "../../../src/lib/aksi/repo";
 import type { RincianAnggaran, RincianIklanBaru, RincianJeda, RincianTarget } from "../../../src/lib/aksi/types";
@@ -9,10 +10,9 @@ import { FakeSheetsGateway } from "../../../src/lib/sheets/fakeGateway";
 import { TugasRepo } from "../../../src/lib/tugas/repo";
 import type { JenisTugas, Tugas } from "../../../src/lib/tugas/types";
 
-vi.mock("../../../src/lib/program/budget", async (orig) => ({
-  ...(await orig<typeof import("../../../src/lib/program/budget")>()),
-  bacaBiayaSejak: vi.fn(async () => [{ date: "2026-12-05", biaya: 300000 }]),
-}));
+/** Biaya Rp300.000 pada 2026-12-05, tanpa membaca Sheets. */
+const sisaBudgetPalsu = async (p: Program) =>
+  hitungBudget(p.budgetIklan, p.tanggalMulaiIklan, [{ date: "2026-12-05", biaya: 300000 }])?.sisa ?? null;
 
 const CFG = "cfg";
 const saved = { ...process.env };
@@ -78,6 +78,7 @@ beforeEach(async () => {
     fetchImpl: fetchMock as unknown as typeof fetch,
     aksi: new AksiRepo(gw, CFG),
     sheets: gw,
+    sisaBudget: sisaBudgetPalsu,
   };
   const [kt] = await d.tugas.createMany([
     { keputusanId: "k", indukId: "", programId: "sudan", jenis: "konten gambar", peran: "desainer", judul: "G", isi: "", status: "disetujui" },

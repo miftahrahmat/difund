@@ -1,3 +1,4 @@
+import type { Program } from "../config/types";
 import type { ISODate } from "../dates";
 import { monthTabs, readMonth } from "../report/readMonth";
 import type { SheetsGateway } from "../sheets/gateway";
@@ -25,4 +26,14 @@ export async function bacaBiayaSejak(gw: SheetsGateway, spreadsheetId: string, m
   const tabs = monthTabs(await gw.listTabs(spreadsheetId)).filter((t) => t.month >= awal);
   const bulan = await Promise.all(tabs.map((t) => readMonth(gw, spreadsheetId, t)));
   return bulan.flatMap((m) => m.days.map((d) => ({ date: d.date, biaya: d.biaya })));
+}
+
+/** Sisa budget iklan program (null bila budget atau tanggal mulai belum diisi). Galat bacaan diteruskan. */
+export function sisaBudgetDari(gw: SheetsGateway): (p: Program) => Promise<number | null> {
+  return async (p) => {
+    const mulai = p.tanggalMulaiIklan;
+    if (p.budgetIklan === null || mulai === "") return null;
+    const hari = await bacaBiayaSejak(gw, p.spreadsheetId, mulai);
+    return hitungBudget(p.budgetIklan, mulai, hari)?.sisa ?? null;
+  };
 }

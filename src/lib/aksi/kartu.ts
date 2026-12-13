@@ -9,7 +9,6 @@ import { getJson, graphUrl } from "../meta/graph";
 import { bacaMataUang, kampanyeDari, tempatAnggaran, type TempatAnggaran } from "../meta/objek";
 import { bacaTargetAdset, ringkasTarget, terapkanTarget, type RingkasTarget } from "../meta/target";
 import { pratinjau } from "../meta/tulis";
-import { bacaBiayaSejak, hitungBudget } from "../program/budget";
 import { safeMessage } from "../safeMessage";
 import type { SheetsGateway } from "../sheets/gateway";
 import type { Tugas } from "../tugas/types";
@@ -84,12 +83,7 @@ async function coba<T>(galat: string[], baca: () => Promise<T>): Promise<T | nul
 
 /** Sisa budget iklan program (null bila budget atau tanggal mulai belum diisi). */
 async function sisaBudget(d: DepsKartu, program: Program, galat: string[]): Promise<number | null> {
-  const mulai = program.tanggalMulaiIklan;
-  if (program.budgetIklan === null || mulai === "") return null;
-  return coba(galat, async () => {
-    const hari = await bacaBiayaSejak(d.sheets, program.spreadsheetId, mulai);
-    return hitungBudget(program.budgetIklan, mulai, hari)?.sisa ?? null;
-  });
+  return coba(galat, () => d.sisaBudget(program));
 }
 
 async function kartuIklanBaru(d: DepsKartu, aksi: AksiMeta | null, program: Program): Promise<KartuMetaIsi> {

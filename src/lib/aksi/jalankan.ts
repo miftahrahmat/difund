@@ -23,6 +23,7 @@ export type DepsJalankan = {
   drive: DriveGateway;
   fetchImpl: typeof fetch;
   now: () => Date;
+  sisaBudget: (p: Program) => Promise<number | null>;
 };
 /** Tayangkan dan jalankan tidak mengunduh dari Drive. */
 export type DepsMeta = Omit<DepsJalankan, "drive">;
@@ -50,6 +51,7 @@ const depsValidasi = (d: DepsMeta): DepsValidasi => ({
   tugas: d.repos.tugas,
   config: d.repos.config,
   fetchImpl: d.fetchImpl,
+  sisaBudget: d.sisaBudget,
 });
 
 /** Prasyarat sebelum kunci: galat di sini dilempar sebagai AlurTidakBoleh, tanpa menyentuh Meta. */

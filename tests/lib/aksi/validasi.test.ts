@@ -1,12 +1,18 @@
+import * as types from "../../../src/lib/aksi/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AksiDitolak, validasiAksi, type DepsValidasi } from "../../../src/lib/aksi/validasi";
-import type { AdsetBaru, RincianAnggaran, RincianIklanBaru, RincianJeda, RincianTarget } from "../../../src/lib/aksi/types";
+import type { AdsetBaru, RincianKampanyeBaru, RincianAnggaran, RincianIklanBaru, RincianJeda, RincianTarget } from "../../../src/lib/aksi/types";
 import type { Program } from "../../../src/lib/config/types";
 import { resetEnvCacheForTests } from "../../../src/lib/env";
 import { KontenRepo } from "../../../src/lib/konten/repo";
 import { FakeSheetsGateway } from "../../../src/lib/sheets/fakeGateway";
 import { TugasRepo } from "../../../src/lib/tugas/repo";
 import type { JenisTugas, Tugas, TugasStatus } from "../../../src/lib/tugas/types";
+
+vi.mock("../../../src/lib/aksi/types", async (orig) => {
+  const asli = await orig<typeof import("../../../src/lib/aksi/types")>();
+  return { ...asli, materiIklan: vi.fn(asli.materiIklan) };
+});
 
 const CFG = "cfg";
 const saved = { ...process.env };
@@ -44,6 +50,14 @@ const RUTE: Rute[] = [
   ["/890?", { name: "Iklan tanpa kampanye", effective_status: "ACTIVE" }],
   ["/560?fields=campaign_id", { campaign_id: "2", name: "Ad", effective_status: "ACTIVE" }],
   ["/560?fields=name,daily_budget", { error: { message: "Tried accessing nonexisting field (daily_budget)", code: 100 } }, 400],
+  ["/603?fields=name,campaign_id", { name: "Broad", campaign_id: "1", campaign: { id: "1", name: "K1", objective: "OUTCOME_TRAFFIC" } }],
+  ["/604?fields=name,campaign_id", { name: "Luar", campaign_id: "9", campaign: { id: "9", name: "K9", objective: "OUTCOME_SALES" } }],
+  ["ids=1,2", {
+    "1": { id: "1", name: "K1", effective_status: "ACTIVE", objective: "OUTCOME_SALES", daily_budget: "350000" },
+    "2": { id: "2", name: "K2", effective_status: "PAUSED", objective: "OUTCOME_SALES", daily_budget: "900000" },
+  }],
+  ["1/adsets", { data: [] }],
+  ["2/adsets", { data: [] }],
   ["act_77?fields=currency", { currency: "IDR" }],
   ["/1?fields=name,daily_budget", { name: "K1", lifetime_budget: "1000000" }],
   ["/1?fields=id,name", { id: "1", name: "K1", effective_status: "ACTIVE" }],
@@ -95,6 +109,7 @@ beforeEach(async () => {
       ),
     } as never,
     fetchImpl: fetchMock as unknown as typeof fetch,
+    sisaBudget: vi.fn(async () => 20_000_000),
   };
   kontenTugas = await buatKontenTugas();
 });
@@ -329,5 +344,67 @@ describe("validasiAksi jenis", () => {
       validasiAksi(d, tugasMeta("jeda iklan", "gaza"), program, { level: "ad", targetId: "888", alasan: "x" }),
       "Program aksi tidak sama dengan program tugas",
     );
+  });
+});
+
+describe("validasiAksi kampanye baru", () => {
+  const rencana = (o: Partial<RincianKampanyeBaru["kampanye"]> = {}): RincianKampanyeBaru => ({
+    kampanye: { nama: "Sudan Des", anggaranHarian: 300000, acuanAdsetId: "601", alasan: "a", ...o },
+    adset: [{ nama: "A", umurMin: 25, umurMaks: 65, gender: "semua", penempatan: "otomatis" }],
+    iklan: [
+      { kontenTugasId: kontenTugas.id, versi: 2, namaIklan: "I1", cta: "LEARN_MORE" },
+      { kontenTugasId: kontenTugas.id, versi: 2, namaIklan: "I2", cta: "LEARN_MORE" },
+    ],
+    urlTujuan: "",
+  });
+  const jalan = (r = rencana(), p = program) => validasiAksi(d, tugasMeta("kampanye baru"), p, r);
+
+  it("sah: URL tujuan diisi halaman program, hanya GET ke Meta", async () => {
+    const r = await jalan();
+    expect(r).toEqual({ ...rencana(), urlTujuan: "https://www.amalsholeh.com/sudan-bantu" });
+    expect(semuaGet()).toBe(true);
+  });
+  it("menolak acuan dari kampanye bukan milik program", async () => {
+    await tolak(jalan(rencana({ acuanAdsetId: "604" })), "Ad set acuan bukan milik program ini");
+  });
+  it("menolak acuan dari kampanye non-Sales", async () => {
+    await tolak(jalan(rencana({ acuanAdsetId: "603" })), "Ad set acuan harus dari kampanye Sales (OUTCOME_SALES)");
+  });
+  it("menolak konten belum disetujui, versi lama, atau bukan tugas konten gambar", async () => {
+    const belum = await buatKontenTugas("menunggu persetujuan");
+    const r = rencana();
+    r.iklan[1] = { ...r.iklan[1], kontenTugasId: belum.id };
+    await tolak(jalan(r), "Konten belum disetujui pemilik");
+    const lama = rencana();
+    lama.iklan[0] = { ...lama.iklan[0], versi: 1 };
+    await tolak(jalan(lama), "Versi konten tidak ditemukan");
+    const lain = rencana();
+    lain.iklan[0] = { ...lain.iklan[0], kontenTugasId: "tidak_ada" };
+    await tolak(jalan(lain), "Tugas konten tidak ditemukan di program ini");
+  });
+  it("menolak konten video dengan pesan khusus", async () => {
+    // Belum ada jenis tugas video: cabang "video" dipancing lewat materiIklan.
+    vi.mocked(types.materiIklan).mockReturnValueOnce("video");
+    await tolak(jalan(), "Konten video belum didukung");
+  });
+  it("menolak tanpa Page atau URL di luar izin", async () => {
+    await tolak(jalan(rencana(), { ...program, metaPageId: "" }), "Isi ID Page Facebook program di Pengaturan dulu");
+    await tolak(jalan({ ...rencana(), urlTujuan: "https://evil.example/x" }), "URL tujuan harus di amalsholeh.com atau URL tujuan program");
+  });
+  it("menolak bila budget program belum diisi", async () => {
+    d.sisaBudget = vi.fn(async () => null);
+    await tolak(jalan(), "Isi budget iklan program dulu");
+  });
+  it("menolak bila (aktif + baru) × 14 > sisa; pesan menyebut angka", async () => {
+    d.sisaBudget = vi.fn(async () => 9_000_000);
+    // aktif Rp350.000 (K1; K2 PAUSED tak dihitung), baru Rp300.000, sisa Rp9.000.000 → 650.000×14 = 9.100.000
+    await tolak(
+      jalan(),
+      "Anggaran melewati sisa budget program: (Rp350.000 aktif + Rp300.000 baru) × 14 hari = Rp9.100.000, sisa Rp9.000.000",
+    );
+  });
+  it("tepat di plafon diterima", async () => {
+    d.sisaBudget = vi.fn(async () => 9_100_000);
+    await expect(jalan()).resolves.toBeTruthy();
   });
 });

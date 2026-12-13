@@ -124,6 +124,7 @@ beforeEach(async () => {
     drive: { unduh } as never,
     fetchImpl: meta.fn as unknown as typeof fetch,
     now: () => new Date(),
+    sisaBudget: vi.fn(async () => 100_000_000),
   };
   const [kt] = await d.repos.tugas.createMany([
     { keputusanId: "k", indukId: "", programId: "sudan", jenis: "konten gambar", peran: "desainer", judul: "G", isi: "", status: "disetujui" },

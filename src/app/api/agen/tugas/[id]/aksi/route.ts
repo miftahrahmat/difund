@@ -5,6 +5,7 @@ import { kunciAktif } from "../../../../../../lib/aksi/jalankan";
 import { parseAksiAgen } from "../../../../../../lib/aksi/schema";
 import { jenisMeta } from "../../../../../../lib/aksi/types";
 import { AksiDitolak, validasiAksi } from "../../../../../../lib/aksi/validasi";
+import { sisaBudgetDari } from "../../../../../../lib/program/budget";
 import { MetaApiError } from "../../../../../../lib/meta/graph";
 import { errorResponse } from "../../../../../../lib/pull/errors";
 import { safeMessage } from "../../../../../../lib/safeMessage";
@@ -71,7 +72,7 @@ export async function POST(
     if (!program) return bad("Program tugas tidak ditemukan", 404);
 
     const rincian = await validasiAksi(
-      { konten: repos.konten, tugas: repos.tugas, config: repos.config, fetchImpl: fetch },
+      { konten: repos.konten, tugas: repos.tugas, config: repos.config, fetchImpl: fetch, sisaBudget: sisaBudgetDari(repos.sheets) },
       tugas,
       program,
       parsed.data,
