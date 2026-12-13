@@ -1,6 +1,6 @@
 # Kampanye baru dan pemantauan iklan oleh agen
 
-Status: draf, menunggu persetujuan pemilik.
+Status: disetujui pemilik 2026-12-13.
 
 Melanjutkan:
 - `docs/superpowers/specs/2026-12-11-ruang-kerja-agen-design.md` (ruang kerja agen, tugas, aksi Meta);
@@ -14,7 +14,7 @@ Aturan ini diganti dengan **perubahan kecil langsung** di bagian 5. Perubahan la
 
 Penanda **[keputusan pembuat desain]** berarti bagian itu usulan saya, bukan keputusan pemilik. Pemilik bisa mengubahnya saat membaca.
 
-Proyek video (agen membuat atau mengedit video) dirancang terpisah setelah ini. Di sini video hanya muncul sebagai batas: belum ada.
+Proyek video (agen membuat atau mengedit video) dirancang terpisah setelah ini. Pemilik menetapkan bahwa **satu kampanye boleh berisi campuran video dan gambar**. Karena itu, entri `iklan` di kampanye baru dirancang tidak terikat jenis materi (lihat 4.2). Proyek ini hanya membangun jalur gambar; jalur video ditambahkan proyek video tanpa mengubah bentuk rincian.
 
 ## 1. Maksud dan alasannya
 
@@ -53,7 +53,7 @@ Keputusan pemilik dalam percakapan:
 
 ### Bukan tujuan (sekarang)
 
-- Video sebagai materi iklan. Itu proyek berikutnya.
+- Membuat, menyimpan, dan mengunggah video ke Meta. Itu proyek video berikutnya. Di sini hanya disiapkan tempatnya: entri iklan yang menunjuk tugas `konten video` ditolak 400 "Konten video belum didukung" sampai proyek video selesai.
 - Tawaran dengan batas biaya (cost cap, bid cap) atau ROAS. Kampanye baru selalu memakai **biaya terendah** (lowest cost, tanpa batas).
 - Minat, lookalike, dan audiens khusus. Target tetap luas (lokasi, umur, gender, penempatan), seperti ad set baru sekarang.
 - Tujuan kampanye selain Sales (`OUTCOME_SALES`) dengan piksel dan event konversi program.
@@ -83,7 +83,7 @@ Keputusan pemilik dalam percakapan:
 
 1. Rapat atau analisis memutuskan "buat kampanye baru untuk …". Pekerja membuat sub-tugas seperti sekarang: `brief`, lalu `copy`, lalu **beberapa** `konten gambar`, lalu `kampanye baru` (peran `pengelola iklan`).
 2. **Variasi materi** = beberapa tugas `konten gambar` di induk yang sama. Satu tugas per varian copy (Varian A, B, C dari tugas `copy`), dan isi tiap tugas menyebut varian yang dipakai. Pemilik menyetujui tiap tugas konten seperti biasa. **[keputusan pembuat desain]** Alasannya: tanpa perubahan di alur konten, desainer, atau kartu konten. Biayanya: pemilik menyetujui 2–4 kartu, bukan satu.
-3. Tugas `kampanye baru` dikerjakan setelah **minimal dua** tugas `konten gambar` di induk itu disetujui. Konten yang belum disetujui tidak ikut. Tugas tetap `antre` sampai minimal dua disetujui.
+3. Tugas `kampanye baru` dikerjakan setelah **minimal dua** tugas konten (`konten gambar`, nanti juga `konten video`) di induk itu disetujui. Konten yang belum disetujui tidak ikut. Tugas tetap `antre` sampai minimal dua disetujui.
 4. Agen mengirim rencana lewat `POST /api/agen/tugas/<id>/aksi`, lalu mengajukan `menunggu persetujuan`.
 5. Pemilik membuka kartu, lalu menekan **Siapkan di Meta**. Difund membuat semuanya PAUSED:
    - kampanye;
@@ -137,6 +137,7 @@ Keputusan pemilik dalam percakapan:
   - `namaIklan`.
   - `cta`: `LEARN_MORE` sebagai bawaan untuk kampanye Sales, mengikuti pengalaman CTA yang ditolak Meta.
 - `kontenTugasId` tidak boleh ganda.
+- **Campuran materi.** Satu kampanye boleh berisi iklan gambar dan video sekaligus. Jenis materi ditentukan oleh jenis tugas yang ditunjuk `kontenTugasId` (`konten gambar` atau `konten video`), bukan oleh isian terpisah. Pembuatan creative dipilih per entri menurut jenis itu. Validasi, Siapkan, kartu, dan `MetaIds` per entri disusun supaya jalur video bisa ditambah tanpa mengubah bentuk rincian. **[keputusan pembuat desain]**
 - Setiap entri iklan dibuat di **setiap** ad set. Contohnya, 2 ad set × 3 iklan menghasilkan 6 iklan di Meta. **[keputusan pembuat desain]** Alasannya: tiap segmen mendapat semua variasi, dan Meta memilih yang terbaik per segmen.
 
 **`urlTujuan`:** opsional, aturannya sama dengan `iklan baru`.
