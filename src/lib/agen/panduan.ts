@@ -593,7 +593,7 @@ Peran \`pengelola iklan\`. Sekali sehari per program: baca hasil iklan, jalankan
 
 ### Data \`…/pantau\`
 
-Respons: \`{ "program": { "id", "nama", "agenUbahLangsung", "sisaBudget", "targetCpr", "terakhirDipantau" }, "pelacakan": { "hasilMeta3", "hasilMeta7", "transaksi3", "transaksi7" }, "kampanye": [{ "id", "nama", "status", "dibuat", "anggaranHarian", "angka", "perubahanTerakhir", "adset": [{ "id", "nama", "status", "dibuat", "anggaranHarian", "angka", "perubahanTerakhir", "iklan": [{ "id", "nama", "status", "dibuat", "kontenTugasId", "angka", "perubahanTerakhir" }] }] }] }\`.
+Respons: \`{ "program": { "id", "nama", "agenUbahLangsung", "sisaBudget", "targetCpr", "terakhirDipantau" }, "pelacakan": { "hasilMeta3", "hasilMeta7", "belanjaMeta3", "transaksi3", "transaksi7" }, "kampanye": [{ "id", "nama", "status", "dibuat", "anggaranHarian", "angka", "perubahanTerakhir", "adset": [{ "id", "nama", "status", "dibuat", "anggaranHarian", "angka", "perubahanTerakhir", "iklan": [{ "id", "nama", "status", "dibuat", "kontenTugasId", "angka", "perubahanTerakhir" }] }] }] }\`.
 
 - \`angka\` berisi jendela \`h3\` (3 hari), \`h7\` (7 hari), \`h7Sebelum\` (7 hari sebelum \`h7\`), dan \`sejakDibuat\`. Semua jendela berakhir kemarin (WIB); hari ini tidak ikut. \`sejakDibuat\` mencakup paling lama ±36 bulan (1096 hari sampai kemarin).
 - Tiap jendela berisi \`belanja\` (rupiah), \`hasil\` (sesuai \`metaResultActionType\` program), \`cpr\` (\`null\` bila hasil 0), \`ctr\`, \`frekuensi\`, dan \`kualitas\` (peringkat kualitas Meta).
@@ -604,7 +604,7 @@ Respons: \`{ "program": { "id", "nama", "agenUbahLangsung", "sisaBudget", "targe
 - \`dibuat\`: waktu objek dibuat di Meta. \`kontenTugasId\`: tugas konten bila iklan dibuat lewat Difund, selain itu kosong.
 - \`perubahanTerakhir\`: \`{ "waktu", "ringkas" }\` atau \`null\`, yaitu perubahan terakhir oleh Difund pada objek itu, langsung oleh agen atau lewat tugas yang dijalankan. Perubahan agen yang dibatalkan pemilik juga terhitung: \`ringkas\` diakhiri "(dibatalkan)" dan \`waktu\` adalah waktu pembatalan.
 - \`program.targetCpr\`: CPR 30 hari program sampai kemarin, \`null\` bila tidak ada hasil dalam 30 hari. \`program.sisaBudget\`: rupiah, \`null\` bila budget program belum diisi. \`program.agenUbahLangsung\`: izin perubahan langsung.
-- \`pelacakan.hasilMeta3\` dan \`hasilMeta7\` menghitung hasil Meta 3 dan 7 hari dari semua kampanye program, termasuk yang dijeda, supaya sebanding dengan \`transaksi3\` dan \`transaksi7\`. Kolom \`transaksi\` adalah donasi \`paid\` Metabase dari semua jalur, termasuk yang bukan dari iklan.
+- \`pelacakan.hasilMeta3\` dan \`hasilMeta7\` menghitung hasil Meta 3 dan 7 hari dari semua kampanye program, termasuk yang dijeda, supaya sebanding dengan \`transaksi3\` dan \`transaksi7\`. \`pelacakan.belanjaMeta3\` adalah belanja 3 hari (rupiah) dari kampanye yang sama dengan \`hasilMeta3\`, termasuk yang dijeda; jumlah \`angka.h3.belanja\` di pohon \`kampanye\` hanya mencakup kampanye ACTIVE, jadi jangan dipakai untuk pemeriksaan pelacakan. Kolom \`transaksi\` adalah donasi \`paid\` Metabase dari semua jalur, termasuk yang bukan dari iklan.
 
 ### Aturan penilaian
 
@@ -612,11 +612,11 @@ Respons: \`{ "program": { "id", "nama", "agenUbahLangsung", "sisaBudget", "targe
 
 1. **Periksa pelacakan dulu.** Data tidak bisa dipercaya bila salah satu ini terjadi:
    - **Piksel menghitung lebih:** \`hasilMeta7\` lebih dari 1,2× \`transaksi7\`. Iklan tidak mungkin menghasilkan lebih banyak donasi lunas daripada seluruh donasi lunas program.
-   - **Piksel mati:** \`hasilMeta3\` 0, padahal belanja 3 hari ≥ 3× target CPR dan \`transaksi3\` > 0. Data tidak punya total belanja 3 hari program: jumlahkan \`kampanye[].angka.h3.belanja\`. Jumlah itu hanya mencakup kampanye ACTIVE, jadi bisa lebih kecil dari belanja sebenarnya.
+   - **Piksel mati:** \`hasilMeta3\` 0, padahal \`belanjaMeta3\` ≥ 3× target CPR dan \`transaksi3\` > 0.
 
-   Bila salah satunya terjadi, atau kamu ragu (misalnya angkanya pas di tepi), hanya laporkan: jangan ubah apa pun langsung dan jangan kirim usulan untuk program itu. Tulis angkanya di ringkasan \`…/pantau\` dan ringkasan akhir sesi. Jangan buat tugas: pemeriksaan pelacakan adalah pekerjaan pemilik, bukan agen.
+   \`transaksi7\` 0 tidak pernah membatalkan atau melewati pemeriksaan ini: hasil Meta 7 hari lebih dari 0 dengan \`transaksi7\` 0 juga berarti piksel menghitung lebih.
 
-   Bila \`transaksi3\` atau \`transaksi7\` 0 padahal hasil Meta pada periode yang sama lebih dari 0, kemungkinan data Metabase kemarin gagal ditarik. Jangan menyimpulkan apa pun dari pemeriksaan pelacakan dan jangan ubah apa pun langsung; tulis "data transaksi kemungkinan belum lengkap" beserta angkanya.
+   Bila salah satunya terjadi, atau kamu ragu (misalnya angkanya pas di tepi), data tidak bisa dipercaya. Hanya laporkan: jangan ubah apa pun langsung dan jangan kirim usulan untuk program itu. Tulis angkanya di ringkasan \`…/pantau\` dan ringkasan akhir sesi. Untuk piksel menghitung lebih, tulis bahwa piksel mungkin menghitung pembelian yang belum dibayar, atau data transaksi belum diperbarui; pemilik yang memeriksa mana yang benar. Jangan buat tugas: pemeriksaan pelacakan adalah pekerjaan pemilik, bukan agen.
 2. **Masih belajar, jangan dinilai:** iklan atau ad set berumur kurang dari 3 hari (dari \`dibuat\`), atau belanja sejak dibuat kurang dari 2× target CPR. Sebut di ringkasan sebagai "masih belajar".
 3. **Kalah, jeda langsung** (iklan \`ACTIVE\`), bila salah satu terpenuhi:
    - CPR 7 hari lebih dari 1,5× rata-rata CPR 7 hari iklan lain di ad set yang sama (bila iklan lain belum punya CPR, syarat ini tidak dipakai);
@@ -626,7 +626,7 @@ Respons: \`{ "program": { "id", "nama", "agenUbahLangsung", "sisaBudget", "targe
 4. **Menang, naikkan anggaran langsung sampai 20%** (pada kampanye atau ad set tempat anggaran berada): CPR 7 hari ≤ 0,8× target, minimal 10 hasil dalam 7 hari, dan belanja 3 hari terakhir ≥ 90% anggaran (\`angka.h3.belanja\` ≥ 90% × 3 × \`anggaranHarian\`; anggaran memang habis).
 5. **Boros, turunkan anggaran langsung sampai 20%:** CPR 7 hari ≥ 1,3× target, dan tidak ada iklan di dalamnya yang memenuhi syarat menang (CPR 7 hari ≤ 0,8× target dengan minimal 10 hasil dalam 7 hari).
 6. **Lelah materi, usulkan keputusan:** iklan dengan frekuensi 7 hari > 3,5 dan CTR tautan 7 hari (\`h7.ctr\`) turun ≥ 30% dari 7 hari sebelumnya (\`h7Sebelum.ctr\`). Kirim keputusan "Materi baru untuk <kampanye>" (lihat "Keputusan dari pemantauan").
-7. **Perlu izin, kirim usulan:** ubah target; jeda ad set atau kampanye; anggaran berubah lebih dari 20%; menyalakan kembali sesuatu. Setiap usulan berisi angka dan alasannya. Kampanye baru selalu lewat keputusan, karena butuh materi baru.
+7. **Perlu izin, kirim usulan** (hanya bila data program bisa dipercaya, langkah 1): ubah target; jeda ad set atau kampanye; anggaran berubah lebih dari 20%; menyalakan kembali sesuatu. Setiap usulan berisi angka dan alasannya. Kampanye baru selalu lewat keputusan, karena butuh materi baru.
 
 Batas yang selalu berlaku:
 

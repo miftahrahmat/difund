@@ -170,7 +170,7 @@ describe("susunPantau", () => {
     });
     expect(d.hariSejak).toHaveBeenCalledWith(program, "2026-12-06");
     // Hasil Meta dari semua kampanye program (termasuk yang PAUSED), transaksi dari tab bulan.
-    expect(data.pelacakan).toEqual({ hasilMeta3: 3, hasilMeta7: 7, transaksi3: 4, transaksi7: 6 });
+    expect(data.pelacakan).toEqual({ hasilMeta3: 3, hasilMeta7: 7, belanjaMeta3: 70000, transaksi3: 4, transaksi7: 6 });
 
     // Kampanye PAUSED tidak ikut.
     expect(data.kampanye.map((k) => k.id)).toEqual(["1"]);
@@ -285,6 +285,15 @@ describe("susunPantau", () => {
     expect(k.adset[0].perubahanTerakhir).toEqual(p);
   });
 
+  it("belanjaMeta3 menjumlah belanja 3 hari semua kampanye program, termasuk yang PAUSED", async () => {
+    const data = await susunPantau(deps(), program);
+    // h3: K1 (ACTIVE) Rp60.000 + K2 (PAUSED) Rp10.000.
+    expect(data.pelacakan.belanjaMeta3).toBe(70000);
+    // Pohon hanya memuat K1, jadi jumlah belanja 3 hari di pohon lebih kecil.
+    expect(data.kampanye.map((k) => k.id)).toEqual(["1"]);
+    expect(data.kampanye.reduce((a, k) => a + k.angka.h3.belanja, 0)).toBe(60000);
+  });
+
   it("targetCpr null bila hasil 30 hari 0; terakhirDipantau null bila belum pernah", async () => {
     const insights = { ...INSIGHTS, "2026-11-13": [row("701", "801", "1", 400000, 0, 1, 1)] };
     const d = deps({ fetchImpl: metaStub(insights), config: { listKampanye: deps().config.listKampanye, recentLogs: vi.fn(async () => []) } });
@@ -298,7 +307,7 @@ describe("susunPantau", () => {
     const data = await susunPantau(d, program);
     expect(d.fetchImpl).not.toHaveBeenCalled();
     expect(data.kampanye).toEqual([]);
-    expect(data.pelacakan).toEqual({ hasilMeta3: 0, hasilMeta7: 0, transaksi3: 4, transaksi7: 6 });
+    expect(data.pelacakan).toEqual({ hasilMeta3: 0, hasilMeta7: 0, belanjaMeta3: 0, transaksi3: 4, transaksi7: 6 });
     expect(data.program.targetCpr).toBeNull();
   });
 });

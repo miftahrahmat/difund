@@ -304,7 +304,7 @@ describe("PANDUAN", () => {
       "effective_status",
       "hasilMeta7",
       "transaksi7",
-      "angka.h3.belanja",
+      "belanjaMeta3",
       "perubahanTerakhir",
       "dibatalkan",
     ]) {
@@ -345,5 +345,15 @@ describe("PANDUAN", () => {
     expect(parseKeputusanAgen(keputusan).ok).toBe(true);
     expect(String(keputusan.rapatId)).toMatch(/^pemantauan-\d{4}-\d{2}-\d{2}$/);
     expect(String(keputusan.rapatJudul)).toMatch(/^Pemantauan iklan /);
+  });
+  it("pemeriksaan pelacakan: piksel mati memakai belanjaMeta3 dan transaksi 0 tidak membatalkan", () => {
+    const m = bagian("## Memantau iklan");
+    expect(m).not.toContain("kampanye[].angka.h3.belanja");
+    expect(m).toContain("`belanjaMeta3` ≥ 3× target CPR");
+    expect(m).not.toContain("data transaksi kemungkinan belum lengkap");
+    expect(m).not.toContain("Jangan menyimpulkan apa pun dari pemeriksaan pelacakan");
+    expect(m).toContain("`transaksi7` 0 tidak pernah membatalkan");
+    expect(m).toContain("piksel mungkin menghitung pembelian yang belum dibayar, atau data transaksi belum diperbarui");
+    expect(m).toContain("jangan ubah apa pun langsung dan jangan kirim usulan untuk program itu");
   });
 });

@@ -114,7 +114,7 @@ describe("GET /api/agen/program/[id]/pantau", () => {
     expect(data.program).toEqual({
       id: "sudan", nama: "Sudan", agenUbahLangsung: false, sisaBudget: 20_000_000, targetCpr: 30000, terakhirDipantau: null,
     });
-    expect(data.pelacakan).toEqual({ hasilMeta3: 3, hasilMeta7: 3, transaksi3: 0, transaksi7: 0 });
+    expect(data.pelacakan).toEqual({ hasilMeta3: 3, hasilMeta7: 3, belanjaMeta3: 90000, transaksi3: 0, transaksi7: 0 });
     expect(data.kampanye[0].adset[0].iklan[0]).toMatchObject({ id: "701", kontenTugasId: "", perubahanTerakhir: null });
     expect(data.kampanye[0].angka.h7).toEqual({ belanja: 90000, hasil: 3, cpr: 30000, ctr: 0.01, frekuensi: null, kualitas: "" });
     expect(sisaBudgetDari).toHaveBeenCalledWith(gw);

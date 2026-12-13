@@ -16,7 +16,11 @@ export type Angka = { h3: Metrik; h7: Metrik; h7Sebelum: Metrik; sejakDibuat: Me
 export type Perubahan = { waktu: string; ringkas: string } | null;
 export type DataPantau = {
   program: { id: string; nama: string; agenUbahLangsung: boolean; sisaBudget: number | null; targetCpr: number | null; terakhirDipantau: string | null };
-  pelacakan: { hasilMeta3: number; hasilMeta7: number; transaksi3: number; transaksi7: number };
+  /**
+   * Hasil dan belanja Meta dari semua kampanye program (termasuk yang dijeda), sebanding dengan `transaksi`
+   * Metabase dari semua jalur. `belanjaMeta3` dalam rupiah, dari baris yang sama dengan `hasilMeta3`.
+   */
+  pelacakan: { hasilMeta3: number; hasilMeta7: number; belanjaMeta3: number; transaksi3: number; transaksi7: number };
   kampanye: { id: string; nama: string; status: string; dibuat: string; anggaranHarian: number | null; angka: Angka; perubahanTerakhir: Perubahan;
     adset: { id: string; nama: string; status: string; dibuat: string; anggaranHarian: number | null; angka: Angka; perubahanTerakhir: Perubahan;
       iklan: { id: string; nama: string; status: string; dibuat: string; kontenTugasId: string; angka: Angka; perubahanTerakhir: Perubahan }[] }[] }[];
@@ -232,6 +236,7 @@ export async function susunPantau(d: DepsPantau, program: Program): Promise<Data
     pelacakan: {
       hasilMeta3: total(r3, (r) => r.hasil),
       hasilMeta7: total(r7, (r) => r.hasil),
+      belanjaMeta3: bulat(total(r3, (r) => r.belanja), 2),
       transaksi3: transaksi(periode.h3.since),
       transaksi7: transaksi(periode.h7.since),
     },
