@@ -4,7 +4,7 @@ import { CTA_META } from "../meta/creative";
 import { GENDER_ADSET, NAMA_POSISI } from "../meta/target";
 import type { AksiMeta, JenisAksi, RincianKampanyeBaru } from "./types";
 
-const PESAN_PRIBADI = "Isi tidak boleh memuat email atau nomor telepon";
+export const PESAN_PRIBADI = "Isi tidak boleh memuat email atau nomor telepon";
 
 const wajib = (max: number, nama: string) =>
   z
@@ -14,7 +14,7 @@ const wajib = (max: number, nama: string) =>
     .max(max, `${nama} maksimal ${max} karakter`);
 
 /** ID boleh dikirim sebagai teks atau angka; angka di atas batas presisi JS ditolak agar ID tidak berubah. */
-const idTeks = (nama: string, hanyaDigit: boolean) =>
+export const idTeks = (nama: string, hanyaDigit: boolean) =>
   z
     .union([z.string(), z.number()], { error: `${nama} wajib diisi` })
     .refine((v) => typeof v === "string" || Number.isSafeInteger(v), {
@@ -37,7 +37,7 @@ function httpsSah(s: string): boolean {
   }
 }
 
-const alasan = wajib(1000, "Alasan");
+export const alasan = wajib(1000, "Alasan");
 
 const umur = (nama: string) =>
   z
@@ -185,17 +185,20 @@ const jeda = z.object(
   { error: "Body harus berupa objek JSON" },
 );
 
+/** Isian ubah anggaran; dipakai juga oleh perubahan langsung agen. */
+export const isianAnggaran = {
+  level: z.enum(["campaign", "adset"], { error: "Level harus campaign atau adset" }),
+  targetId: idTeks("ID target", true),
+  anggaranHarianBaru: z
+    .number({ error: "Anggaran harian baru harus bilangan bulat > 0" })
+    .int("Anggaran harian baru harus bilangan bulat > 0")
+    .positive("Anggaran harian baru harus bilangan bulat > 0")
+    .max(Number.MAX_SAFE_INTEGER, "Anggaran harian baru terlalu besar"),
+  alasan,
+};
+
 const anggaran = z.object(
-  {
-    level: z.enum(["campaign", "adset"], { error: "Level harus campaign atau adset" }),
-    targetId: idTeks("ID target", true),
-    anggaranHarianBaru: z
-      .number({ error: "Anggaran harian baru harus bilangan bulat > 0" })
-      .int("Anggaran harian baru harus bilangan bulat > 0")
-      .positive("Anggaran harian baru harus bilangan bulat > 0")
-      .max(Number.MAX_SAFE_INTEGER, "Anggaran harian baru terlalu besar"),
-    alasan,
-  },
+  isianAnggaran,
   { error: "Body harus berupa objek JSON" },
 );
 

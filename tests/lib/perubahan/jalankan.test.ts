@@ -1,0 +1,407 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AKSI_HEADER, AKSI_TAB, AksiRepo } from "../../../src/lib/aksi/repo";
+import type { ConfigRepo } from "../../../src/lib/config/repo";
+import type { Program } from "../../../src/lib/config/types";
+import { resetEnvCacheForTests } from "../../../src/lib/env";
+import {
+  PerubahanDitolak,
+  jalankanPerubahan,
+  parsePermintaanPerubahan,
+  type DepsPerubahan,
+  type PermintaanPerubahan,
+} from "../../../src/lib/perubahan/jalankan";
+import { PerubahanRepo } from "../../../src/lib/perubahan/repo";
+import { FakeSheetsGateway } from "../../../src/lib/sheets/fakeGateway";
+
+const CFG = "cfg";
+const NOW = new Date("2026-12-13T01:00:00.000Z"); // 13 Des 08.00 WIB
+
+const program: Program = {
+  id: "sudan", nama: "Sudan", spreadsheetId: "s", metaAdAccountId: "77", metaResultActionType: "x",
+  metabaseCardIds: [1], metabaseProgramParam: "sudan-bantu", aktif: true, namaMitra: "", logoFileId: "",
+  budgetIklan: 50_000_000, tanggalMulaiIklan: "2026-12-01", folderKontenId: "", metaPageId: "pg1", metaIgUserId: "",
+  urlTujuan: "", agenUbahLangsung: true,
+};
+
+/** [metode, potongan URL, body, status] — URL dibandingkan setelah di-decode. */
+type Rute = [string, string, unknown, number?];
+const RUTE_DASAR: Rute[] = [
+  ["GET", "act_77?fields=currency", { currency: "IDR" }],
+  // Iklan
+  ["GET", "/701?fields=campaign_id,adset_id,name,effective_status", { campaign_id: "1", adset_id: "801", name: "Iklan A", effective_status: "ACTIVE" }],
+  ["GET", "/702?fields=campaign_id,adset_id,name,effective_status", { campaign_id: "9", adset_id: "809", name: "Iklan luar", effective_status: "ACTIVE" }],
+  ["GET", "/703?fields=campaign_id,adset_id,name,effective_status", { campaign_id: "1", adset_id: "801", name: "Iklan B", effective_status: "PAUSED" }],
+  ["GET", "/704?fields=campaign_id,adset_id,name,effective_status", { campaign_id: "1", adset_id: "802", name: "Iklan C", effective_status: "ACTIVE" }],
+  ["GET", "/705?fields=campaign_id,adset_id,name,effective_status", { error: { message: "Unsupported get request", code: 100 } }, 400],
+  ["GET", "801/ads?fields=effective_status", { data: [{ effective_status: "ACTIVE" }, { effective_status: "ACTIVE" }, { effective_status: "PAUSED" }] }],
+  ["GET", "802/ads?fields=effective_status", { data: [{ effective_status: "ACTIVE" }, { effective_status: "PAUSED" }] }],
+  // Anggaran: kampanye 1 (CBO Rp300.000, ACTIVE), kampanye 2 (ACTIVE, anggaran per ad set), kampanye 9 bukan milik program
+  ["GET", "/1?fields=name,daily_budget,lifetime_budget", { name: "K1", daily_budget: "300000" }],
+  ["GET", "/1?fields=id,name,effective_status", { id: "1", name: "K1", effective_status: "ACTIVE" }],
+  ["GET", "/3?fields=name,daily_budget,lifetime_budget", { name: "K3", daily_budget: "240000" }],
+  ["GET", "/3?fields=id,name,effective_status", { id: "3", name: "K3", effective_status: "ACTIVE" }],
+  ["GET", "/4?fields=name,daily_budget,lifetime_budget", { name: "K4", daily_budget: "300000" }],
+  ["GET", "/4?fields=id,name,effective_status", { id: "4", name: "K4", effective_status: "PAUSED" }],
+  ["GET", "/9?fields=name,daily_budget,lifetime_budget", { name: "K9", daily_budget: "300000" }],
+  ["GET", "/9?fields=id,name,effective_status", { id: "9", name: "K9", effective_status: "ACTIVE" }],
+  ["GET", "/5?fields=name,daily_budget,lifetime_budget", { name: "K5", lifetime_budget: "9000000" }],
+  ["GET", "/901?fields=name,daily_budget,lifetime_budget,campaign{", { name: "AS CBO", campaign: { id: "1", name: "K1", daily_budget: "300000" } }],
+  ["GET", "/902?fields=name,daily_budget,lifetime_budget,campaign{", { name: "AS Mandiri", daily_budget: "100000", campaign: { id: "2", name: "K2" } }],
+  ["GET", "/902?fields=campaign_id,name,effective_status", { campaign_id: "2", name: "AS Mandiri", effective_status: "ACTIVE" }],
+  ["GET", "ids=1,2,3,4", {
+    "1": { id: "1", name: "K1", effective_status: "ACTIVE", objective: "OUTCOME_SALES", daily_budget: "300000" },
+    "2": { id: "2", name: "K2", effective_status: "ACTIVE", objective: "OUTCOME_SALES" },
+    "3": { id: "3", name: "K3", effective_status: "ACTIVE", objective: "OUTCOME_SALES", daily_budget: "240000" },
+    "4": { id: "4", name: "K4", effective_status: "PAUSED", objective: "OUTCOME_SALES", daily_budget: "300000" },
+  }],
+  ["GET", "1/adsets", { data: [] }],
+  ["GET", "2/adsets", { data: [{ id: "902", name: "AS Mandiri", effective_status: "ACTIVE", daily_budget: "100000" }] }],
+  ["GET", "3/adsets", { data: [] }],
+  ["GET", "4/adsets", { data: [] }],
+  ["POST", "/701", { success: true }],
+  ["POST", "/1", { success: true }],
+  ["POST", "/3", { success: true }],
+  ["POST", "/902", { success: true }],
+];
+
+function router(rute: Rute[]) {
+  return vi.fn(async (u: unknown, init?: RequestInit) => {
+    const url = decodeURIComponent(String(u));
+    const metode = init?.method ?? "GET";
+    const r = rute.find(([m, k]) => m === metode && (metode === "POST" ? url.endsWith(k) : url.includes(k)));
+    if (!r) throw new Error(`tak terduga: ${metode} ${url}`);
+    return new Response(JSON.stringify(r[2]), { status: r[3] ?? 200 });
+  });
+}
+
+let gw: FakeSheetsGateway;
+let d: DepsPerubahan;
+let fetchMock: ReturnType<typeof router>;
+let appendLog: ReturnType<typeof vi.fn>;
+
+const posts = () => fetchMock.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === "POST");
+const bodyPost = (i = 0) => String((posts()[i][1] as RequestInit).body);
+
+function pasang(rute: Rute[] = RUTE_DASAR) {
+  fetchMock = router(rute);
+  d.fetchImpl = fetchMock as unknown as typeof fetch;
+}
+
+beforeEach(() => {
+  Object.assign(process.env, {
+    OWNER_EMAIL: "o@x.id", AUTH_SECRET: "s", AUTH_GOOGLE_ID: "i", AUTH_GOOGLE_SECRET: "g",
+    TOKEN_ENC_KEY: "a".repeat(64), CONFIG_SPREADSHEET_ID: CFG, META_ACCESS_TOKEN: "m",
+    METABASE_URL: "http://mb", METABASE_API_KEY: "k", CRON_SECRET: "c", AGENT_TOKEN: "t".repeat(40),
+  });
+  resetEnvCacheForTests();
+  gw = new FakeSheetsGateway();
+  gw.seedTab(CFG, "Program", [["id"]]);
+  appendLog = vi.fn(async () => {});
+  const config = {
+    listKampanye: vi.fn(async () => ["1", "2", "3", "4"].map((id) => ({ programId: "sudan", metaCampaignId: id }))),
+    appendLog,
+  } as unknown as ConfigRepo;
+  d = {
+    config,
+    perubahan: new PerubahanRepo(gw, CFG, () => NOW),
+    aksi: new AksiRepo(gw, CFG, () => NOW),
+    sisaBudget: vi.fn(async () => 20_000_000),
+    fetchImpl: fetch,
+    now: () => NOW,
+  };
+  pasang();
+});
+
+const jeda = (adId: string): PermintaanPerubahan => ({ jenis: "jeda", adId, alasan: "CPR 7 hari Rp61.000" });
+const anggaran = (targetId: string, baru: number, level: "campaign" | "adset" = "campaign"): PermintaanPerubahan => ({
+  jenis: "anggaran", level, targetId, anggaranHarianBaru: baru, alasan: "CPR 7 hari Rp18.900",
+});
+
+async function ditolak(p: PermintaanPerubahan, status: number, pesan: string, prog: Program = program) {
+  const e = await jalankanPerubahan(d, prog, p).then(
+    () => null,
+    (x: unknown) => x,
+  );
+  expect(e).toBeInstanceOf(PerubahanDitolak);
+  expect((e as PerubahanDitolak).message).toBe(pesan);
+  expect((e as PerubahanDitolak).status).toBe(status);
+  expect(posts()).toEqual([]);
+  expect(await d.perubahan.list()).toEqual([]);
+}
+
+describe("parsePermintaanPerubahan", () => {
+  it("jeda dan anggaran sah; ID angka jadi teks", () => {
+    expect(parsePermintaanPerubahan({ jenis: "jeda", adId: 701, alasan: " CPR tinggi " })).toEqual({
+      ok: true, data: { jenis: "jeda", adId: "701", alasan: "CPR tinggi" },
+    });
+    expect(
+      parsePermintaanPerubahan({ jenis: "anggaran", level: "adset", targetId: "902", anggaranHarianBaru: 110000, alasan: "x" }),
+    ).toEqual({ ok: true, data: { jenis: "anggaran", level: "adset", targetId: "902", anggaranHarianBaru: 110000, alasan: "x" } });
+  });
+
+  it("jenis lain, alasan kosong, anggaran bukan bilangan bulat ditolak", () => {
+    expect(parsePermintaanPerubahan({ jenis: "nyalakan", adId: "1", alasan: "x" })).toEqual({ ok: false, error: "Jenis harus jeda atau anggaran" });
+    expect(parsePermintaanPerubahan(null)).toEqual({ ok: false, error: "Jenis harus jeda atau anggaran" });
+    expect(parsePermintaanPerubahan({ jenis: "jeda", adId: "1", alasan: "  " })).toEqual({ ok: false, error: "Alasan wajib diisi" });
+    expect(parsePermintaanPerubahan({ jenis: "jeda", adId: "abc", alasan: "x" })).toEqual({ ok: false, error: "ID iklan harus berupa angka" });
+    expect(
+      parsePermintaanPerubahan({ jenis: "anggaran", level: "ad", targetId: "1", anggaranHarianBaru: 1, alasan: "x" }),
+    ).toEqual({ ok: false, error: "Level harus campaign atau adset" });
+    expect(
+      parsePermintaanPerubahan({ jenis: "anggaran", level: "campaign", targetId: "1", anggaranHarianBaru: 1.5, alasan: "x" }),
+    ).toEqual({ ok: false, error: "Anggaran harian baru harus bilangan bulat > 0" });
+  });
+
+  it("alasan dengan email atau nomor telepon ditolak", () => {
+    expect(parsePermintaanPerubahan({ jenis: "jeda", adId: "1", alasan: "hubungi a@b.co" })).toEqual({
+      ok: false, error: "Isi tidak boleh memuat email atau nomor telepon",
+    });
+    expect(
+      parsePermintaanPerubahan({ jenis: "anggaran", level: "campaign", targetId: "1", anggaranHarianBaru: 1000, alasan: "telp 081234567890" }),
+    ).toEqual({ ok: false, error: "Isi tidak boleh memuat email atau nomor telepon" });
+  });
+});
+
+describe("izin", () => {
+  it("izin mati → 403, tanpa membaca atau menulis Meta", async () => {
+    await ditolak(
+      jeda("701"),
+      403,
+      "Agen belum diizinkan mengubah iklan program ini secara langsung. Kirim usulan lewat POST /api/agen/program/sudan/usulan",
+      { ...program, agenUbahLangsung: false },
+    );
+    await ditolak(
+      anggaran("1", 330000),
+      403,
+      "Agen belum diizinkan mengubah iklan program ini secara langsung. Kirim usulan lewat POST /api/agen/program/sudan/usulan",
+      { ...program, agenUbahLangsung: false },
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("jeda", () => {
+  it("iklan ACTIVE milik program, bukan terakhir → PAUSED, dicatat, satu Log", async () => {
+    const p = await jalankanPerubahan(d, program, jeda("701"));
+    expect(posts()).toHaveLength(1);
+    expect(String(posts()[0][0])).toMatch(/\/701$/);
+    expect(bodyPost()).toBe("status=PAUSED");
+    expect(p).toMatchObject({
+      programId: "sudan", jenis: "jeda", level: "ad", targetId: "701", namaTarget: "Iklan A",
+      sebelum: "ACTIVE", sesudah: "PAUSED", alasan: "CPR 7 hari Rp61.000", status: "berhasil", pesan: "",
+      waktu: NOW.toISOString(),
+    });
+    expect(p.id).toMatch(/^prb_/);
+    expect(await d.perubahan.list()).toEqual([p]);
+    expect(appendLog).toHaveBeenCalledTimes(1);
+    expect(appendLog.mock.calls[0][0]).toEqual([
+      {
+        waktu: NOW.toISOString(), jenis: "meta", programId: "sudan", tanggalMulai: "2026-12-13", tanggalSelesai: "2026-12-13",
+        status: "berhasil", pesan: "Agen: jeda iklan Iklan A",
+      },
+    ]);
+  });
+
+  it("iklan bukan milik program → 403", async () => {
+    await ditolak(jeda("702"), 403, "Iklan ini bukan milik program");
+  });
+
+  it("iklan tidak bisa dibaca (kode 100) → 403 bukan milik program", async () => {
+    await ditolak(jeda("705"), 403, "Iklan ini bukan milik program");
+  });
+
+  it("iklan tidak ACTIVE → 409", async () => {
+    await ditolak(jeda("703"), 409, "Iklan tidak sedang aktif");
+  });
+
+  it("iklan ACTIVE terakhir di ad set → 403", async () => {
+    await ditolak(jeda("704"), 403, "Ini iklan aktif terakhir di ad set; kirim usulan jeda iklan untuk ad set");
+  });
+
+  it("tulisan Meta gagal → dicatat gagal dengan pesan, galat dilempar lagi, tanpa Log berhasil", async () => {
+    pasang([["POST", "/701", { error: { message: "Service temporarily unavailable", code: 2 } }, 400], ...RUTE_DASAR]);
+    await expect(jalankanPerubahan(d, program, jeda("701"))).rejects.toThrow("Service temporarily unavailable");
+    const [g] = await d.perubahan.list();
+    expect(g).toMatchObject({ jenis: "jeda", targetId: "701", status: "gagal" });
+    expect(g.pesan).toContain("Service temporarily unavailable");
+    expect(appendLog).not.toHaveBeenCalled();
+  });
+});
+
+describe("anggaran", () => {
+  it("Rp300.000 → Rp360.000 (+20%) diterima: POST daily_budget, dicatat, Log", async () => {
+    const p = await jalankanPerubahan(d, program, anggaran("1", 360000));
+    expect(posts()).toHaveLength(1);
+    expect(String(posts()[0][0])).toMatch(/\/1$/);
+    expect(bodyPost()).toBe("daily_budget=360000");
+    expect(p).toMatchObject({
+      jenis: "anggaran", level: "campaign", targetId: "1", namaTarget: "K1", sebelum: "300000", sesudah: "360000", status: "berhasil",
+    });
+    expect(appendLog.mock.calls[0][0][0]).toMatchObject({
+      jenis: "meta", status: "berhasil", pesan: "Agen: anggaran harian K1 Rp300.000 → Rp360.000",
+    });
+  });
+
+  it("Rp300.000 → Rp361.000 ditolak 403", async () => {
+    await ditolak(
+      anggaran("1", 361000),
+      403,
+      "Perubahan anggaran lebih dari 20% (Rp300.000 → Rp361.000): kirim usulan ubah anggaran",
+    );
+  });
+
+  it("Rp300.000 → Rp240.000 (−20%) diterima tanpa memeriksa budget", async () => {
+    d.sisaBudget = vi.fn(async () => null);
+    const p = await jalankanPerubahan(d, program, anggaran("1", 240000));
+    expect(bodyPost()).toBe("daily_budget=240000");
+    expect(p).toMatchObject({ sebelum: "300000", sesudah: "240000", status: "berhasil" });
+    expect(d.sisaBudget).not.toHaveBeenCalled();
+  });
+
+  it("Rp300.000 → Rp239.000 ditolak 403", async () => {
+    await ditolak(
+      anggaran("1", 239000),
+      403,
+      "Perubahan anggaran lebih dari 20% (Rp300.000 → Rp239.000): kirim usulan ubah anggaran",
+    );
+  });
+
+  it("batas dibulatkan ke ribuan: Rp240.000 → maks Rp288.000, min Rp192.000", async () => {
+    await ditolak(anggaran("3", 289000), 403, "Perubahan anggaran lebih dari 20% (Rp240.000 → Rp289.000): kirim usulan ubah anggaran");
+    await ditolak(anggaran("3", 191000), 403, "Perubahan anggaran lebih dari 20% (Rp240.000 → Rp191.000): kirim usulan ubah anggaran");
+    await jalankanPerubahan(d, program, anggaran("3", 288000));
+    expect(bodyPost()).toBe("daily_budget=288000");
+  });
+
+  it("anggaran baru sama dengan sekarang → 400", async () => {
+    await ditolak(anggaran("1", 300000), 400, "Anggaran baru sama dengan sekarang");
+  });
+
+  it("anggaran lifetime → 400 dengan pesan AnggaranTidakDidukung", async () => {
+    await ditolak(anggaran("5", 300000), 400, "Anggaran total (lifetime) tidak bisa diubah dari Difund. Ubah di Ads Manager.");
+  });
+
+  it("anggaran bukan milik program → 403", async () => {
+    await ditolak(anggaran("9", 330000), 403, "Anggaran ini bukan milik program");
+  });
+
+  it("objek anggaran tidak ACTIVE → 409 dengan nama", async () => {
+    await ditolak(anggaran("4", 330000), 409, "K4 tidak sedang aktif");
+  });
+
+  it("ad set dengan anggaran kampanye: tempat = kampanye, target asli dicatat sebagai kampanye", async () => {
+    const p = await jalankanPerubahan(d, program, anggaran("901", 330000, "adset"));
+    expect(String(posts()[0][0])).toMatch(/\/1$/);
+    expect(p).toMatchObject({ level: "campaign", targetId: "1", namaTarget: "K1" });
+  });
+
+  it("ad set dengan anggaran sendiri: tulis ke ad set", async () => {
+    const p = await jalankanPerubahan(d, program, anggaran("902", 110000, "adset"));
+    expect(String(posts()[0][0])).toMatch(/\/902$/);
+    expect(bodyPost()).toBe("daily_budget=110000");
+    expect(p).toMatchObject({ level: "adset", targetId: "902", sebelum: "100000", sesudah: "110000" });
+  });
+
+  describe("batas 72 jam", () => {
+    it("perubahan langsung berhasil 71 jam lalu → 409 dengan waktu boleh lagi (WIB)", async () => {
+      // 2026-12-10T02:00Z + 72 jam = 2026-12-13T02:00Z = 13 Des 09.00 WIB
+      const lama = new PerubahanRepo(gw, CFG, () => new Date("2026-12-10T02:00:00.000Z"));
+      await lama.tambah({
+        programId: "sudan", jenis: "anggaran", level: "campaign", targetId: "1", namaTarget: "K1",
+        sebelum: "250000", sesudah: "300000", alasan: "x", status: "berhasil", pesan: "",
+      });
+      fetchMock.mockClear();
+      const e = await jalankanPerubahan(d, program, anggaran("1", 330000)).catch((x: unknown) => x);
+      expect(e).toBeInstanceOf(PerubahanDitolak);
+      expect((e as PerubahanDitolak).status).toBe(409);
+      expect((e as PerubahanDitolak).message).toBe(
+        "Anggaran K1 sudah diubah dalam 72 jam terakhir; boleh lagi setelah 13 Des 09.00 WIB",
+      );
+      expect(posts()).toEqual([]);
+    });
+
+    it("perubahan langsung gagal, berjenis jeda, objek lain, program lain, atau tepat 72 jam lalu tidak menghalangi", async () => {
+      const dasar = {
+        programId: "sudan", jenis: "anggaran" as const, level: "campaign" as const, targetId: "1", namaTarget: "K1",
+        sebelum: "250000", sesudah: "300000", alasan: "x", status: "berhasil" as const, pesan: "",
+      };
+      await new PerubahanRepo(gw, CFG, () => new Date("2026-12-12T00:00:00.000Z")).tambah({ ...dasar, status: "gagal" });
+      await new PerubahanRepo(gw, CFG, () => new Date("2026-12-12T00:00:00.000Z")).tambah({ ...dasar, jenis: "jeda", level: "ad" });
+      await new PerubahanRepo(gw, CFG, () => new Date("2026-12-12T00:00:00.000Z")).tambah({ ...dasar, targetId: "3" });
+      await new PerubahanRepo(gw, CFG, () => new Date("2026-12-10T01:00:00.000Z")).tambah(dasar); // tepat 72 jam lalu
+      await new PerubahanRepo(gw, CFG, () => new Date("2026-12-12T00:00:00.000Z")).tambah({ ...dasar, programId: "lain" });
+      const p = await jalankanPerubahan(d, program, anggaran("1", 330000));
+      expect(p.status).toBe("berhasil");
+    });
+
+    function aksiRow(id: string, targetId: string, level: string, status: string, diubah: string, programId = "sudan", jenis = "ubah anggaran") {
+      return [
+        id, `tgs_${id}`, programId, jenis,
+        JSON.stringify({ level, targetId, anggaranHarianBaru: 300000, alasan: "x" }), "{}", status, "", diubah, diubah,
+      ];
+    }
+
+    it("AksiMeta ubah anggaran selesai pada objek yang sama dalam 72 jam → 409", async () => {
+      gw.seedTab(CFG, AKSI_TAB, [AKSI_HEADER, aksiRow("aks_1", "1", "campaign", "selesai", "2026-12-12T10:30:00.000Z")]);
+      await ditolak(
+        anggaran("1", 330000),
+        409,
+        "Anggaran K1 sudah diubah dalam 72 jam terakhir; boleh lagi setelah 15 Des 17.30 WIB",
+      );
+    });
+
+    it("AksiMeta dengan target asli ad set (anggaran di kampanye) juga menghalangi", async () => {
+      gw.seedTab(CFG, AKSI_TAB, [AKSI_HEADER, aksiRow("aks_1", "901", "adset", "selesai", "2026-12-12T10:30:00.000Z")]);
+      await ditolak(
+        anggaran("901", 330000, "adset"),
+        409,
+        "Anggaran K1 sudah diubah dalam 72 jam terakhir; boleh lagi setelah 15 Des 17.30 WIB",
+      );
+    });
+
+    it("AksiMeta belum selesai, lebih dari 72 jam, program lain, atau jenis lain tidak menghalangi", async () => {
+      gw.seedTab(CFG, AKSI_TAB, [
+        AKSI_HEADER,
+        aksiRow("aks_1", "1", "campaign", "gagal", "2026-12-12T10:30:00.000Z"),
+        aksiRow("aks_2", "1", "campaign", "selesai", "2026-12-10T00:00:00.000Z"),
+        aksiRow("aks_3", "1", "campaign", "selesai", "2026-12-12T10:30:00.000Z", "lain"),
+        aksiRow("aks_4", "1", "campaign", "selesai", "2026-12-12T10:30:00.000Z", "sudan", "jeda iklan"),
+      ]);
+      const p = await jalankanPerubahan(d, program, anggaran("1", 330000));
+      expect(p.status).toBe("berhasil");
+    });
+  });
+
+  describe("kenaikan dan budget program", () => {
+    it("budget program belum diisi → kenaikan 403", async () => {
+      d.sisaBudget = vi.fn(async () => null);
+      await ditolak(anggaran("1", 330000), 403, "Isi budget iklan program dulu sebelum agen boleh menaikkan anggaran");
+    });
+
+    it("(aktif − sekarang + baru) × 14 melewati sisa → 403", async () => {
+      // Aktif: K1 300.000 + AS Mandiri 100.000 + K3 240.000 = 640.000 (K4 PAUSED tidak dihitung).
+      // (640.000 − 300.000 + 360.000) × 14 = 9.800.000
+      d.sisaBudget = vi.fn(async () => 9_799_999);
+      await ditolak(
+        anggaran("1", 360000),
+        403,
+        "Anggaran melewati sisa budget program: (Rp640.000 aktif − Rp300.000 sekarang + Rp360.000 baru) × 14 hari = Rp9.800.000, sisa Rp9.799.999",
+      );
+    });
+
+    it("tepat di sisa budget diterima", async () => {
+      d.sisaBudget = vi.fn(async () => 9_800_000);
+      const p = await jalankanPerubahan(d, program, anggaran("1", 360000));
+      expect(p.status).toBe("berhasil");
+    });
+  });
+
+  it("tulisan Meta gagal → dicatat gagal dan dilempar lagi", async () => {
+    pasang([["POST", "/1", { error: { message: "Invalid parameter", code: 100 } }, 400], ...RUTE_DASAR]);
+    await expect(jalankanPerubahan(d, program, anggaran("1", 330000))).rejects.toThrow("Invalid parameter");
+    const [g] = await d.perubahan.list();
+    expect(g).toMatchObject({ jenis: "anggaran", targetId: "1", sebelum: "300000", sesudah: "330000", status: "gagal" });
+    expect(g.pesan).toContain("Invalid parameter");
+    expect(appendLog).not.toHaveBeenCalled();
+  });
+});
