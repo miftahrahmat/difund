@@ -111,7 +111,7 @@ describe("batalkanPerubahan", () => {
     expect(posts()).toHaveLength(1);
     expect(String(posts()[0][0])).toContain("/701");
     expect(bodyPost()).toContain("status=ACTIVE");
-    expect(hasil).toEqual({ ...c, status: "dibatalkan", pesan: "Dibatalkan pemilik" });
+    expect(hasil).toEqual({ ...c, status: "dibatalkan", pesan: "Dibatalkan pemilik", dibatalkanPada: NOW.toISOString() });
     expect(await d.perubahan.get(c.id)).toEqual(hasil);
     expect(appendLog).toHaveBeenCalledTimes(1);
     expect(appendLog.mock.calls[0][0]).toEqual([

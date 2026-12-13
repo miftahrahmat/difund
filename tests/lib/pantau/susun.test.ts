@@ -75,7 +75,8 @@ const INSIGHTS: Record<string, unknown[]> = {
   "2026-11-29": [row("701", "801", "1", 70000, 7, 7000, 140)],
   // 30 hari: 2026-11-13..2026-12-12
   "2026-11-13": [row("701", "801", "1", 400000, 15, 1, 1), row("704", "803", "2", 200000, 5, 1, 1)],
-  maksimum: [row("701", "801", "1", 500000, 20, 50000, 500), row("702", "801", "1", 90000, 0, 9000, 45)],
+  // sejak dibuat: 2023-12-13..2026-12-12 (1096 hari)
+  "2023-12-13": [row("701", "801", "1", 500000, 20, 50000, 500), row("702", "801", "1", 90000, 0, 9000, 45)],
 };
 
 function metaStub(insights = INSIGHTS) {
@@ -85,7 +86,8 @@ function metaStub(insights = INSIGHTS) {
     if (url.searchParams.has("ids")) return new Response(JSON.stringify(STRUKTUR));
     if (url.pathname.endsWith("/insights")) {
       const tr = url.searchParams.get("time_range");
-      const key = url.searchParams.get("date_preset") === "maximum" ? "maksimum" : (JSON.parse(tr ?? "{}").since as string);
+      if (url.searchParams.has("date_preset")) throw new Error("date_preset tidak boleh dipakai");
+      const key = JSON.parse(tr ?? "{}").since as string;
       const data = insights[key];
       if (!data) throw new Error(`jendela tak terduga: ${key}`);
       return new Response(JSON.stringify({ data }));
@@ -99,7 +101,7 @@ const aksi = (o: Partial<AksiMeta>): AksiMeta =>
 
 const prb = (o: Partial<PerubahanAgen>): PerubahanAgen => ({
   id: "p", programId: "sudan", waktu: "", jenis: "jeda", level: "ad", targetId: "", namaTarget: "", sebelum: "ACTIVE",
-  sesudah: "PAUSED", alasan: "x", status: "berhasil", pesan: "", ...o,
+  sesudah: "PAUSED", alasan: "x", status: "berhasil", pesan: "", dibatalkanPada: "", ...o,
 });
 
 const log = (o: Partial<LogEntry>): LogEntry => ({
@@ -178,6 +180,22 @@ describe("susunPantau", () => {
     expect(k.adset[0].anggaranHarian).toBeNull();
   });
 
+  it("semua jendela insights berakhir kemarin (WIB), termasuk sejak dibuat", async () => {
+    const d = deps();
+    await susunPantau(d, program);
+    const rentang = d.fetchImpl.mock.calls
+      .map(([u]) => new URL(String(u)))
+      .filter((u) => u.pathname.endsWith("/insights"))
+      .map((u) => JSON.parse(u.searchParams.get("time_range") ?? "null"));
+    expect(rentang).toEqual([
+      { since: "2026-12-10", until: "2026-12-12" }, // h3
+      { since: "2026-12-06", until: "2026-12-12" }, // h7
+      { since: "2026-11-29", until: "2026-12-05" }, // h7Sebelum
+      { since: "2023-12-13", until: "2026-12-12" }, // sejakDibuat
+      { since: "2026-11-13", until: "2026-12-12" }, // 30 hari (targetCpr)
+    ]);
+  });
+
   it("menjumlahkan iklan ke ad set lalu ke kampanye; frekuensi dan kualitas hanya di level iklan", async () => {
     const data = await susunPantau(deps(), program);
     const k = data.kampanye[0];
@@ -226,6 +244,27 @@ describe("susunPantau", () => {
     expect(as1.iklan[1].perubahanTerakhir).toEqual({ waktu: "2026-12-10T03:00:00.000Z", ringkas: "Agen: jeda iklan" });
     // Aksi kampanye baru belum selesai: tidak dihitung.
     expect(as2.iklan[0].perubahanTerakhir).toBeNull();
+  });
+
+  it("perubahan agen yang dibatalkan memakai waktu pembatalan; baris lama tanpa waktu pembatalan memakai waktu", async () => {
+    const d = deps({
+      perubahan: {
+        list: vi.fn(async () => [
+          prb({
+            waktu: "2026-12-08T02:00:00.000Z", jenis: "anggaran", level: "campaign", targetId: "1", sebelum: "250000",
+            sesudah: "300000", status: "dibatalkan", dibatalkanPada: "2026-12-12T06:00:00.000Z",
+          }),
+          prb({ waktu: "2026-12-09T02:00:00.000Z", targetId: "702", status: "dibatalkan" }),
+        ]),
+      },
+      aksi: { list: vi.fn(async () => []) },
+    });
+    const k = (await susunPantau(d, program)).kampanye[0];
+    expect(k.perubahanTerakhir).toEqual({
+      waktu: "2026-12-12T06:00:00.000Z",
+      ringkas: "Agen: anggaran harian Rp250.000 → Rp300.000 (dibatalkan)",
+    });
+    expect(k.adset[0].iklan[1].perubahanTerakhir).toEqual({ waktu: "2026-12-09T02:00:00.000Z", ringkas: "Agen: jeda iklan (dibatalkan)" });
   });
 
   it("ubah anggaran lewat tugas pada ad set di kampanye beranggaran kampanye: tercatat juga di kampanye", async () => {

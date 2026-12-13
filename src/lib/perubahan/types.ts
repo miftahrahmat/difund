@@ -24,4 +24,14 @@ export type PerubahanAgen = {
   alasan: string;
   status: StatusPerubahan;
   pesan: string;
+  /** ISO timestamp saat pemilik membatalkan; "" bila belum (atau baris lama sebelum kolom ini ada). */
+  dibatalkanPada: string;
 };
+
+/**
+ * Waktu terakhir Difund menyentuh objek lewat perubahan ini: waktu pembatalan bila lebih baru dari `waktu`.
+ * Pembatalan oleh pemilik juga perubahan, jadi jeda 72 jam dan perubahan terakhir dihitung dari situ.
+ */
+export function waktuTerakhir(p: Pick<PerubahanAgen, "waktu" | "dibatalkanPada">): string {
+  return p.dibatalkanPada && Date.parse(p.dibatalkanPada) > Date.parse(p.waktu) ? p.dibatalkanPada : p.waktu;
+}

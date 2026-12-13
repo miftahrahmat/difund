@@ -16,7 +16,7 @@ import { ubahAnggaranHarian, ubahStatus } from "../meta/tulis";
 import { keSatuanMeta } from "../meta/uang";
 import { safeMessage } from "../safeMessage";
 import type { PerubahanRepo } from "./repo";
-import type { PerubahanAgen } from "./types";
+import { waktuTerakhir, type PerubahanAgen } from "./types";
 
 /** Perubahan langsung tidak boleh: `status` menjadi status HTTP rute. */
 export class PerubahanDitolak extends Error {
@@ -109,7 +109,7 @@ async function baca<T>(f: () => Promise<T>, pesanBukanMilik: string): Promise<T>
 }
 
 type Rencana = {
-  catatan: Omit<PerubahanAgen, "id" | "waktu" | "status" | "pesan">;
+  catatan: Omit<PerubahanAgen, "id" | "waktu" | "status" | "pesan" | "dibatalkanPada">;
   ringkas: string;
   tulis: () => Promise<void>;
 };
@@ -161,8 +161,8 @@ async function perubahanAnggaranTerakhir(
   const batas = d.now().getTime() - JEDA_ANGGARAN_MS;
   const waktu: number[] = [];
   for (const x of await d.perubahan.list({ programId: program.id })) {
-    // `dibatalkan` tetap dihitung: perubahannya sudah terjadi (dan pembatalannya juga).
-    if (x.status !== "gagal" && x.jenis === "anggaran" && x.targetId === tempat.id) waktu.push(Date.parse(x.waktu));
+    // `dibatalkan` tetap dihitung: perubahannya sudah terjadi, dan pembatalannya juga (jam dihitung dari pembatalan).
+    if (x.status !== "gagal" && x.jenis === "anggaran" && x.targetId === tempat.id) waktu.push(Date.parse(waktuTerakhir(x)));
   }
   for (const a of await d.aksi.list({ programId: program.id })) {
     if (a.jenis !== "ubah anggaran" || a.status !== "selesai") continue;

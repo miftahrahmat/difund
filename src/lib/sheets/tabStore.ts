@@ -32,8 +32,9 @@ export class TabStore {
         if (!(await this.tabAda())) throw err;
       }
     }
-    const a1 = await this.gw.read(this.spreadsheetId, `${this.tab}!A1`);
-    if (String(a1[0]?.[0] ?? "").trim() === "") {
+    // Header kosong ditulis; header lama yang lebih pendek (kolom baru di akhir) dilebarkan. Baris data tidak disentuh.
+    const judul = (await this.gw.read(this.spreadsheetId, `${this.tab}!A1:${this.akhir}1`))[0] ?? [];
+    if (String(judul[0] ?? "").trim() === "" || judul.length < this.header.length) {
       await this.gw.writeRanges(this.spreadsheetId, [
         { range: `${this.tab}!A1:${this.akhir}1`, values: [this.header] },
       ]);

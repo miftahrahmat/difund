@@ -8,7 +8,7 @@ import { bacaMataUang } from "../meta/objek";
 import { fetchAngkaIklan, fetchStrukturIklan, type AngkaIklan, type StrukturKampanye } from "../meta/pantau";
 import { dariSatuanMeta } from "../meta/uang";
 import type { PerubahanRepo } from "../perubahan/repo";
-import type { PerubahanAgen } from "../perubahan/types";
+import { waktuTerakhir, type PerubahanAgen } from "../perubahan/types";
 import type { DayData } from "../report/readMonth";
 
 export type Metrik = { belanja: number; hasil: number; cpr: number | null; ctr: number | null; frekuensi: number | null; kualitas: string };
@@ -37,6 +37,12 @@ export type DepsPantau = {
 type Jumlah = { belanja: number; hasil: number; impressions: number; linkClicks: number };
 type Jendela = "h3" | "h7" | "h7Sebelum" | "sejakDibuat";
 const JENDELA: Jendela[] = ["h3", "h7", "h7Sebelum", "sejakDibuat"];
+
+/**
+ * "Sejak dibuat" = 1096 hari sampai kemarin (±36 bulan; Meta menolak insights lebih dari 37 bulan ke belakang).
+ * Bukan date_preset=maximum, karena preset itu ikut menghitung hari ini.
+ */
+const HARI_SEJAK_DIBUAT = 1096;
 
 const bulat = (n: number, digit: number): number => Math.round(n * 10 ** digit) / 10 ** digit;
 
@@ -121,8 +127,8 @@ function objekAksi(a: AksiMeta, kampanyeAdset: Map<string, StrukturKampanye>): s
 }
 
 /**
- * Perubahan terakhir oleh Difund per ID objek: PerubahanAgen selain `gagal` (yang dibatalkan tetap perubahan baru,
- * sama dengan aturan 72 jam) dan AksiMeta `selesai`.
+ * Perubahan terakhir oleh Difund per ID objek: PerubahanAgen selain `gagal` (yang dibatalkan tetap perubahan, pada
+ * waktu pembatalannya, sama dengan aturan 72 jam) dan AksiMeta `selesai`.
  */
 function petaPerubahan(
   perubahan: PerubahanAgen[],
@@ -135,7 +141,7 @@ function petaPerubahan(
     if (id && (!lama || Date.parse(p.waktu) > Date.parse(lama.waktu))) peta.set(id, p);
   };
   for (const p of perubahan) {
-    if (p.status !== "gagal") catat(p.targetId, { waktu: p.waktu, ringkas: ringkasPerubahan(p) });
+    if (p.status !== "gagal") catat(p.targetId, { waktu: waktuTerakhir(p), ringkas: ringkasPerubahan(p) });
   }
   for (const a of aksi) {
     if (a.status !== "selesai") continue;
@@ -148,7 +154,7 @@ function petaPerubahan(
 /**
  * Data pemantauan satu program. Panggilan Graph: mata uang, struktur (`?ids=`), dan insights level ad untuk seluruh
  * kampanye program sekali per jendela (3 hari, 7 hari, 7 hari sebelumnya, sejak dibuat, 30 hari). Semua jendela
- * berakhir kemarin (WIB), kecuali sejak dibuat (date_preset maximum). Galat Meta dilempar sebagai MetaApiError.
+ * berakhir kemarin (WIB). Galat Meta dilempar sebagai MetaApiError.
  */
 export async function susunPantau(d: DepsPantau, program: Program): Promise<DataPantau> {
   const kemarin = yesterdayJakarta(d.now());
@@ -157,14 +163,14 @@ export async function susunPantau(d: DepsPantau, program: Program): Promise<Data
     h3: rentang(3),
     h7: rentang(7),
     h7Sebelum: rentang(7, addDays(kemarin, -7)),
-    sejakDibuat: "maksimum" as const,
+    sejakDibuat: rentang(HARI_SEJAK_DIBUAT),
   };
   const h30 = rentang(30);
 
   const campaignIds = [
     ...new Set((await d.config.listKampanye(program.id)).map((k) => k.metaCampaignId.trim()).filter((id) => id !== "")),
   ];
-  const angka = (p: { since: ISODate; until: ISODate } | "maksimum") =>
+  const angka = (p: { since: ISODate; until: ISODate }) =>
     fetchAngkaIklan(
       { adAccountId: program.metaAdAccountId, campaignIds, resultActionType: program.metaResultActionType, periode: p },
       d.fetchImpl,

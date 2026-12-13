@@ -362,6 +362,23 @@ describe("anggaran", () => {
       expect(posts()).toEqual([]);
     });
 
+    it("dibatalkan pemilik kurang dari 72 jam lalu → 409 dihitung dari waktu pembatalan, walau perubahannya lebih lama", async () => {
+      const lama = new PerubahanRepo(gw, CFG, () => new Date("2026-12-09T00:00:00.000Z")); // 97 jam lalu
+      const p = await lama.tambah({
+        programId: "sudan", jenis: "anggaran", level: "campaign", targetId: "1", namaTarget: "K1",
+        sebelum: "300000", sesudah: "360000", alasan: "x", status: "berhasil", pesan: "",
+      });
+      await lama.ubah(p.id, { status: "dibatalkan", dibatalkanPada: "2026-12-12T00:00:00.000Z" });
+      const e = await jalankanPerubahan(d, program, anggaran("1", 330000)).catch((x: unknown) => x);
+      expect(e).toBeInstanceOf(PerubahanDitolak);
+      expect((e as PerubahanDitolak).status).toBe(409);
+      // 2026-12-12T00:00Z + 72 jam = 15 Des 07.00 WIB
+      expect((e as PerubahanDitolak).message).toBe(
+        "Anggaran K1 sudah diubah dalam 72 jam terakhir; boleh lagi setelah 15 Des 07.00 WIB",
+      );
+      expect(posts()).toEqual([]);
+    });
+
     it("perubahan langsung gagal, berjenis jeda, objek lain, program lain, atau tepat 72 jam lalu tidak menghalangi", async () => {
       const dasar = {
         programId: "sudan", jenis: "anggaran" as const, level: "campaign" as const, targetId: "1", namaTarget: "K1",

@@ -4,7 +4,7 @@ import type { PerubahanAgen } from "../../../src/lib/perubahan/types";
 import { FakeSheetsGateway } from "../../../src/lib/sheets/fakeGateway";
 
 const CFG = "cfg";
-const dasar: Omit<PerubahanAgen, "id" | "waktu"> = {
+const dasar: Omit<PerubahanAgen, "id" | "waktu" | "dibatalkanPada"> = {
   programId: "sudan", jenis: "jeda", level: "ad", targetId: "999", namaTarget: "Iklan A",
   sebelum: "ACTIVE", sesudah: "PAUSED", alasan: "CPA tinggi", status: "berhasil", pesan: "",
 };
@@ -21,7 +21,7 @@ describe("PerubahanRepo", () => {
   it("header persis", () => {
     expect(PERUBAHAN_TAB).toBe("PerubahanAgen");
     expect(PERUBAHAN_HEADER.join(",")).toBe(
-      "id,program_id,waktu,jenis,level,target_id,nama_target,sebelum,sesudah,alasan,status,pesan",
+      "id,program_id,waktu,jenis,level,target_id,nama_target,sebelum,sesudah,alasan,status,pesan,dibatalkan_pada",
     );
   });
 
@@ -30,7 +30,7 @@ describe("PerubahanRepo", () => {
     expect(await repo.list()).toEqual([]);
     const p = await repo.tambah(dasar);
     expect(p.id).toMatch(/^prb_[0-9a-f]{8}$/);
-    expect(p).toMatchObject({ ...dasar, waktu: "2026-12-13T00:00:00.000Z" });
+    expect(p).toMatchObject({ ...dasar, waktu: "2026-12-13T00:00:00.000Z", dibatalkanPada: "" });
     expect(gw.snapshot(CFG, PERUBAHAN_TAB)[0]).toEqual(PERUBAHAN_HEADER);
     expect(await repo.get(p.id)).toEqual(p);
     expect(await repo.get("prb_hilang")).toBeNull();
@@ -56,6 +56,30 @@ describe("PerubahanRepo", () => {
     expect(u).toEqual({ ...p, status: "dibatalkan", pesan: "Dibatalkan pemilik" });
     expect(await repo.ubah(p.id, { pesan: "x" })).toMatchObject({ status: "dibatalkan", pesan: "x" });
     expect(await repo.get(p.id)).toMatchObject({ status: "dibatalkan", pesan: "x" });
+  });
+
+  it("dibatalkanPada: ditulis di kolom terakhir dan terbaca lagi", async () => {
+    const { gw, repo } = siapkan();
+    const p = await repo.tambah(dasar);
+    const u = await repo.ubah(p.id, { status: "dibatalkan", dibatalkanPada: "2026-12-14T05:00:00.000Z" });
+    expect(u).toEqual({ ...p, status: "dibatalkan", dibatalkanPada: "2026-12-14T05:00:00.000Z" });
+    expect(await repo.get(p.id)).toEqual(u);
+    const baris = gw.snapshot(CFG, PERUBAHAN_TAB)[1];
+    expect(baris).toHaveLength(13);
+    expect(baris[12]).toBe("2026-12-14T05:00:00.000Z");
+    expect(baris.slice(0, 3)).toEqual([p.id, "sudan", p.waktu]);
+  });
+
+  it("baris lama 12 kolom (tanpa dibatalkan_pada) terbaca dengan dibatalkanPada kosong", async () => {
+    const { gw, repo } = siapkan();
+    gw.seedTab(CFG, PERUBAHAN_TAB, [
+      PERUBAHAN_HEADER.slice(0, 12),
+      ["prb_lama", "sudan", "2026-12-10T00:00:00.000Z", "jeda", "ad", "1", "n", "ACTIVE", "PAUSED", "r", "dibatalkan", ""],
+    ]);
+    expect(await repo.get("prb_lama")).toMatchObject({ status: "dibatalkan", dibatalkanPada: "" });
+    // Tulisan berikutnya melebarkan header lama.
+    await repo.tambah(dasar);
+    expect(gw.snapshot(CFG, PERUBAHAN_TAB)[0]).toEqual(PERUBAHAN_HEADER);
   });
 
   it("baris rusak (jenis/level/status tak dikenal, id kosong) dilewati", async () => {

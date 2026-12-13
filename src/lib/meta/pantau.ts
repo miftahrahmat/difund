@@ -49,16 +49,14 @@ export async function fetchAngkaIklan(
     adAccountId: string;
     campaignIds: string[];
     resultActionType: string;
-    periode: { since: ISODate; until: ISODate } | "maksimum";
+    periode: { since: ISODate; until: ISODate };
   },
   f: typeof fetch = fetch,
 ): Promise<AngkaIklan[]> {
   if (args.campaignIds.length === 0) return [];
   const url = actUrl(args.adAccountId, "insights", {
     level: "ad",
-    ...(args.periode === "maksimum"
-      ? { date_preset: "maximum" }
-      : { time_range: JSON.stringify({ since: args.periode.since, until: args.periode.until }) }),
+    time_range: JSON.stringify({ since: args.periode.since, until: args.periode.until }),
     filtering: campaignFilter(args.campaignIds),
     fields: FIELDS,
     limit: "200",

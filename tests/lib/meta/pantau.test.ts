@@ -77,23 +77,15 @@ describe("fetchAngkaIklan", () => {
     ]);
   });
 
-  it("periode maksimum memakai date_preset=maximum tanpa time_range", async () => {
-    const spy = vi.fn<typeof fetch>().mockResolvedValueOnce(json({ data: [] }));
-    await fetchAngkaIklan({ ...args, periode: "maksimum" }, spy);
-    const url = new URL(spy.mock.calls[0][0] as string);
-    expect(url.searchParams.get("date_preset")).toBe("maximum");
-    expect(url.searchParams.get("time_range")).toBeNull();
-  });
-
   it("tanpa kampanye: tidak memanggil Meta", async () => {
     const spy = vi.fn<typeof fetch>();
-    expect(await fetchAngkaIklan({ ...args, campaignIds: [], periode: "maksimum" }, spy)).toEqual([]);
+    expect(await fetchAngkaIklan({ ...args, campaignIds: [], periode: { since: "2026-12-10", until: "2026-12-12" } }, spy)).toEqual([]);
     expect(spy).not.toHaveBeenCalled();
   });
 
   it("galat Meta dilempar sebagai MetaApiError", async () => {
     const spy = vi.fn<typeof fetch>().mockResolvedValue(json({ error: { message: "Invalid", code: 100 } }, 400));
-    await expect(fetchAngkaIklan({ ...args, periode: "maksimum" }, spy)).rejects.toBeInstanceOf(MetaApiError);
+    await expect(fetchAngkaIklan({ ...args, periode: { since: "2026-12-10", until: "2026-12-12" } }, spy)).rejects.toBeInstanceOf(MetaApiError);
   });
 });
 

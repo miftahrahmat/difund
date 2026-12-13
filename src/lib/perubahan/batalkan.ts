@@ -75,10 +75,11 @@ export async function batalkanPerubahan(d: DepsPerubahan, id: string): Promise<P
       await catatLog(d, p.programId, "gagal", `Pemilik gagal membatalkan perubahan agen (${r.ringkas}): ${safeMessage(e)}`);
       throw e;
     }
-    const hasil = await d.perubahan.ubah(id, { status: "dibatalkan", pesan: "Dibatalkan pemilik" });
+    const batal = { status: "dibatalkan" as const, pesan: "Dibatalkan pemilik", dibatalkanPada: d.now().toISOString() };
+    const hasil = await d.perubahan.ubah(id, batal);
     const pesan = p.jenis === "jeda" ? `${r.ringkas} dinyalakan lagi` : r.ringkas;
     await catatLog(d, p.programId, "berhasil", `Pemilik membatalkan perubahan agen: ${pesan}`);
-    return hasil ?? { ...p, status: "dibatalkan", pesan: "Dibatalkan pemilik" };
+    return hasil ?? { ...p, ...batal };
   });
 }
 

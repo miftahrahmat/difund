@@ -9,6 +9,7 @@ import {
 export const PERUBAHAN_TAB = "PerubahanAgen";
 export const PERUBAHAN_HEADER = [
   "id", "program_id", "waktu", "jenis", "level", "target_id", "nama_target", "sebelum", "sesudah", "alasan", "status", "pesan",
+  "dibatalkan_pada",
 ];
 
 const str = (v: CellValue | undefined): string => (v === undefined ? "" : String(v)).trim();
@@ -37,11 +38,12 @@ function parsePerubahan(row: CellValue[]): PerubahanAgen | null {
     alasan: raw(row[9]),
     status: status as StatusPerubahan,
     pesan: raw(row[11]),
+    dibatalkanPada: str(row[12]),
   };
 }
 
 const perubahanRow = (p: PerubahanAgen): CellValue[] => [
-  p.id, p.programId, p.waktu, p.jenis, p.level, p.targetId, p.namaTarget, p.sebelum, p.sesudah, p.alasan, p.status, p.pesan,
+  p.id, p.programId, p.waktu, p.jenis, p.level, p.targetId, p.namaTarget, p.sebelum, p.sesudah, p.alasan, p.status, p.pesan, p.dibatalkanPada,
 ];
 
 /** Tab PerubahanAgen: catatan perubahan langsung oleh agen (jeda iklan, ubah anggaran). */
@@ -76,13 +78,16 @@ export class PerubahanRepo {
     return null;
   }
 
-  async tambah(p: Omit<PerubahanAgen, "id" | "waktu">): Promise<PerubahanAgen> {
-    const baru: PerubahanAgen = { ...p, id: this.newId(), waktu: this.now().toISOString() };
+  async tambah(p: Omit<PerubahanAgen, "id" | "waktu" | "dibatalkanPada">): Promise<PerubahanAgen> {
+    const baru: PerubahanAgen = { ...p, id: this.newId(), waktu: this.now().toISOString(), dibatalkanPada: "" };
     await this.store.append([perubahanRow(baru)]);
     return baru;
   }
 
-  async ubah(id: string, patch: Partial<Pick<PerubahanAgen, "status" | "pesan">>): Promise<PerubahanAgen | null> {
+  async ubah(
+    id: string,
+    patch: Partial<Pick<PerubahanAgen, "status" | "pesan" | "dibatalkanPada">>,
+  ): Promise<PerubahanAgen | null> {
     const rows = await this.store.rows();
     const idx = rows.findIndex((r) => str(r[0]) === id);
     if (idx === -1) return null;
@@ -92,6 +97,7 @@ export class PerubahanRepo {
       ...cur,
       ...(patch.status !== undefined ? { status: patch.status } : {}),
       ...(patch.pesan !== undefined ? { pesan: patch.pesan } : {}),
+      ...(patch.dibatalkanPada !== undefined ? { dibatalkanPada: patch.dibatalkanPada } : {}),
     };
     await this.store.writeRow(idx, perubahanRow(next));
     return next;

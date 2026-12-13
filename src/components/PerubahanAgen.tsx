@@ -83,6 +83,7 @@ export function PerubahanAgen({ perubahan, namaProgram }: { perubahan: Baris[]; 
                 </p>
                 <p className="text-xs text-muted">
                   {waktuWib(p.waktu)}
+                  {p.status === "dibatalkan" && p.dibatalkanPada && ` · dibatalkan ${waktuWib(p.dibatalkanPada)}`}
                   {namaProgram && ` · ${namaProgram[p.programId] ?? p.programId}`}
                 </p>
                 <p className="break-words text-muted">Alasan: {p.alasan}</p>
