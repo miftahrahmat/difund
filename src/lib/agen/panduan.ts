@@ -55,7 +55,7 @@ Endpoint yang kamu pakai:
 - \`GET /api/agen/program/<id>/pantau\`. Data pemantauan program: kampanye ACTIVE beserta ad set dan iklannya, dengan angka 3 hari, 7 hari, 7 hari sebelumnya, dan sejak dibuat. Bentuk dan catatannya di bagian "Memantau iklan". 502 bila Meta gagal dibaca.
 - \`POST /api/agen/program/<id>/pantau\`. Body \`{ "ringkasan" }\` (1–2000 karakter, tanpa data pribadi). Mencatat bahwa program ini sudah dipantau. Berhasil dengan 201 dan \`{ "terakhirDipantau" }\`.
 - \`POST /api/agen/program/<id>/perubahan\`. Perubahan kecil langsung: \`{ "jenis": "jeda", "adId", "alasan" }\` atau \`{ "jenis": "anggaran", "level", "targetId", "anggaranHarianBaru", "alasan" }\`. Berhasil dengan 201 dan \`{ "perubahan": {...} }\`. 400 rincian salah, 403 di luar batas atau izin mati, 409 batas 72 jam atau objek tidak aktif, 502 Meta gagal. Rinciannya di bagian "Memantau iklan".
-- \`GET /api/agen/program/<id>/perubahan?sejak=<yyyy-mm-dd>\`. Perubahan langsung yang sudah kamu jalankan, terbaru dulu. Respons: \`{ "perubahan": [{ "id", "programId", "waktu", "jenis", "level", "targetId", "namaTarget", "sebelum", "sesudah", "alasan", "status", "pesan", "dibatalkanPada" }] }\`. \`sejak\` opsional dan dicocokkan dengan \`waktu\` (UTC): hasilnya perubahan sejak pukul 00.00 UTC (07.00 WIB) tanggal itu. \`status\` \`berhasil\`, \`gagal\`, atau \`dibatalkan\` (dibatalkan pemilik; \`dibatalkanPada\` = waktu pembatalan).
+- \`GET /api/agen/program/<id>/perubahan?sejak=<yyyy-mm-dd>\`. Perubahan langsung yang sudah kamu jalankan, terbaru dulu. Respons: \`{ "perubahan": [{ "id", "programId", "waktu", "jenis", "level", "targetId", "namaTarget", "sebelum", "sesudah", "alasan", "status", "pesan", "dibatalkanPada" }] }\`. \`sejak\` opsional dan dicocokkan dengan \`waktu\` (UTC): hasilnya perubahan sejak pukul 00.00 UTC (07.00 WIB) tanggal itu. \`status\` \`berhasil\`, \`gagal\`, \`dibatalkan\` (dibatalkan pemilik; \`dibatalkanPada\` = waktu pembatalan), atau \`belum pasti\` (Meta tidak menjawab jelas dan hasilnya belum bisa dipastikan; perlakukan seperti perubahan yang sudah terjadi).
 - \`POST /api/agen/program/<id>/usulan\`. Usulan perubahan besar untuk pemilik: \`{ "jenis", "judul", "isi", "aksi" }\`. Berhasil dengan 201 dan \`{ "tugas", "aksi" }\`. 409 "Usulan untuk objek ini masih menunggu (<id tugas>)". Rinciannya di bagian "Memantau iklan".
 - \`POST /api/agen/tugas/<id>/aksi\`. Mengirim rencana aksi Meta untuk tugas \`iklan baru\`, \`kampanye baru\`, \`jeda iklan\`, \`ubah anggaran\`, atau \`ubah target\` (lihat bagian "Menyiapkan aksi Meta" dan "Kampanye baru"). Berhasil dengan 201 dan \`{ "aksi" }\`.
 - \`GET /api/agen/tugas/<id>/aksi\`. Respons: \`{ "aksi": {...} }\` atau \`{ "aksi": null }\`.
@@ -651,14 +651,14 @@ Kirim satu per satu: tunggu respons sebelum mengirim permintaan berikutnya. Difu
 
 Respons:
 
-- 201 \`{ "perubahan": {...} }\`: berhasil. Difund mencatatnya; pemilik melihatnya di "Perubahan oleh agen" dan bisa membatalkannya.
+- 201 \`{ "perubahan": {...} }\`: berhasil. Difund mencatatnya; pemilik melihatnya di "Perubahan oleh agen" dan bisa membatalkannya. Bila \`perubahan.status\` \`belum pasti\`, Meta sudah menerima perubahan tetapi catatannya belum diperbarui; perlakukan sebagai berhasil.
 - 400: rincian salah, misalnya anggaran baru sama dengan sekarang atau objek memakai anggaran seumur hidup. Perbaiki sekali; bila tidak bisa, laporkan.
 - 403 "Perubahan ini perlu persetujuan pemilik: kirim usulan <jenis>": permintaan di luar dua perubahan langsung (menyalakan kembali, jeda ad set atau kampanye, target). Anggaran lebih dari 20% ditolak dengan "Perubahan anggaran lebih dari 20% (…): kirim usulan ubah anggaran", dan iklan aktif terakhir dengan "… kirim usulan jeda iklan untuk ad set". Jangan kirim ulang ke \`…/perubahan\`. Kirim ke \`…/usulan\` dengan jenis yang disebut, bila aturan penilaian memang memintanya.
 - 403 karena izin mati ("Agen belum diizinkan mengubah iklan program ini secara langsung…"): kirim sebagai usulan.
 - 403 karena kenaikan melewati batas budget 14 hari ("Anggaran melewati sisa budget program: …") atau budget program belum diisi: jangan naikkan dan jangan kirim usulan kenaikan. Tulis angkanya di ringkasan.
 - 403 "… bukan milik program": jangan diulang, laporkan.
 - 409: batas 72 jam (pesannya menyebut kapan boleh lagi) atau objek tidak sedang aktif. Jangan kirim ulang; laporkan. Jendela 72 jam dihitung dari perubahan anggaran terakhir oleh Difund pada objek itu: perubahan langsung, tugas \`ubah anggaran\` yang sudah dijalankan, dan Batalkan oleh pemilik (jamnya mulai lagi dari waktu pembatalan).
-- 502: Meta gagal dibaca atau ditulis. Tidak ada yang berubah, atau perubahannya dicatat \`gagal\`. Jangan ulangi di sesi ini; laporkan beserta pesannya.
+- 502: Meta gagal dibaca atau ditulis. Tidak ada yang berubah, atau perubahannya dicatat \`gagal\` (pesan "… sudah diperiksa: perubahan tidak terjadi"), atau hasilnya tidak pasti (pesan "Meta: hasil tidak pasti …"; dicatat \`belum pasti\` dan dihitung dalam batas 72 jam). Jangan ulangi di sesi ini; laporkan beserta pesannya.
 
 ### Usulan
 

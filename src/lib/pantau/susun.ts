@@ -104,7 +104,8 @@ function petaKonten(aksi: AksiMeta[]): Map<string, string> {
 function ringkasPerubahan(p: PerubahanAgen): string {
   const isi =
     p.jenis === "jeda" ? "jeda iklan" : `anggaran harian ${rupiah(Number(p.sebelum))} → ${rupiah(Number(p.sesudah))}`;
-  return `Agen: ${isi}${p.status === "dibatalkan" ? " (dibatalkan)" : ""}`;
+  const tanda = p.status === "dibatalkan" ? " (dibatalkan)" : p.status === "belum pasti" ? " (belum pasti)" : "";
+  return `Agen: ${isi}${tanda}`;
 }
 
 /** Objek Meta yang disentuh aksi selesai. Ubah anggaran pada ad set di kampanye beranggaran kampanye juga dicatat di kampanyenya. */

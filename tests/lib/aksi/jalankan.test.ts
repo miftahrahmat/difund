@@ -464,6 +464,9 @@ describe("jalankanAksi", () => {
     const a = await jalankanAksi(d, t.id);
     expect(meta.posts().map((c) => [c.path, c.body.get("daily_budget")])).toEqual([["2", "75000"]]);
     expect(a.status).toBe("selesai");
+    // Tempat anggaran yang ditulis disimpan, supaya batas 72 jam perubahan langsung bisa mencocokkan kampanye 2.
+    expect(a.meta.tempatAnggaranId).toBe("2");
+    expect((await d.repos.aksi.getByTugas(t.id))?.meta.tempatAnggaranId).toBe("2");
     expect((await d.repos.tugas.get(t.id))?.status).toBe("disetujui");
     const riwayat = await d.repos.riwayat.list({ objekId: [t.id] });
     expect(riwayat.find((r) => r.ke === "disetujui")?.catatan).toBe("Anggaran harian K2: Rp50.000 → Rp75.000");

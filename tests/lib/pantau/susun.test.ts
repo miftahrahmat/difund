@@ -267,6 +267,15 @@ describe("susunPantau", () => {
     expect(k.adset[0].iklan[1].perubahanTerakhir).toEqual({ waktu: "2026-12-09T02:00:00.000Z", ringkas: "Agen: jeda iklan (dibatalkan)" });
   });
 
+  it("perubahan agen `belum pasti` dihitung sebagai perubahan, ditandai (belum pasti)", async () => {
+    const d = deps({
+      perubahan: { list: vi.fn(async () => [prb({ waktu: "2026-12-12T02:00:00.000Z", targetId: "702", status: "belum pasti" })]) },
+      aksi: { list: vi.fn(async () => []) },
+    });
+    const k = (await susunPantau(d, program)).kampanye[0];
+    expect(k.adset[0].iklan[1].perubahanTerakhir).toEqual({ waktu: "2026-12-12T02:00:00.000Z", ringkas: "Agen: jeda iklan (belum pasti)" });
+  });
+
   it("ubah anggaran lewat tugas pada ad set di kampanye beranggaran kampanye: tercatat juga di kampanye", async () => {
     const d = deps({
       perubahan: { list: vi.fn(async () => []) },

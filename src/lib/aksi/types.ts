@@ -75,6 +75,8 @@ export type MetaIds = {
   adsetIds?: string[];
   materi?: Record<string, { hashFeed?: string; hashStory?: string; creativeId?: string; cta?: CtaMeta }>;
   iklanIds?: Record<string, string>;
+  /** Ubah anggaran: ID objek yang anggarannya ditulis (kampanye bila ad set memakai anggaran kampanye). */
+  tempatAnggaranId?: string;
 };
 
 export type AksiMeta = {

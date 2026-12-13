@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { agentGuard } from "../../../../../../lib/agen/auth";
 import { bacaBodyJson } from "../../../../../../lib/agen/body";
 import { MetaApiError } from "../../../../../../lib/meta/graph";
-import { PerubahanDitolak, jalankanPerubahan, parsePermintaanPerubahan } from "../../../../../../lib/perubahan/jalankan";
+import { GalatTulisMeta, PerubahanDitolak, jalankanPerubahan, parsePermintaanPerubahan } from "../../../../../../lib/perubahan/jalankan";
 import { sisaBudgetDari } from "../../../../../../lib/program/budget";
 import { errorResponse } from "../../../../../../lib/pull/errors";
 import { safeMessage } from "../../../../../../lib/safeMessage";
@@ -71,6 +71,8 @@ export async function POST(
   } catch (err) {
     if (err instanceof PerubahanDitolak) return bad(err.message, err.status);
     if (err instanceof MetaApiError) return galatMeta(err);
+    // Tulisan Meta yang hasilnya tidak jelas (jaringan, batas waktu, kode 1/2): pesannya sudah diawali "Meta: ".
+    if (err instanceof GalatTulisMeta) return bad(err.message, 502);
     return errorResponse(err);
   }
 }

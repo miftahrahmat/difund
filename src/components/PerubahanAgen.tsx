@@ -41,7 +41,8 @@ function konfirmasi(p: Baris): string {
 }
 
 /**
- * "Perubahan oleh agen": perubahan langsung agen 14 hari terakhir. Baris `berhasil` punya tombol Batalkan.
+ * "Perubahan oleh agen": perubahan langsung agen 14 hari terakhir. Baris `berhasil` dan `belum pasti` punya tombol
+ * Batalkan (Batalkan sendiri menolak bila keadaan Meta bukan `sesudah`).
  * `namaProgram` diisi di beranda (semua program) untuk menampilkan nama program per baris.
  */
 export function PerubahanAgen({ perubahan, namaProgram }: { perubahan: Baris[]; namaProgram?: Record<string, string> }) {
@@ -88,6 +89,12 @@ export function PerubahanAgen({ perubahan, namaProgram }: { perubahan: Baris[]; 
                 </p>
                 <p className="break-words text-muted">Alasan: {p.alasan}</p>
                 {p.status === "gagal" && p.pesan && <p className="break-words text-xs text-red-700">{p.pesan}</p>}
+                {p.status === "belum pasti" && (
+                  <p className="break-words text-xs text-amber-700">
+                    Belum pasti: hasil di Meta belum bisa dipastikan. Batalkan hanya berjalan bila keadaan Meta sudah berubah.
+                    {p.pesan && ` ${p.pesan}`}
+                  </p>
+                )}
                 {galat?.id === p.id && (
                   <div className="mt-1">
                     <ErrorBox>{galat.pesan}</ErrorBox>
@@ -95,7 +102,7 @@ export function PerubahanAgen({ perubahan, namaProgram }: { perubahan: Baris[]; 
                 )}
               </div>
               <div className="shrink-0">
-                {p.status === "berhasil" ? (
+                {p.status === "berhasil" || p.status === "belum pasti" ? (
                   <button
                     type="button"
                     className={`${btnSecondary} min-h-9 px-3.5 text-[13px]`}

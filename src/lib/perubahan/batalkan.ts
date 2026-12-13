@@ -7,8 +7,12 @@ import { ubahAnggaranHarian, ubahStatus } from "../meta/tulis";
 import { dariSatuanMeta, keSatuanMeta } from "../meta/uang";
 import { safeMessage } from "../safeMessage";
 import { AlurTidakBoleh } from "../tugas/alur";
-import { berurutan, type DepsPerubahan } from "./jalankan";
+import type { DepsPerubahan } from "./jalankan";
+import { berurutan } from "./kunci";
 import type { PerubahanAgen } from "./types";
+
+/** `belum pasti` juga boleh: tulisan hanya terjadi bila keadaan Meta sama dengan `sesudah` (diperiksa di bawah). */
+const bisaDibatalkan = (p: PerubahanAgen): boolean => p.status === "berhasil" || p.status === "belum pasti";
 
 const TIDAK_BISA = "Perubahan ini tidak bisa dibatalkan";
 const BERUBAH = "Keadaan iklan sudah berubah sejak perubahan ini; tidak ada yang diubah";
@@ -53,18 +57,18 @@ async function rencanaAnggaran(d: DepsPerubahan, p: PerubahanAgen, adAccountId: 
 
 /**
  * Batalkan satu perubahan langsung agen (pemilik): jeda → iklan dinyalakan lagi; anggaran → kembali ke `sebelum`.
- * Tidak terkena batas 72 jam. Hanya baris `berhasil`, dan hanya bila keadaan Meta sekarang masih sama dengan
+ * Tidak terkena batas 72 jam. Hanya baris `berhasil` atau `belum pasti`, dan hanya bila keadaan Meta sekarang sama dengan
  * `sesudah`; selain itu AlurTidakBoleh tanpa menulis apa pun. Berjalan di kunci per program yang sama dengan
  * perubahan langsung agen, supaya keduanya tidak bersilangan.
  */
 export async function batalkanPerubahan(d: DepsPerubahan, id: string): Promise<PerubahanAgen> {
   const awal = await d.perubahan.get(id);
   if (!awal) throw new AlurTidakBoleh("Perubahan tidak ditemukan");
-  if (awal.status !== "berhasil") throw new AlurTidakBoleh(TIDAK_BISA);
+  if (!bisaDibatalkan(awal)) throw new AlurTidakBoleh(TIDAK_BISA);
   return berurutan(awal.programId, async () => {
     // Dibaca ulang di dalam kunci: klik kedua yang menunggu melihat baris yang sudah `dibatalkan`.
     const p = await d.perubahan.get(id);
-    if (!p || p.status !== "berhasil") throw new AlurTidakBoleh(TIDAK_BISA);
+    if (!p || !bisaDibatalkan(p)) throw new AlurTidakBoleh(TIDAK_BISA);
     const program = await d.config.getProgram(p.programId);
     if (!program) throw new AlurTidakBoleh("Program tidak ditemukan");
     const r = p.jenis === "jeda" ? await rencanaJeda(d, p) : await rencanaAnggaran(d, p, program.metaAdAccountId);

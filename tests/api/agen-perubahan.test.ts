@@ -36,6 +36,8 @@ const RUTE: Rute[] = [
   ["GET", "/703?fields=campaign_id,adset_id,name,effective_status", { campaign_id: "1", adset_id: "801", name: "Iklan B", effective_status: "PAUSED" }],
   ["GET", "/706?fields=campaign_id,adset_id,name,effective_status", { error: { message: "Service temporarily unavailable", code: 2 } }, 400],
   ["GET", "801/ads?fields=effective_status", { data: [{ effective_status: "ACTIVE" }, { effective_status: "ACTIVE" }] }],
+  ["GET", "/707?fields=campaign_id,adset_id,name,effective_status", { campaign_id: "1", adset_id: "801", name: "Iklan D", effective_status: "ACTIVE" }],
+  ["GET", "/707?fields=status", { status: "ACTIVE" }],
   ["POST", "/701", { success: true }],
 ];
 const fetchMock = vi.fn(async (u: unknown, init?: RequestInit) => {
@@ -143,6 +145,14 @@ describe("POST /api/agen/program/[id]/perubahan", () => {
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({ error: "Iklan tidak sedang aktif" });
     expect(posts()).toEqual([]);
+  });
+
+  it("502 (bukan 500) bila tulisan Meta gagal dengan galat bukan MetaApiError (jaringan, batas waktu)", async () => {
+    // POST /707 tidak ada di RUTE: fetch palsu melempar Error biasa, seperti galat jaringan.
+    const res = await POST(post("sudan", jeda("707")), params("sudan"));
+    expect(res.status).toBe(502);
+    expect((await res.json()).error).toMatch(/^Meta: .*Keadaan di Meta sudah diperiksa: perubahan tidak terjadi$/);
+    expect(await repos.perubahan.list()).toMatchObject([{ targetId: "707", status: "gagal" }]);
   });
 
   it("502 bila Meta galat", async () => {

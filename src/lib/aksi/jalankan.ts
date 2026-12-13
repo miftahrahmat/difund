@@ -185,7 +185,8 @@ export async function jalankanAksi(d: DepsMeta, tugasId: string): Promise<AksiMe
     if (k.aksi.jenis === "jeda iklan") {
       const j = r as RincianJeda;
       const target = await kampanyeDari(j.level, j.targetId, d.fetchImpl);
-      // `nyalakan` hanya datang dari usulan pemantauan; ACTIVE ditulis setelah pemilik menyetujui di kartu.
+      // `nyalakan` diterima pada aksi `jeda iklan` mana pun (usulan pemantauan atau POST aksi biasa); ACTIVE hanya
+      // ditulis di sini, setelah pemilik menyetujui di kartu.
       await ubahStatus(j.targetId, j.nyalakan ? "ACTIVE" : "PAUSED", d.fetchImpl);
       return `${j.nyalakan ? "Dinyalakan" : "Dijeda"}: ${target.nama || j.targetId}`;
     }
@@ -201,6 +202,9 @@ export async function jalankanAksi(d: DepsMeta, tugasId: string): Promise<AksiMe
     // Anggaran bisa berada di kampanye (CBO) walau targetnya ad set: selalu baca ulang tempatnya.
     const mataUang = await bacaMataUang(k.program.metaAdAccountId, d.fetchImpl);
     const tempat = await tempatAnggaran(g.level, g.targetId, mataUang, d.fetchImpl);
+    // Disimpan sebelum menulis: batas 72 jam perubahan langsung mencocokkan tempat anggaran ini, juga bila target
+    // aksi adalah ad set di kampanye beranggaran kampanye.
+    await d.repos.aksi.ubah(k.aksi.id, { meta: { ...k.aksi.meta, tempatAnggaranId: tempat.id } });
     await ubahAnggaranHarian(tempat.id, keSatuanMeta(g.anggaranHarianBaru, mataUang), d.fetchImpl);
     return `Anggaran harian ${tempat.nama || tempat.id}: ${uang(tempat.harianSekarang, mataUang)} → ${uang(g.anggaranHarianBaru, mataUang)}`;
   });

@@ -180,6 +180,18 @@ describe("batalkanPerubahan", () => {
     await ditolak(c.id, BERUBAH);
   });
 
+  it("`belum pasti`: dibatalkan bila keadaan Meta sama dengan sesudah", async () => {
+    const c = await catatJeda("belum pasti");
+    await expect(batalkanPerubahan(d, c.id)).resolves.toMatchObject({ status: "dibatalkan" });
+    expect(bodyPost()).toContain("status=ACTIVE");
+  });
+
+  it("`belum pasti`: keadaan Meta bukan sesudah (perubahan tidak terjadi) → menolak tanpa POST", async () => {
+    const c = await catatAnggaran("belum pasti");
+    pasang([MATA_UANG, ["GET", "/1?fields=daily_budget,lifetime_budget", { daily_budget: "300000" }], POST_1]);
+    await ditolak(c.id, BERUBAH);
+  });
+
   it("status bukan berhasil → 'Perubahan ini tidak bisa dibatalkan', tanpa membaca Meta", async () => {
     const gagal = await catatJeda("gagal");
     const batal = await catatAnggaran("dibatalkan");

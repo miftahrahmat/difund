@@ -4,6 +4,7 @@ import type { ConfigRepo } from "../../../src/lib/config/repo";
 import type { Program } from "../../../src/lib/config/types";
 import { resetEnvCacheForTests } from "../../../src/lib/env";
 import {
+  GalatTulisMeta,
   PerubahanDitolak,
   jalankanPerubahan,
   parsePermintaanPerubahan,
@@ -245,12 +246,13 @@ describe("jeda", () => {
     await ditolak(jeda("704"), 403, "Ini iklan aktif terakhir di ad set; kirim usulan jeda iklan untuk ad set");
   });
 
-  it("tulisan Meta gagal → dicatat gagal dengan pesan, galat dilempar lagi, tanpa Log berhasil", async () => {
-    pasang([["POST", "/701", { error: { message: "Service temporarily unavailable", code: 2 } }, 400], ...RUTE_DASAR]);
-    await expect(jalankanPerubahan(d, program, jeda("701"))).rejects.toThrow("Service temporarily unavailable");
-    const [g] = await d.perubahan.list();
-    expect(g).toMatchObject({ jenis: "jeda", targetId: "701", status: "gagal" });
-    expect(g.pesan).toContain("Service temporarily unavailable");
+  it("Meta menolak dengan pasti (kode 100) → dicatat gagal dengan pesan, galat dilempar lagi, tanpa Log berhasil", async () => {
+    pasang([["POST", "/701", { error: { message: "Invalid parameter", code: 100 } }, 400], ...RUTE_DASAR]);
+    await expect(jalankanPerubahan(d, program, jeda("701"))).rejects.toThrow("Invalid parameter");
+    const semua = await d.perubahan.list();
+    expect(semua).toHaveLength(1);
+    expect(semua[0]).toMatchObject({ jenis: "jeda", targetId: "701", status: "gagal" });
+    expect(semua[0].pesan).toContain("Invalid parameter");
     expect(appendLog).not.toHaveBeenCalled();
   });
 });
@@ -393,12 +395,43 @@ describe("anggaran", () => {
       expect(p.status).toBe("berhasil");
     });
 
-    function aksiRow(id: string, targetId: string, level: string, status: string, diubah: string, programId = "sudan", jenis = "ubah anggaran") {
+    function aksiRow(
+      id: string, targetId: string, level: string, status: string, diubah: string, programId = "sudan", jenis = "ubah anggaran",
+      meta: Record<string, unknown> = {},
+    ) {
       return [
         id, `tgs_${id}`, programId, jenis,
-        JSON.stringify({ level, targetId, anggaranHarianBaru: 300000, alasan: "x" }), "{}", status, "", diubah, diubah,
+        JSON.stringify({ level, targetId, anggaranHarianBaru: 300000, alasan: "x" }), JSON.stringify(meta), status, "", diubah, diubah,
       ];
     }
+
+    const PESAN_72_AKSI = "Anggaran K1 sudah diubah dalam 72 jam terakhir; boleh lagi setelah 15 Des 17.30 WIB";
+
+    it("AksiMeta pada ad set lain di kampanye beranggaran kampanye (baris lama) menghalangi perubahan kampanye", async () => {
+      pasang([["GET", "/903?fields=campaign_id,name,effective_status", { campaign_id: "1", name: "AS CBO 2", effective_status: "ACTIVE" }], ...RUTE_DASAR]);
+      gw.seedTab(CFG, AKSI_TAB, [AKSI_HEADER, aksiRow("aks_1", "903", "adset", "selesai", "2026-12-12T10:30:00.000Z")]);
+      await ditolak(anggaran("1", 330000), 409, PESAN_72_AKSI);
+    });
+
+    it("AksiMeta dengan tempat anggaran tersimpan menghalangi tanpa membaca ad set-nya", async () => {
+      gw.seedTab(CFG, AKSI_TAB, [
+        AKSI_HEADER,
+        aksiRow("aks_1", "903", "adset", "selesai", "2026-12-12T10:30:00.000Z", "sudan", "ubah anggaran", { tempatAnggaranId: "1" }),
+      ]);
+      await ditolak(anggaran("1", 330000), 409, PESAN_72_AKSI);
+      expect(fetchMock.mock.calls.some(([u]) => String(u).includes("/903"))).toBe(false);
+    });
+
+    it("AksiMeta pada ad set beranggaran sendiri di kampanye lain tidak menghalangi kampanye ini", async () => {
+      gw.seedTab(CFG, AKSI_TAB, [AKSI_HEADER, aksiRow("aks_1", "902", "adset", "selesai", "2026-12-12T10:30:00.000Z")]);
+      const p = await jalankanPerubahan(d, program, anggaran("1", 330000));
+      expect(p.status).toBe("berhasil");
+    });
+
+    it("AksiMeta ubah anggaran yang masih diproses juga menghalangi", async () => {
+      gw.seedTab(CFG, AKSI_TAB, [AKSI_HEADER, aksiRow("aks_1", "1", "campaign", "diproses", "2026-12-12T10:30:00.000Z")]);
+      await ditolak(anggaran("1", 330000), 409, PESAN_72_AKSI);
+    });
 
     it("AksiMeta ubah anggaran selesai pada objek yang sama dalam 72 jam → 409", async () => {
       gw.seedTab(CFG, AKSI_TAB, [AKSI_HEADER, aksiRow("aks_1", "1", "campaign", "selesai", "2026-12-12T10:30:00.000Z")]);
@@ -462,6 +495,96 @@ describe("anggaran", () => {
     expect(g).toMatchObject({ jenis: "anggaran", targetId: "1", sebelum: "300000", sesudah: "330000", status: "gagal" });
     expect(g.pesan).toContain("Invalid parameter");
     expect(appendLog).not.toHaveBeenCalled();
+  });
+});
+
+describe("tulisan Meta yang hasilnya tidak pasti", () => {
+  /** Router dengan POST yang melempar (batas waktu / jaringan) sebelum ada respons. */
+  function pasangLempar(postAkhiran: string, galat: unknown, rute: Rute[] = RUTE_DASAR) {
+    const dasar = router(rute);
+    fetchMock = vi.fn(async (u: unknown, init?: RequestInit) => {
+      if (init?.method === "POST" && decodeURIComponent(String(u)).endsWith(postAkhiran)) throw galat;
+      return dasar(u, init);
+    });
+    d.fetchImpl = fetchMock as unknown as typeof fetch;
+  }
+  const batasWaktu = () => new DOMException("The operation was aborted due to timeout", "TimeoutError");
+
+  it("baris dicatat `belum pasti` sebelum tulisan Meta dikirim", async () => {
+    const saatPost: unknown[] = [];
+    const dasar = router(RUTE_DASAR);
+    fetchMock = vi.fn(async (u: unknown, init?: RequestInit) => {
+      if (init?.method === "POST") saatPost.push(...(await d.perubahan.list()));
+      return dasar(u, init);
+    });
+    d.fetchImpl = fetchMock as unknown as typeof fetch;
+    const p = await jalankanPerubahan(d, program, jeda("701"));
+    expect(saatPost).toHaveLength(1);
+    expect(saatPost[0]).toMatchObject({ id: p.id, targetId: "701", status: "belum pasti" });
+    expect(await d.perubahan.list()).toEqual([p]);
+    expect(p.status).toBe("berhasil");
+  });
+
+  it("batas waktu, lalu Meta dibaca ulang sudah sama dengan sesudah → berhasil, Log berhasil", async () => {
+    pasangLempar("/1", batasWaktu(), [["GET", "/1?fields=daily_budget", { daily_budget: "330000" }], ...RUTE_DASAR]);
+    const p = await jalankanPerubahan(d, program, anggaran("1", 330000));
+    expect(p).toMatchObject({ targetId: "1", sesudah: "330000", status: "berhasil" });
+    expect(await d.perubahan.list()).toEqual([p]);
+    expect(appendLog).toHaveBeenCalledTimes(1);
+    expect(appendLog.mock.calls[0][0][0]).toMatchObject({ status: "berhasil" });
+  });
+
+  it("kode 2, lalu Meta dibaca ulang belum berubah → gagal dengan pesan sudah diperiksa, 502", async () => {
+    pasang([
+      ["POST", "/701", { error: { message: "Service temporarily unavailable", code: 2 } }, 500],
+      ["GET", "/701?fields=status", { status: "ACTIVE" }],
+      ...RUTE_DASAR,
+    ]);
+    const e = await jalankanPerubahan(d, program, jeda("701")).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(GalatTulisMeta);
+    expect((e as Error).message).toBe(
+      "Meta: Service temporarily unavailable (kode 2). Keadaan di Meta sudah diperiksa: perubahan tidak terjadi",
+    );
+    const semua = await d.perubahan.list();
+    expect(semua).toHaveLength(1);
+    expect(semua[0]).toMatchObject({ targetId: "701", status: "gagal" });
+    expect(semua[0].pesan).toBe(
+      "Meta API: Service temporarily unavailable (kode 2). Keadaan di Meta sudah diperiksa: masih Aktif, perubahan tidak terjadi",
+    );
+    expect(appendLog).not.toHaveBeenCalled();
+  });
+
+  it("galat jaringan dan pembacaan ulang juga gagal → baris tetap `belum pasti`, 502, dan menghalangi 72 jam", async () => {
+    pasangLempar("/1", new TypeError("fetch failed"), [
+      ["GET", "/1?fields=daily_budget", { error: { message: "Service temporarily unavailable", code: 2 } }, 500],
+      ...RUTE_DASAR,
+    ]);
+    const e = await jalankanPerubahan(d, program, anggaran("1", 330000)).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(GalatTulisMeta);
+    expect((e as Error).message).toBe(
+      "Meta: hasil tidak pasti (fetch failed). Perubahan dicatat belum pasti dan dihitung dalam batas 72 jam",
+    );
+    const [b] = await d.perubahan.list();
+    expect(b).toMatchObject({ targetId: "1", sebelum: "300000", sesudah: "330000", status: "belum pasti" });
+    expect(b.pesan).toContain("fetch failed");
+    expect(b.pesan).toContain("Service temporarily unavailable");
+
+    pasang();
+    const kedua = await jalankanPerubahan(d, program, anggaran("1", 330000)).catch((x: unknown) => x);
+    expect(kedua).toBeInstanceOf(PerubahanDitolak);
+    expect((kedua as PerubahanDitolak).status).toBe(409);
+    expect(posts()).toEqual([]);
+  });
+
+  it("Meta berhasil tetapi catatan gagal diperbarui → baris tetap `belum pasti` dan tetap menghalangi 72 jam", async () => {
+    d.perubahan.ubah = vi.fn(async () => {
+      throw new Error("Sheets mati");
+    });
+    const p = await jalankanPerubahan(d, program, anggaran("1", 330000));
+    expect(p.status).toBe("belum pasti");
+    expect(await d.perubahan.list()).toEqual([p]);
+    const kedua = await jalankanPerubahan(d, program, anggaran("1", 330000)).catch((x: unknown) => x);
+    expect((kedua as PerubahanDitolak).status).toBe(409);
   });
 });
 

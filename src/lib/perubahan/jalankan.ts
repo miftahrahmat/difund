@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { AksiRepo } from "../aksi/repo";
 import { PESAN_PRIBADI, alasan, idTeks, isianAnggaran } from "../aksi/schema";
-import type { RincianAnggaran } from "../aksi/types";
+import type { AksiMeta, RincianAnggaran } from "../aksi/types";
 import type { ConfigRepo } from "../config/repo";
 import type { Program } from "../config/types";
 import { addDays, yesterdayJakarta } from "../dates";
@@ -13,10 +13,22 @@ import {
   type TempatAnggaran,
 } from "../meta/objek";
 import { ubahAnggaranHarian, ubahStatus } from "../meta/tulis";
-import { keSatuanMeta } from "../meta/uang";
+import { dariSatuanMeta, keSatuanMeta } from "../meta/uang";
 import { safeMessage } from "../safeMessage";
+import { berurutan } from "./kunci";
 import type { PerubahanRepo } from "./repo";
 import { waktuTerakhir, type PerubahanAgen } from "./types";
+
+/**
+ * Tulisan perubahan langsung ke Meta tidak jelas hasilnya (batas waktu, jaringan, kode 1/2, respons rusak): rute
+ * menjawab 502. Pesan sudah diawali "Meta: ".
+ */
+export class GalatTulisMeta extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "GalatTulisMeta";
+  }
+}
 
 /** Perubahan langsung tidak boleh: `status` menjadi status HTTP rute. */
 export class PerubahanDitolak extends Error {
@@ -112,6 +124,8 @@ type Rencana = {
   catatan: Omit<PerubahanAgen, "id" | "waktu" | "status" | "pesan" | "dibatalkanPada">;
   ringkas: string;
   tulis: () => Promise<void>;
+  /** Keadaan objek di Meta sekarang, dalam bentuk yang sama dengan `catatan.sesudah`. */
+  bacaKeadaan: () => Promise<string>;
 };
 
 const BUKAN_MILIK_IKLAN = "Iklan ini bukan milik program";
@@ -148,10 +162,21 @@ async function rencanaJeda(
     },
     ringkas: `jeda iklan ${nama || p.adId}`,
     tulis: () => ubahStatus(p.adId, "PAUSED", d.fetchImpl),
+    // `status` (bukan `effective_status`): yang diubah adalah status iklan itu sendiri, sama dengan Batalkan.
+    bacaKeadaan: async () =>
+      String(((await getJson(graphUrl(p.adId, { fields: "status" }), d.fetchImpl)) as { status?: unknown }).status ?? ""),
   };
 }
 
-/** Waktu perubahan anggaran terakhir oleh Difund (langsung atau tugas) pada tempat anggaran ini, dalam 72 jam. */
+/** Aksi `ubah anggaran` yang sudah atau sedang menulis ke Meta (`diproses`: tulisan bisa sudah terjadi). */
+const aksiAnggaranTertulis = (a: AksiMeta): boolean =>
+  a.jenis === "ubah anggaran" && (a.status === "selesai" || a.status === "diproses");
+
+/**
+ * Waktu perubahan anggaran terakhir oleh Difund (langsung atau tugas) pada tempat anggaran ini, dalam 72 jam.
+ * Tugas pada ad set di kampanye beranggaran kampanye menulis anggaran kampanyenya: dicocokkan lewat
+ * `meta.tempatAnggaranId`, atau untuk baris lama tanpa itu dengan membaca kampanye ad set tersebut.
+ */
 async function perubahanAnggaranTerakhir(
   d: DepsPerubahan,
   program: Program,
@@ -159,18 +184,36 @@ async function perubahanAnggaranTerakhir(
   targetAsli: string,
 ): Promise<number | null> {
   const batas = d.now().getTime() - JEDA_ANGGARAN_MS;
+  const dalam = (w: number) => Number.isFinite(w) && w > batas;
   const waktu: number[] = [];
   for (const x of await d.perubahan.list({ programId: program.id })) {
-    // `dibatalkan` tetap dihitung: perubahannya sudah terjadi, dan pembatalannya juga (jam dihitung dari pembatalan).
+    // `dibatalkan` dan `belum pasti` tetap dihitung: perubahannya (mungkin) sudah terjadi; jam dihitung dari pembatalan.
     if (x.status !== "gagal" && x.jenis === "anggaran" && x.targetId === tempat.id) waktu.push(Date.parse(waktuTerakhir(x)));
   }
+  const adsetLain = new Map<string, number>();
   for (const a of await d.aksi.list({ programId: program.id })) {
-    if (a.jenis !== "ubah anggaran" || a.status !== "selesai") continue;
-    const t = String((a.rincian as RincianAnggaran).targetId ?? "").trim();
-    if (t === tempat.id || t === targetAsli) waktu.push(Date.parse(a.diubah));
+    const w = Date.parse(a.diubah);
+    if (!aksiAnggaranTertulis(a) || !dalam(w)) continue;
+    const r = a.rincian as RincianAnggaran;
+    const t = String(r.targetId ?? "").trim();
+    const tempatAksi = String(a.meta.tempatAnggaranId ?? "").trim();
+    if (t === tempat.id || t === targetAsli || tempatAksi === tempat.id) waktu.push(w);
+    else if (!tempatAksi && tempat.level === "campaign" && r.level === "adset" && t) {
+      adsetLain.set(t, Math.max(w, adsetLain.get(t) ?? 0));
+    }
   }
-  const dalam = waktu.filter((w) => Number.isFinite(w) && w > batas);
-  return dalam.length ? Math.max(...dalam) : null;
+  for (const [adsetId, w] of adsetLain) {
+    if (waktu.some((x) => dalam(x) && x >= w)) continue;
+    let kampanyeId: string;
+    try {
+      kampanyeId = (await kampanyeDari("adset", adsetId, d.fetchImpl)).campaignId.trim();
+    } catch {
+      kampanyeId = tempat.id; // Tidak terbaca: dihitung, supaya batas 72 jam tidak terlewat.
+    }
+    if (kampanyeId === tempat.id) waktu.push(w);
+  }
+  const hasil = waktu.filter(dalam);
+  return hasil.length ? Math.max(...hasil) : null;
 }
 
 async function rencanaAnggaran(
@@ -195,6 +238,8 @@ async function rencanaAnggaran(
   const sekarang = tempat.harianSekarang;
   const baru = p.anggaranHarianBaru;
   // ±20% dari anggaran sekarang, dibulatkan ke dalam ke ribuan (×12/10 dan ×8/10 agar tetap bilangan bulat).
+  // Pembulatan ke ribuan mengandaikan rupiah (IDR). Untuk akun bermata uang lain (mis. USD 50/hari) batas atasnya
+  // menjadi 0 dan batas bawahnya 1.000, jadi setiap perubahan anggaran langsung ditolak dan harus lewat usulan.
   const maks = Math.floor((sekarang * 12) / 10 / 1000) * 1000;
   const min = Math.ceil((sekarang * 8) / 10 / 1000) * 1000;
   if (baru === sekarang) throw new PerubahanDitolak("Anggaran baru sama dengan sekarang", 400);
@@ -233,38 +278,90 @@ async function rencanaAnggaran(
     },
     ringkas: `anggaran harian ${nama} ${rupiah(sekarang)} → ${rupiah(baru)}`,
     tulis: () => ubahAnggaranHarian(tempat.id, keSatuanMeta(baru, mataUang), d.fetchImpl),
+    bacaKeadaan: async () => {
+      const o = (await getJson(graphUrl(tempat.id, { fields: "daily_budget" }), d.fetchImpl)) as { daily_budget?: unknown };
+      return o.daily_budget === undefined || o.daily_budget === null ? "" : String(dariSatuanMeta(String(o.daily_budget), mataUang));
+    },
   };
 }
 
 /**
  * Perubahan langsung oleh agen: semua batas diperiksa dengan membaca Meta (GET) sebelum satu tulisan.
- * Ditolak → PerubahanDitolak tanpa menulis apa pun. Tulisan gagal → dicatat `gagal`, galat dilempar lagi.
+ * Ditolak → PerubahanDitolak tanpa menulis apa pun. Sebelum menulis, baris `belum pasti` dicatat; hasil tulisan
+ * mengubahnya menjadi `berhasil` atau `gagal` (lihat `catatHasil`). Berjalan di kunci per program (kunci.ts).
  */
 export function jalankanPerubahan(d: DepsPerubahan, program: Program, p: PermintaanPerubahan): Promise<PerubahanAgen> {
   return berurutan(program.id, () => periksaTulisCatat(d, program, p));
 }
 
 /**
- * Kunci per program: periksa → tulis → catat untuk satu program berjalan satu per satu, supaya dua permintaan
- * bersamaan tidak sama-sama lolos batas (iklan aktif terakhir, 72 jam). Batalkan (batalkan.ts) memakai kunci
- * yang sama. Kunci ini hanya berlaku di dalam satu proses; cukup karena Difund berjalan sebagai satu container.
+ * Penolakan Meta yang pasti tidak menerapkan tulisan: galat Graph dengan kode positif selain 1 (galat tak
+ * terduga) dan 2 (layanan sementara tidak tersedia), mis. 100 parameter, 10/200–299 izin, 190 token, 4/17/613
+ * batas permintaan. Galat tanpa kode (respons rusak, HTTP 5xx tanpa badan galat), batas waktu, dan galat jaringan
+ * bisa datang setelah Meta menerapkan tulisan, jadi tidak pasti.
  */
-const antrean = new Map<string, Promise<void>>();
+function ditolakPasti(e: unknown): boolean {
+  return e instanceof MetaApiError && typeof e.code === "number" && e.code > 0 && e.code !== 1 && e.code !== 2;
+}
 
-export async function berurutan<T>(kunci: string, kerja: () => Promise<T>): Promise<T> {
-  const sebelumnya = antrean.get(kunci) ?? Promise.resolve();
-  const ini = sebelumnya.then(kerja);
-  // Ekor antrean tidak pernah ditolak: galat satu permintaan tidak menahan permintaan berikutnya.
-  const ekor = ini.then(
-    () => undefined,
-    () => undefined,
-  );
-  antrean.set(kunci, ekor);
+const BELUM_TERCATAT = "Hasil di Meta belum tercatat";
+const STATUS_IKLAN: Record<string, string> = { ACTIVE: "Aktif", PAUSED: "Dijeda" };
+
+function tampil(r: Rencana, v: string): string {
+  if (r.catatan.jenis === "jeda") return STATUS_IKLAN[v] ?? (v || "tidak terbaca");
+  const n = Number(v);
+  return v !== "" && Number.isFinite(n) ? rupiah(n) : "tidak terbaca";
+}
+
+/** Perbarui baris; bila Sheets gagal, baris tetap seperti `awal` (`belum pasti`, tetap dihitung batas 72 jam). */
+async function perbarui(
+  d: DepsPerubahan,
+  awal: PerubahanAgen,
+  patch: Pick<PerubahanAgen, "status" | "pesan">,
+): Promise<PerubahanAgen> {
   try {
-    return await ini;
-  } finally {
-    if (antrean.get(kunci) === ekor) antrean.delete(kunci);
+    return (await d.perubahan.ubah(awal.id, patch)) ?? awal;
+  } catch {
+    return awal;
   }
+}
+
+/**
+ * Tulisan gagal. Penolakan pasti → `gagal`, galat Meta dilempar lagi. Selain itu keadaan Meta dibaca ulang:
+ * sudah sama dengan `sesudah` → `berhasil` (dikembalikan); belum → `gagal` dengan pesan sudah diperiksa; pembacaan
+ * ulang juga gagal → baris tetap `belum pasti` (dihitung batas 72 jam; Batalkan hanya bila Meta sama dengan
+ * `sesudah`). Dua yang terakhir melempar GalatTulisMeta (502).
+ */
+async function catatHasil(d: DepsPerubahan, r: Rencana, awal: PerubahanAgen, e: unknown): Promise<PerubahanAgen> {
+  const pesan = safeMessage(e);
+  if (ditolakPasti(e)) {
+    await perbarui(d, awal, { status: "gagal", pesan });
+    throw e;
+  }
+  const singkat = pesan.replace(/^Meta API: /, "");
+  let keadaan: string;
+  try {
+    keadaan = await r.bacaKeadaan();
+  } catch (e2) {
+    await perbarui(d, awal, {
+      status: "belum pasti",
+      pesan: `Hasil tidak pasti: ${pesan}. Keadaan di Meta tidak terbaca: ${safeMessage(e2)}`,
+    });
+    throw new GalatTulisMeta(
+      `Meta: hasil tidak pasti (${singkat}). Perubahan dicatat belum pasti dan dihitung dalam batas 72 jam`,
+    );
+  }
+  if (keadaan === r.catatan.sesudah) {
+    return perbarui(d, awal, {
+      status: "berhasil",
+      pesan: "Meta tidak menjawab dengan jelas; keadaan di Meta sudah diperiksa dan sudah berubah",
+    });
+  }
+  await perbarui(d, awal, {
+    status: "gagal",
+    pesan: `${pesan}. Keadaan di Meta sudah diperiksa: masih ${tampil(r, keadaan)}, perubahan tidak terjadi`,
+  });
+  throw new GalatTulisMeta(`Meta: ${singkat}. Keadaan di Meta sudah diperiksa: perubahan tidak terjadi`);
 }
 
 async function periksaTulisCatat(d: DepsPerubahan, program: Program, p: PermintaanPerubahan): Promise<PerubahanAgen> {
@@ -279,13 +376,13 @@ async function periksaTulisCatat(d: DepsPerubahan, program: Program, p: Perminta
   );
   const r = p.jenis === "jeda" ? await rencanaJeda(d, program, kampanye, p) : await rencanaAnggaran(d, program, kampanye, p);
 
-  try {
-    await r.tulis();
-  } catch (e) {
-    await d.perubahan.tambah({ ...r.catatan, status: "gagal", pesan: safeMessage(e) });
-    throw e;
-  }
-  const hasil = await d.perubahan.tambah({ ...r.catatan, status: "berhasil", pesan: "" });
+  // Dicatat sebelum menulis: bila hasil tulisan tidak pernah tercatat (proses mati, Sheets gagal), baris
+  // `belum pasti` ini tetap terlihat oleh pemilik, batas 72 jam, dan perubahanTerakhir di pemantauan.
+  const awal = await d.perubahan.tambah({ ...r.catatan, status: "belum pasti", pesan: BELUM_TERCATAT });
+  const hasil = await r.tulis().then(
+    () => perbarui(d, awal, { status: "berhasil", pesan: "" }),
+    (e: unknown) => catatHasil(d, r, awal, e),
+  );
   const now = d.now();
   const hariIni = addDays(yesterdayJakarta(now), 1);
   try {
