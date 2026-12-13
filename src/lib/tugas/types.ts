@@ -1,6 +1,6 @@
 import type { Pelaku } from "../laporan/types";
 
-export const PERAN = ["analis", "strategi", "copywriter", "desainer", "video editor", "pengelola iklan"] as const;
+export const PERAN = ["analis", "strategi", "copywriter", "desainer", "video editor", "pengelola iklan", "developer"] as const;
 export type Peran = (typeof PERAN)[number];
 
 export const JENIS_TUGAS = [
@@ -13,6 +13,7 @@ export const JENIS_TUGAS = [
   "jeda iklan",
   "ubah anggaran",
   "ubah target",
+  "web",
 ] as const;
 export type JenisTugas = (typeof JENIS_TUGAS)[number];
 

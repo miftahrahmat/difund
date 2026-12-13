@@ -64,6 +64,7 @@ const GELEMBUNG_KERJA: Record<Peran, LetakGelembung> = {
   "video editor": { x: 494, bawah: 374, z: -120, lebar: 144 },
   strategi: { x: 704, bawah: 346, z: -120, lebar: 180 },
   "pengelola iklan": { x: 220, bawah: 622, z: -40, lebar: 200 },
+  developer: { x: 10, bawah: 622, z: -40, lebar: 200 },
 };
 const GELEMBUNG_PEMILIK: LetakGelembung = { x: 625, bawah: 620, z: -145, lebar: 228 };
 

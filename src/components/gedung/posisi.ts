@@ -4,7 +4,7 @@
  */
 import { RUANG_KERJA, type Ruang } from "../../lib/gedung/susun";
 import type { Peran } from "../../lib/tugas/types";
-import { BERDIRI_GARASI, KURSI_MEJA, KURSI_RAPAT, KURSI_TAMU, LANTAI_BALKON, type Titik3D } from "./latar";
+import { BERDIRI_DEVELOPER, BERDIRI_GARASI, KURSI_MEJA, KURSI_RAPAT, KURSI_TAMU, LANTAI_BALKON, type Titik3D } from "./latar";
 
 export type Titik = Titik3D;
 
@@ -12,7 +12,7 @@ export type Titik = Titik3D;
  * Titik kaki di balkon, dari kiri ke kanan. Berjarak ≥ 70 dan menghindari tiang atap depan
  * (titik kaki x 296–370 tertutup tiang).
  */
-const BALKON_X = [60, 140, 220, 400, 480, 560] as const;
+const BALKON_X = [50, 125, 200, 270, 400, 480, 560] as const;
 const balkon = (i: number): Titik => ({ x: BALKON_X[i], y: LANTAI_BALKON.y, z: LANTAI_BALKON.z });
 
 /** Strategi berdiri di sebelah kiri kursinya, di belakang meja rapat. */
@@ -25,6 +25,7 @@ export const POSISI: Record<Peran, { kerja: Titik; balkon: Titik }> = {
   desainer: { kerja: KURSI_MEJA[2], balkon: balkon(3) },
   "video editor": { kerja: KURSI_MEJA[3], balkon: balkon(4) },
   "pengelola iklan": { kerja: BERDIRI_GARASI, balkon: balkon(5) },
+  developer: { kerja: BERDIRI_DEVELOPER, balkon: balkon(6) },
 };
 
 /** Pemilik duduk di sofa ruang tamu. */

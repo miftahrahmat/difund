@@ -28,6 +28,8 @@ export const KURSI_RAPAT: Titik3D = { x: 860, y: 482, z: -200 };
 export const KURSI_TAMU: Titik3D = { x: 740, y: 732, z: -215 };
 /** Tempat berdiri pengelola iklan di garasi, di sebelah motor. */
 export const BERDIRI_GARASI: Titik3D = { x: 400, y: 758, z: -110 };
+/** Tempat berdiri developer di garasi, di depan mobil. */
+export const BERDIRI_DEVELOPER: Titik3D = { x: 150, y: 758, z: -110 };
 /**
  * Lantai balkon: berdiri di depan bangku, di belakang pagar (pagar di z −6, x 0–680).
  * x = rentang titik kaki yang aman. Tiang atap depan berdiri di x 326–340, jadi titik kaki

@@ -6,6 +6,7 @@ import { createGoogleDriveGateway } from "../../../../../lib/drive/gateway";
 import { buatTautanBerkas, tautanLogoAmalsholeh } from "../../../../../lib/drive/tautan";
 import { bacaBiayaSejak, hitungBudget, type Budget } from "../../../../../lib/program/budget";
 import { bacaHalamanProgram, type HalamanProgram } from "../../../../../lib/program/halaman";
+import { webProgram } from "../../../../../lib/program/web";
 import { errorResponse } from "../../../../../lib/pull/errors";
 import { safeMessage } from "../../../../../lib/safeMessage";
 
@@ -107,6 +108,7 @@ export async function GET(request: Request, ctx: { params: Promise<{ id: string 
       foto: ft.foto,
       fotoGalat: ft.fotoGalat,
       iklan,
+      web: webProgram(urlTujuanProgram(p)),
     });
   } catch (err) {
     return errorResponse(err);

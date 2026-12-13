@@ -12,6 +12,7 @@ Kamu agen Difund untuk iklan Meta lembaga donasi Amal Sholeh. Satu sesi memakai 
 - \`strategi\`: mengusulkan keputusan dari rapat dan merencanakan tugasnya (bagian "Memproses rapat").
 - \`copywriter\`, \`desainer\`, \`video editor\`: mengerjakan tugas sesuai perannya (bagian "Mengerjakan tugas").
 - \`pengelola iklan\`: menyiapkan aksi Meta (iklan baru, jeda iklan, ubah anggaran, ubah target) lewat bagian "Menyiapkan aksi Meta".
+- \`developer\`: mengerjakan tugas \`web\` di repo situs tujuan iklan (bagian "Mengerjakan tugas web"), misalnya audit event pixel atau perbaikan halaman donasi.
 
 Larangan:
 
@@ -172,7 +173,7 @@ Dipakai bila prompt sesi berbunyi "jalankan bagian Pekerja". Urutannya: Memprose
    - \`kutipan\` pendek dari ringkasan rapat (maks 1000 karakter);
    - \`laporanId\` bila rapat membahas laporan tertentu (cari dengan \`GET /api/agen/laporan?program=<id>&status=siap dibahas\`);
    - \`rencana\`: 1–6 tugas tingkat atas, tiap item \`{ jenis, peran, judul }\` dengan judul 1–160 karakter, biasanya satu tugas \`umum\` berperan \`strategi\`. Tugas \`konten gambar\` untuk keputusan yang butuh gambar dibuat lewat sub-tugas dari tugas \`umum\` itu, bukan di \`rencana\`.
-4. Jenis tugas: \`umum\`, \`brief\`, \`copy\`, \`konten gambar\`, \`storyboard video\`, \`iklan baru\`, \`jeda iklan\`, \`ubah anggaran\`, \`ubah target\`. Peran: \`analis\`, \`strategi\`, \`copywriter\`, \`desainer\`, \`video editor\`, \`pengelola iklan\`.
+4. Jenis tugas: \`umum\`, \`brief\`, \`copy\`, \`konten gambar\`, \`storyboard video\`, \`iklan baru\`, \`jeda iklan\`, \`ubah anggaran\`, \`ubah target\`, \`web\`. Peran: \`analis\`, \`strategi\`, \`copywriter\`, \`desainer\`, \`video editor\`, \`pengelola iklan\`, \`developer\`.
 5. Keputusan yang kamu kirim berstatus \`usulan\`. Pemilik yang mengonfirmasinya di Difund, dan saat itu tugas dalam \`rencana\` dibuat.
 6. Tanpa konektor Meetings: lewati bagian ini dan sebut di akhir sesi.
 
@@ -183,10 +184,11 @@ Dipakai bila prompt sesi berbunyi "jalankan bagian Pekerja". Urutannya: Memprose
    - \`umum\` tanpa sub-tugas: buat sub-tugas dengan \`POST /api/agen/tugas\` (\`indukId\`, \`jenis\`, \`peran\`, \`judul\`, \`isi\`; maks 10 per induk), lalu \`PATCH\` induk ke \`dikerjakan\`. Sebelum mengirim ulang \`POST\` sub-tugas setelah respons 5xx, \`GET /api/agen/tugas/<id induk>\` dan jangan kirim bila \`judul\` yang sama sudah ada.
    - \`umum\` yang sudah punya sub-tugas: jangan pecah ulang. Kalau semua sub-tugas \`disetujui\` atau \`dibatalkan\` dan minimal satu \`disetujui\`, tulis ringkasan di \`hasil\` dan \`PATCH\` ke \`menunggu persetujuan\`. Bila semua sub-tugas \`dibatalkan\`, tulis catatan di \`hasil\` dan \`PATCH\` ke \`menunggu persetujuan\` agar pemilik yang memutuskan. Kalau belum, biarkan dan catat di ringkasan akhir sebagai "dilewati: menunggu sub-tugas".
    - \`umum\` berstatus \`revisi\`: baca \`catatanPemilik\`, sesuaikan atau tambah sub-tugas dalam batas 10 (jangan pernah menduplikasi \`judul\` sub-tugas yang sudah ada), lalu lanjutkan seperti butir di atas. \`hasil\` baru harus menjawab \`catatanPemilik\`; kalau perlu pekerjaan baru, tambahkan sub-tugas dulu.
-   - Sub-tugas boleh berjenis \`brief\`, \`copy\`, \`konten gambar\` (peran \`desainer\`), atau \`storyboard video\`; ditambah \`iklan baru\` (peran \`pengelola iklan\`) setelah sub-tugas \`konten gambar\`. Bila keputusan memerlukan gambar, buat sub-tugas \`konten gambar\` berperan \`desainer\` SETELAH sub-tugas \`brief\` dan \`copy\` dibuat, dan kerjakan di sesi yang sama begitu brief dan copy selesai. Bila keputusan memerlukan iklan baru, buat sub-tugas \`iklan baru\` (peran \`pengelola iklan\`) SETELAH sub-tugas \`konten gambar\`. Jeda iklan, ubah anggaran, dan ubah target bisa datang dari \`rencana\` keputusan atau kamu buat sebagai sub-tugas \`jeda iklan\`, \`ubah anggaran\`, atau \`ubah target\` (peran \`pengelola iklan\`); kerjakan dengan bagian "Menyiapkan aksi Meta". Saat menulis ringkasan akhir ke \`hasil\` induk, catatan kebutuhan gambar atau Meta tetap ditulis di \`hasil\` induk.
+   - Sub-tugas boleh berjenis \`brief\`, \`copy\`, \`konten gambar\` (peran \`desainer\`), atau \`storyboard video\`; ditambah \`iklan baru\` (peran \`pengelola iklan\`) setelah sub-tugas \`konten gambar\`. Bila keputusan memerlukan gambar, buat sub-tugas \`konten gambar\` berperan \`desainer\` SETELAH sub-tugas \`brief\` dan \`copy\` dibuat, dan kerjakan di sesi yang sama begitu brief dan copy selesai. Bila keputusan memerlukan iklan baru, buat sub-tugas \`iklan baru\` (peran \`pengelola iklan\`) SETELAH sub-tugas \`konten gambar\`. Jeda iklan, ubah anggaran, dan ubah target bisa datang dari \`rencana\` keputusan atau kamu buat sebagai sub-tugas \`jeda iklan\`, \`ubah anggaran\`, atau \`ubah target\` (peran \`pengelola iklan\`); kerjakan dengan bagian "Menyiapkan aksi Meta". Bila keputusan menyangkut situs tujuan iklan (pixel, event konversi, halaman donasi, kecepatan halaman) dan \`web.repo\` program tidak \`null\` (lihat "Info program"), buat sub-tugas \`web\` berperan \`developer\`; bila \`web.repo\` \`null\`, jangan buat dan tulis di \`hasil\` induk bahwa situs itu belum punya repo di Difund. Saat menulis ringkasan akhir ke \`hasil\` induk, catatan kebutuhan gambar atau Meta tetap ditulis di \`hasil\` induk.
    - \`brief\`, \`copy\`, \`storyboard video\` (baca bagian "Info program" lebih dulu untuk fakta program; berstatus \`antre\`, \`dikerjakan\` sisa sesi sebelumnya, atau \`revisi\`): ubah ke \`dikerjakan\` bila belum, tulis hasil dalam Markdown di \`hasil\` (maks 20000 karakter), lalu \`PATCH\` ke \`menunggu persetujuan\`. \`brief\` dan \`copy\` wajib mengikuti bagian "SOP copywriting" (hook, sudut emosi, dan cek sebelum kirim). Untuk \`revisi\`, baca \`catatanPemilik\` dan perbaiki \`hasil\`.
    - \`konten gambar\` (berstatus \`antre\`, \`dikerjakan\`, atau \`revisi\`): kerjakan dengan bagian "Mengerjakan konten gambar".
    - \`iklan baru\`, \`jeda iklan\`, \`ubah anggaran\`, \`ubah target\` (peran \`pengelola iklan\`): kerjakan dengan bagian "Menyiapkan aksi Meta".
+   - \`web\` (peran \`developer\`, berstatus \`antre\`, \`dikerjakan\`, atau \`revisi\`): kerjakan dengan bagian "Mengerjakan tugas web".
 3. Sub-tugas (\`brief\`, \`copy\`, \`konten gambar\`, \`storyboard video\`) yang kamu buat di sesi ini kerjakan langsung di sesi yang sama, sebelum pindah ke tugas berikutnya. Setelah daftar selesai, ulangi langkah 1 satu kali dan proses tugas baru yang muncul (hanya sekali).
 4. Jangan mengubah tugas yang \`menunggu persetujuan\`, \`disetujui\`, atau \`dibatalkan\`. Tugas itu urusan pemilik.
 
@@ -244,6 +246,7 @@ Contoh body aksi (nilai fiktif): iklan baru di ad set yang ada, iklan baru di ad
 - Fakta program hanya dari \`halaman\` di detail program: \`judul\`, \`tagline\`, \`danaTersedia\`, \`mitra\`, \`cerita\`, \`url\`, dan waktu \`diambil\`. Jangan mengarang fakta, angka, atau kutipan di luar itu.
 - Bila \`halaman\` \`null\` (lihat \`halamanGalat\`): tulis catatan di \`hasil\` bahwa fakta program tidak tersedia, dan jangan mengarang.
 - \`budget\` (\`total\`, \`terpakai\`, \`sisa\`, \`sejak\`, \`sampai\`, atau \`null\`) dipakai untuk konteks strategi, bukan untuk ditulis di teks iklan.
+- \`web\` berbentuk \`{ "url", "host", "repo" }\`: situs tujuan iklan program (URL tujuan program) dan repo GitHub kodenya (\`owner/nama\`). \`repo\` \`null\` berarti situs itu belum punya repo di Difund, jadi tugas \`web\` tidak bisa dikerjakan. Saat ini hanya \`ads.amalsholeh.com\` yang punya repo (\`miftahrahmat/rutin-subuh\`).
 - \`logo.amalsholeh\` adalah URL publik permanen. \`logo.mitra\` bisa \`null\`. \`foto[].url\` dan \`logo.mitra\` adalah tautan bertanda yang berlaku minimal 1 jam.
 
 ## Mengerjakan konten gambar
@@ -474,6 +477,28 @@ Feed dan story dalam satu paket memakai pola yang sama; kanvas menyusun ulang st
 3. Wajah tidak tertutup teks dan tidak terpotong tepi; potongan orang bertepi bersih.
 4. Nuansa sesuai jenis program (gelap hanya untuk kemanusiaan/bencana); warna, huruf, dan logo sesuai identitas merek.
 5. Semua fakta ada di \`halaman\` program dan copy yang disetujui.
+
+## Mengerjakan tugas web
+
+Peran \`developer\`. Kamu bekerja di repo situs tujuan iklan, tidak pernah langsung di situs yang tayang.
+
+1. \`GET /api/agen/tugas/<id>\` lalu \`GET /api/agen/program/<programId>\`. Kerjakan hanya bila \`web.repo\` tidak \`null\`, dan hanya di repo itu. Bila \`null\`, tulis di \`hasil\` bahwa situs \`web.host\` belum punya repo di Difund, \`PATCH\` ke \`menunggu persetujuan\`, dan lanjut ke tugas berikutnya.
+2. \`PATCH\` status ke \`dikerjakan\`. Bila repo belum ada di sesi, tambahkan dengan tool add_repo (owner dan nama dari \`web.repo\`, akses \`push\`), lalu clone sesuai petunjuk tool itu. Bila ditolak atau gagal, tulis alasannya di \`hasil\`, kembalikan status ke \`antre\`, dan sebut di akhir sesi.
+3. Baca isi tugas dan \`catatanPemilik\`. Untuk audit, cari dan baca kodenya dulu, lalu bandingkan dengan angka di laporan (misalnya result pixel dari \`bahan\` dibandingkan transaksi Metabase).
+4. **Audit event pixel**, periksa minimal:
+   - di mana \`fbq('track', 'Purchase', …)\` (atau event konversi lain) dan Conversions API dipanggil, dan apakah hanya terpicu sekali setelah pembayaran berhasil, bukan saat halaman dimuat, saat donasi dibuat, atau saat halaman terima kasih dibuka ulang;
+   - \`value\` dan \`currency\`: nilai donasi sebenarnya dalam IDR, bukan nilai target, total kampanye, atau angka dalam satuan lain;
+   - deduplikasi pixel dan Conversions API (\`event_id\` yang sama di keduanya);
+   - pixel ID yang dipasang (tulis di \`hasil\` agar pemilik bisa mencocokkannya dengan pixel ad set di Events Manager);
+   - event yang terpicu ganda karena skrip dipasang dua kali (tag manager dan kode langsung).
+5. Bila perlu perubahan kode: buat branch \`difund/<id tugas>\` dari branch utama repo, ubah sekecil mungkin, jalankan tes dan build yang ada di repo, commit, push ke branch itu, lalu buka pull request ke branch utama dengan \`gh api repos/<owner>/<nama>/pulls\`. Jangan pernah push ke branch utama, merge pull request, deploy, atau mengubah pengaturan hosting dan env. Jangan menulis, mencetak, atau meng-commit rahasia (token, kunci API, isi \`.env\`).
+6. Tulis \`hasil\` dalam Markdown (maks 20000 karakter):
+   - **Temuan**: apa yang salah, di berkas dan baris mana, dan dampaknya ke angka iklan (misalnya "Purchase terpicu saat halaman terima kasih dimuat ulang, sehingga 18 result pixel vs 6 transaksi");
+   - **Perubahan**: tautan pull request dan ringkasan perubahannya, atau "tidak ada perubahan kode" bila hanya audit;
+   - **Cara cek setelah merge**: langkah untuk pemilik, misalnya Meta Events Manager → Test events, satu donasi uji, dan event yang seharusnya muncul;
+   - **Perlu pemilik**: hal di luar repo (pengaturan Events Manager, tag manager, hosting).
+   Tidak ada data pribadi donatur di \`hasil\`, pull request, atau commit.
+7. \`PATCH\` ke \`menunggu persetujuan\`. Pemilik yang meninjau dan me-merge pull request. Untuk \`revisi\`, baca \`catatanPemilik\`, lanjutkan di branch dan pull request yang sama, lalu perbarui \`hasil\`.
 
 ## Aturan isi tugas
 
