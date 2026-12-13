@@ -140,7 +140,7 @@ describe("parsePermintaanPerubahan", () => {
   });
 
   it("jenis lain, alasan kosong, anggaran bukan bilangan bulat ditolak", () => {
-    expect(parsePermintaanPerubahan({ jenis: "nyalakan", adId: "1", alasan: "x" })).toEqual({ ok: false, error: "Jenis harus jeda atau anggaran" });
+    expect(parsePermintaanPerubahan({ jenis: "lain", adId: "1", alasan: "x" })).toEqual({ ok: false, error: "Jenis harus jeda atau anggaran" });
     expect(parsePermintaanPerubahan(null)).toEqual({ ok: false, error: "Jenis harus jeda atau anggaran" });
     expect(parsePermintaanPerubahan({ jenis: "jeda", adId: "1", alasan: "  " })).toEqual({ ok: false, error: "Alasan wajib diisi" });
     expect(parsePermintaanPerubahan({ jenis: "jeda", adId: "abc", alasan: "x" })).toEqual({ ok: false, error: "ID iklan harus berupa angka" });
@@ -150,6 +150,33 @@ describe("parsePermintaanPerubahan", () => {
     expect(
       parsePermintaanPerubahan({ jenis: "anggaran", level: "campaign", targetId: "1", anggaranHarianBaru: 1.5, alasan: "x" }),
     ).toEqual({ ok: false, error: "Anggaran harian baru harus bilangan bulat > 0" });
+  });
+
+  it.each([
+    [{ jenis: "jeda", level: "adset", targetId: "801", alasan: "x" }, "jeda iklan"],
+    [{ jenis: "jeda", level: "campaign", targetId: "1", alasan: "x" }, "jeda iklan"],
+    [{ jenis: "nyalakan", adId: "701", alasan: "x" }, "jeda iklan"],
+    [{ jenis: "aktifkan", adId: "701", alasan: "x" }, "jeda iklan"],
+    [{ jenis: "jeda", adId: "701", alasan: "x", nyalakan: true }, "jeda iklan"],
+    [{ jenis: "jeda", adId: "701", alasan: "x", status: "ACTIVE" }, "jeda iklan"],
+    [{ jenis: "anggaran", level: "campaign", targetId: "1", anggaranHarianBaru: 330000, alasan: "x", status: "ACTIVE" }, "jeda iklan"],
+    [{ jenis: "target", adsetId: "801", target: { umurMin: 25 }, alasan: "x" }, "ubah target"],
+  ])("perubahan yang perlu izin pemilik → 403 kirim usulan (%j)", (raw, usulan) => {
+    let e: unknown = null;
+    try {
+      parsePermintaanPerubahan(raw);
+    } catch (x) {
+      e = x;
+    }
+    expect(e).toBeInstanceOf(PerubahanDitolak);
+    expect((e as PerubahanDitolak).status).toBe(403);
+    expect((e as PerubahanDitolak).message).toBe(`Perubahan ini perlu persetujuan pemilik: kirim usulan ${usulan}`);
+  });
+
+  it("jeda level ad dan nyalakan false tetap diproses seperti biasa", () => {
+    expect(parsePermintaanPerubahan({ jenis: "jeda", level: "ad", adId: "701", alasan: "x", nyalakan: false })).toEqual({
+      ok: true, data: { jenis: "jeda", adId: "701", alasan: "x" },
+    });
   });
 
   it("alasan dengan email atau nomor telepon ditolak", () => {
@@ -320,6 +347,21 @@ describe("anggaran", () => {
       expect(posts()).toEqual([]);
     });
 
+    it("perubahan langsung yang sudah dibatalkan pemilik tetap dihitung → 409", async () => {
+      const lama = new PerubahanRepo(gw, CFG, () => new Date("2026-12-12T01:00:00.000Z"));
+      await lama.tambah({
+        programId: "sudan", jenis: "anggaran", level: "campaign", targetId: "1", namaTarget: "K1",
+        sebelum: "300000", sesudah: "360000", alasan: "x", status: "dibatalkan", pesan: "Dibatalkan pemilik",
+      });
+      const e = await jalankanPerubahan(d, program, anggaran("1", 330000)).catch((x: unknown) => x);
+      expect(e).toBeInstanceOf(PerubahanDitolak);
+      expect((e as PerubahanDitolak).status).toBe(409);
+      expect((e as PerubahanDitolak).message).toBe(
+        "Anggaran K1 sudah diubah dalam 72 jam terakhir; boleh lagi setelah 15 Des 08.00 WIB",
+      );
+      expect(posts()).toEqual([]);
+    });
+
     it("perubahan langsung gagal, berjenis jeda, objek lain, program lain, atau tepat 72 jam lalu tidak menghalangi", async () => {
       const dasar = {
         programId: "sudan", jenis: "anggaran" as const, level: "campaign" as const, targetId: "1", namaTarget: "K1",
@@ -403,5 +445,57 @@ describe("anggaran", () => {
     expect(g).toMatchObject({ jenis: "anggaran", targetId: "1", sebelum: "300000", sesudah: "330000", status: "gagal" });
     expect(g.pesan).toContain("Invalid parameter");
     expect(appendLog).not.toHaveBeenCalled();
+  });
+});
+
+describe("serialisasi per program", () => {
+  it("dua jeda bersamaan pada dua iklan ACTIVE terakhir di satu ad set → satu berhasil, satu 403, satu POST", async () => {
+    const status: Record<string, string> = { "711": "ACTIVE", "712": "ACTIVE" };
+    fetchMock = vi.fn(async (u: unknown, init?: RequestInit) => {
+      const url = decodeURIComponent(String(u));
+      const metode = init?.method ?? "GET";
+      // Jeda sebentar agar kedua permintaan benar-benar berjalan bersamaan tanpa kunci.
+      await new Promise((r) => setTimeout(r, 5));
+      if (metode === "POST") {
+        const id = url.split("/").pop()!;
+        status[id] = new URLSearchParams(String(init?.body)).get("status")!;
+        return new Response(JSON.stringify({ success: true }));
+      }
+      const m = /\/(71[12])\?fields=campaign_id/.exec(url);
+      if (m) {
+        return new Response(JSON.stringify({ campaign_id: "1", adset_id: "811", name: `Iklan ${m[1]}`, effective_status: status[m[1]] }));
+      }
+      if (url.includes("811/ads?fields=effective_status")) {
+        return new Response(JSON.stringify({ data: Object.values(status).map((s) => ({ effective_status: s })) }));
+      }
+      throw new Error(`tak terduga: ${metode} ${url}`);
+    });
+    d.fetchImpl = fetchMock as unknown as typeof fetch;
+
+    const hasil = await Promise.allSettled([
+      jalankanPerubahan(d, program, jeda("711")),
+      jalankanPerubahan(d, program, jeda("712")),
+    ]);
+    const ok = hasil.filter((h) => h.status === "fulfilled");
+    const tolak = hasil.filter((h): h is PromiseRejectedResult => h.status === "rejected");
+    expect(ok).toHaveLength(1);
+    expect(tolak).toHaveLength(1);
+    expect(tolak[0].reason).toBeInstanceOf(PerubahanDitolak);
+    expect((tolak[0].reason as PerubahanDitolak).status).toBe(403);
+    expect(posts()).toHaveLength(1);
+    expect(Object.values(status).filter((s) => s === "ACTIVE")).toHaveLength(1);
+  });
+
+  it("kunci dilepas setelah galat: permintaan yang mengantre di belakang permintaan gagal tetap berjalan", async () => {
+    const [gagal, berhasil] = await Promise.allSettled([
+      jalankanPerubahan(d, program, jeda("703")),
+      jalankanPerubahan(d, program, jeda("701")),
+    ]);
+    expect(gagal.status).toBe("rejected");
+    expect((gagal as PromiseRejectedResult).reason).toBeInstanceOf(PerubahanDitolak);
+    expect(berhasil).toMatchObject({ status: "fulfilled", value: { targetId: "701", status: "berhasil" } });
+    // Antrean kosong lagi: permintaan berikutnya langsung berjalan.
+    pasang();
+    await expect(jalankanPerubahan(d, program, jeda("701"))).resolves.toMatchObject({ status: "berhasil" });
   });
 });

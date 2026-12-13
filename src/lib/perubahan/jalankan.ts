@@ -53,10 +53,28 @@ const skema = z.discriminatedUnion(
   { error: PESAN_JENIS },
 );
 
-/** Body POST perubahan langsung; `alasan` dijaga dari data pribadi. */
+/**
+ * Permintaan yang bermakna tetapi di luar dua perubahan langsung (spec 5.1): jenis usulan yang harus dikirim,
+ * atau null. Menyalakan kembali lewat usulan `jeda iklan` dengan `nyalakan`.
+ */
+function usulanUntuk(raw: unknown): string | null {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  if (r.jenis === "nyalakan" || r.jenis === "aktifkan" || r.nyalakan === true || r.status === "ACTIVE") return "jeda iklan";
+  if (r.jenis === "target" || r.jenis === "ubah target") return "ubah target";
+  if (r.jenis === "jeda" && r.level !== undefined && r.level !== "ad") return "jeda iklan";
+  return null;
+}
+
+/**
+ * Body POST perubahan langsung; `alasan` dijaga dari data pribadi. Body rusak → `ok: false` (400).
+ * Perubahan yang perlu izin pemilik (menyalakan, jeda ad set/kampanye, target) → melempar PerubahanDitolak 403.
+ */
 export function parsePermintaanPerubahan(
   raw: unknown,
 ): { ok: true; data: PermintaanPerubahan } | { ok: false; error: string } {
+  const usulan = usulanUntuk(raw);
+  if (usulan) throw new PerubahanDitolak(`Perubahan ini perlu persetujuan pemilik: kirim usulan ${usulan}`, 403);
   const jenis = (raw as { jenis?: unknown } | null)?.jenis;
   if (jenis !== "jeda" && jenis !== "anggaran") return { ok: false, error: PESAN_JENIS };
   const parsed = skema.safeParse(raw);
@@ -143,7 +161,8 @@ async function perubahanAnggaranTerakhir(
   const batas = d.now().getTime() - JEDA_ANGGARAN_MS;
   const waktu: number[] = [];
   for (const x of await d.perubahan.list({ programId: program.id })) {
-    if (x.status === "berhasil" && x.jenis === "anggaran" && x.targetId === tempat.id) waktu.push(Date.parse(x.waktu));
+    // `dibatalkan` tetap dihitung: perubahannya sudah terjadi (dan pembatalannya juga).
+    if (x.status !== "gagal" && x.jenis === "anggaran" && x.targetId === tempat.id) waktu.push(Date.parse(x.waktu));
   }
   for (const a of await d.aksi.list({ programId: program.id })) {
     if (a.jenis !== "ubah anggaran" || a.status !== "selesai") continue;
@@ -221,7 +240,34 @@ async function rencanaAnggaran(
  * Perubahan langsung oleh agen: semua batas diperiksa dengan membaca Meta (GET) sebelum satu tulisan.
  * Ditolak → PerubahanDitolak tanpa menulis apa pun. Tulisan gagal → dicatat `gagal`, galat dilempar lagi.
  */
-export async function jalankanPerubahan(d: DepsPerubahan, program: Program, p: PermintaanPerubahan): Promise<PerubahanAgen> {
+export function jalankanPerubahan(d: DepsPerubahan, program: Program, p: PermintaanPerubahan): Promise<PerubahanAgen> {
+  return berurutan(program.id, () => periksaTulisCatat(d, program, p));
+}
+
+/**
+ * Kunci per program: periksa → tulis → catat untuk satu program berjalan satu per satu, supaya dua permintaan
+ * bersamaan tidak sama-sama lolos batas (iklan aktif terakhir, 72 jam). Kunci ini hanya berlaku di dalam satu
+ * proses; cukup karena Difund berjalan sebagai satu container.
+ */
+const antrean = new Map<string, Promise<void>>();
+
+async function berurutan<T>(kunci: string, kerja: () => Promise<T>): Promise<T> {
+  const sebelumnya = antrean.get(kunci) ?? Promise.resolve();
+  const ini = sebelumnya.then(kerja);
+  // Ekor antrean tidak pernah ditolak: galat satu permintaan tidak menahan permintaan berikutnya.
+  const ekor = ini.then(
+    () => undefined,
+    () => undefined,
+  );
+  antrean.set(kunci, ekor);
+  try {
+    return await ini;
+  } finally {
+    if (antrean.get(kunci) === ekor) antrean.delete(kunci);
+  }
+}
+
+async function periksaTulisCatat(d: DepsPerubahan, program: Program, p: PermintaanPerubahan): Promise<PerubahanAgen> {
   if (!program.agenUbahLangsung) {
     throw new PerubahanDitolak(
       `Agen belum diizinkan mengubah iklan program ini secara langsung. Kirim usulan lewat POST /api/agen/program/${program.id}/usulan`,

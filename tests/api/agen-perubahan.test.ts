@@ -97,7 +97,7 @@ describe("POST /api/agen/program/[id]/perubahan", () => {
   it("400 body bukan JSON atau tidak sah", async () => {
     const r1 = await POST(post("sudan", "{rusak"), params("sudan"));
     expect(r1.status).toBe(400);
-    const r2 = await POST(post("sudan", { jenis: "nyalakan", adId: "1", alasan: "x" }), params("sudan"));
+    const r2 = await POST(post("sudan", { jenis: "lain", adId: "1", alasan: "x" }), params("sudan"));
     expect(r2.status).toBe(400);
     expect(await r2.json()).toEqual({ error: "Jenis harus jeda atau anggaran" });
     expect(fetchMock).not.toHaveBeenCalled();
@@ -125,6 +125,16 @@ describe("POST /api/agen/program/[id]/perubahan", () => {
     expect(await res.json()).toEqual({
       error: "Agen belum diizinkan mengubah iklan program ini secara langsung. Kirim usulan lewat POST /api/agen/program/gaza/usulan",
     });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("403 kirim usulan untuk perubahan yang perlu izin pemilik, tanpa request ke Meta", async () => {
+    const res = await POST(post("sudan", { jenis: "jeda", level: "adset", targetId: "801", alasan: "x" }), params("sudan"));
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "Perubahan ini perlu persetujuan pemilik: kirim usulan jeda iklan" });
+    const r2 = await POST(post("sudan", { jenis: "target", adsetId: "801", target: { umurMin: 25 }, alasan: "x" }), params("sudan"));
+    expect(r2.status).toBe(403);
+    expect(await r2.json()).toEqual({ error: "Perubahan ini perlu persetujuan pemilik: kirim usulan ubah target" });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
