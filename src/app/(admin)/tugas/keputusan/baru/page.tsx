@@ -17,8 +17,12 @@ export default async function KeputusanBaru({
   const programQuery = satu(sp.program);
   const header = <PageHeader title="Catat keputusan" intro="Keputusan yang dicatat langsung dikonfirmasi dan tugasnya masuk antrean." />;
   try {
-    const { config } = await createKerjaRepo();
-    const programs = (await config.listPrograms()).filter((p) => p.aktif);
+    const { config, laporan } = await createKerjaRepo();
+    const [semua, lap] = await Promise.all([
+      config.listPrograms(),
+      laporanId ? laporan.get(laporanId).catch(() => null) : Promise.resolve(null),
+    ]);
+    const programs = semua.filter((p) => p.aktif);
     const programId = programs.some((p) => p.id === programQuery) ? programQuery : "";
     return (
       <div className="flex flex-col gap-6">
@@ -29,6 +33,7 @@ export default async function KeputusanBaru({
             programs={programs.map((p) => ({ id: p.id, nama: p.nama }))}
             programId={programId}
             laporanId={laporanId}
+            usulan={lap?.isi.usulan ?? []}
           />
         </section>
       </div>

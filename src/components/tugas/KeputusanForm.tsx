@@ -2,8 +2,10 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Trash2 } from "lucide-react";
+import { Check, Plus, Trash2 } from "lucide-react";
 import { catatKeputusan, konfirmasiKeputusanAction, tolakKeputusanAction } from "../../app/(admin)/tugas/actions";
+import type { Usulan } from "../../lib/laporan/types";
+import { gabungUsulan } from "../../lib/tugas/usulan";
 import { JENIS_TUGAS, PERAN, type JenisTugas, type Peran, type RencanaTugas } from "../../lib/tugas/types";
 import { ErrorBox } from "../ErrorBox";
 import { btnPrimary, btnSecondary, field, fieldLabel } from "../ui";
@@ -18,6 +20,8 @@ type Props =
       programs: { id: string; nama: string }[];
       programId: string;
       laporanId: string;
+      /** Usulan tindakan dari laporan terkait, untuk tombol "Gunakan usulan". */
+      usulan?: Usulan[];
     }
   | {
       mode: "sunting";
@@ -50,6 +54,20 @@ export function KeputusanForm(props: Props) {
   const [baris, setBaris] = useState<Baris[]>(() =>
     props.mode === "sunting" && props.rencana.length > 0 ? props.rencana.map(barisBaru) : [barisBaru()],
   );
+
+  const usulan = props.mode === "baru" ? (props.usulan ?? []) : [];
+  const [dipakai, setDipakai] = useState<number[]>([]);
+
+  /** Isi formulir dari satu usulan; usulan berikutnya ditambahkan ke keputusan yang sama. */
+  function gunakan(i: number) {
+    const u = usulan[i];
+    const kosong = baris.length === 1 && baris[0].judul.trim() === "";
+    const hasil = gabungUsulan({ teks, kutipan, rencana: kosong ? [] : rencana() }, u, MAKS_BARIS);
+    setTeks(hasil.teks);
+    setKutipan(hasil.kutipan);
+    setBaris(hasil.rencana.map(barisBaru));
+    setDipakai((d) => [...d, i]);
+  }
 
   const ubah = (key: number, p: Partial<Baris>) => setBaris((b) => b.map((x) => (x.key === key ? { ...x, ...p } : x)));
   const rencana = () => baris.map(({ jenis, peran, judul }) => ({ jenis, peran, judul }));
@@ -134,6 +152,43 @@ export function KeputusanForm(props: Props) {
             </p>
           )}
         </>
+      )}
+
+      {usulan.length > 0 && (
+        <section aria-labelledby="h-usulan" className="flex flex-col gap-2">
+          <h2 id="h-usulan" className="text-[13px] font-medium">Usulan dari laporan</h2>
+          <p className="text-xs text-muted">
+            Tombol mengisi keputusan, kutipan, dan satu tugas strategi. Pilih beberapa usulan untuk digabung dalam satu keputusan.
+          </p>
+          <ul className="flex flex-col gap-2">
+            {usulan.map((u, i) => {
+              const sudah = dipakai.includes(i);
+              return (
+                <li key={i} className="flex flex-col gap-2 rounded-xl border border-line p-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0 text-sm">
+                    <p className="font-medium">{i + 1}. {u.judul}</p>
+                    <p className="text-muted">{u.alasan}</p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={pending || sudah}
+                    onClick={() => gunakan(i)}
+                    className={`${btnSecondary} shrink-0`}
+                  >
+                    {sudah ? (
+                      <>
+                        <Check aria-hidden="true" className="size-4" />
+                        Dipakai
+                      </>
+                    ) : (
+                      "Gunakan usulan"
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
 
       <label className={fieldLabel}>
