@@ -22,6 +22,8 @@ const schema = z.object({
       .transform((u) => u.replace(/\/+$/, ""))
       .default("https://indit.amalsholeh.com"),
   ),
+  // Kosong dianggap tidak diisi: pencarian foto stok mati (503).
+  PIXABAY_API_KEY: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(1).optional()),
   // Kosong dianggap tidak diisi: API agen mati (503).
   AGENT_TOKEN: z.preprocess(
     (v) => (v === "" ? undefined : v),

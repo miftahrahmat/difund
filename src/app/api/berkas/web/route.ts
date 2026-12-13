@@ -5,7 +5,7 @@ import { FotoWebGagal, sahFotoWeb, unduhFotoWeb } from "../../../../lib/program/
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// Tanpa sesi: tanda tangan pada tautan adalah satu-satunya otorisasi, dan hanya CDN konten amalsholeh yang diambil.
+// Tanpa sesi: tanda tangan pada tautan adalah satu-satunya otorisasi, dan hanya CDN konten amalsholeh dan foto Pixabay yang diambil.
 export async function GET(request: Request): Promise<Response> {
   const q = new URL(request.url).searchParams;
   const src = q.get("u") ?? "";

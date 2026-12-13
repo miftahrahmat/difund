@@ -85,6 +85,12 @@ describe("PANDUAN", () => {
     expect(PANDUAN).toContain("Jangan pernah push langsung ke branch utama");
     expect(PANDUAN).not.toContain("merge pull request, deploy");
   });
+  it("desainer boleh mencari foto stok lewat Difund dengan batasan", () => {
+    expect(PANDUAN).toContain("/api/agen/foto-stok?q=");
+    expect(PANDUAN).toContain("tidak pernah tampil sebagai penerima manfaat");
+    expect(PANDUAN).toContain("Jangan mengambil gambar dari Pinterest");
+    expect(PANDUAN).toContain("fotografer\` dan \`sumber\` di \`hasil\`");
+  });
   it("melarang agen menyetujui", () => {
     expect(PANDUAN).toContain("Hanya pemilik yang mengonfirmasi keputusan");
   });
@@ -126,7 +132,7 @@ describe("PANDUAN", () => {
       "node render.cjs",
       "1080x1350",
       "1080x1920",
-      "Gambar orang, kegiatan, atau penerima manfaat harus foto asli dari Link konten",
+      "Foto penerima manfaat, penyaluran, atau kegiatan Amal Sholeh harus foto asli dari Link konten",
       "Fakta program hanya dari `halaman` di detail program",
       "amalsholeh × mitra",
       "logo.amalsholeh",
