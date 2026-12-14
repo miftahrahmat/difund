@@ -125,6 +125,12 @@ describe("GET /api/berkas/video/[fileId]", () => {
     metaBerkas.mockResolvedValue({ nama: "n.wav", mimeType: jenis, ukuran: 11 * MB });
     expect((await GET(req(), ctx("abc"))).status).toBe(404);
   });
+  it.each(["constructor", "__proto__", "toString"])("jenis %s dari Drive: 404 tanpa mengalirkan isi", async (jenis) => {
+    metaBerkas.mockResolvedValue({ nama: "x", mimeType: jenis, ukuran: 10 });
+    const res = await GET(req(), ctx("abc"));
+    expect(res.status).toBe(404);
+    expect(aliranBerkas).not.toHaveBeenCalled();
+  });
   it("Drive 404: 404", async () => {
     metaBerkas.mockRejectedValue(new BerkasTidakDitemukan());
     const res = await GET(req(), ctx("abc"));

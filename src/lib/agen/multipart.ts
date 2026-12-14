@@ -86,7 +86,8 @@ export async function bacaMultipart(
 
   bb.on("file", (nama, aliran) => {
     aliran.on("error", () => undefined);
-    const batas = opsi.berkas[nama];
+    // Hanya kunci milik objek sendiri: nama seperti "constructor" atau "__proto__" adalah bagian tak dikenal.
+    const batas = Object.hasOwn(opsi.berkas, nama) ? opsi.berkas[nama] : undefined;
     if (!batas || penampung.has(nama)) {
       if (!batas) berkasLain.add(nama);
       aliran.resume();

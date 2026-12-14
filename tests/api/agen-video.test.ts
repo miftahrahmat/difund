@@ -263,4 +263,24 @@ describe("POST /api/agen/tugas/[id]/video", () => {
     expect(await res.json()).toEqual({ error: "Body harus multipart/form-data" });
     expect(simpanVideo).not.toHaveBeenCalled();
   });
+  it.each(["constructor", "__proto__", "toString", "hasOwnProperty"])(
+    "bagian berkas bernama %s (3 MB, beberapa potong) diabaikan seperti bagian tak dikenal",
+    async (nama) => {
+      const tertangkap: unknown[] = [];
+      const tangkap = (e: unknown) => tertangkap.push(e);
+      process.on("uncaughtException", tangkap);
+      try {
+        vi.mocked(simpanVideo).mockResolvedValue({ versi: 1, konten: [] } as never);
+        const { req, status } = aliranMultipart([{ nama, ukuran: 3 * MB }, ...LENGKAP()]);
+        const res = await POST(req, params("t1"));
+        expect(res.status).toBe(201);
+        expect(status.ditarik).toBe(status.total);
+        expect(vi.mocked(simpanVideo).mock.calls[0][2].video.toString()).toBe("vid");
+        await new Promise((r) => setTimeout(r, 20));
+        expect(tertangkap).toEqual([]);
+      } finally {
+        process.off("uncaughtException", tangkap);
+      }
+    },
+  );
 });

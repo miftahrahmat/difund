@@ -32,7 +32,7 @@ export async function GET(
   try {
     const gw = await createGoogleDriveGateway();
     const meta = await gw.metaBerkas(fileId);
-    const batas = BATAS[meta.mimeType];
+    const batas = Object.hasOwn(BATAS, meta.mimeType) ? BATAS[meta.mimeType] : undefined;
     if (batas === undefined || meta.ukuran > batas) return TIDAK_ADA();
     const dasar = {
       "Content-Type": meta.mimeType,
