@@ -45,3 +45,14 @@ export function periksaTandaFotoWeb(src: string, exp: string, sig: string, now: 
 export function tautanLogoAmalsholeh(): string {
   return `${getEnv().DIFUND_URL}/aset/logo-amalsholeh.png`;
 }
+
+/** Tautan bertanda ke video/narasi/kata di Drive; awalan "video:" supaya tanda tidak bisa dipertukarkan dengan rute gambar. */
+export function buatTautanVideo(fileId: string, now: number = Date.now()): string {
+  const exp = String((Math.floor(now / 1000 / JAM) + 2) * JAM);
+  const sig = tanda(`video:${fileId}`, exp).toString("hex");
+  return `${getEnv().DIFUND_URL}/api/berkas/video/${encodeURIComponent(fileId)}?exp=${exp}&sig=${sig}`;
+}
+
+export function periksaTandaVideo(fileId: string, exp: string, sig: string, now: number = Date.now()): boolean {
+  return periksaTanda(`video:${fileId}`, exp, sig, now);
+}

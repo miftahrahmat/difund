@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { resetEnvCacheForTests } from "../../../src/lib/env";
-import { buatTautanBerkas, buatTautanFotoWeb, periksaTanda, periksaTandaFotoWeb } from "../../../src/lib/drive/tautan";
+import {
+  buatTautanBerkas, buatTautanFotoWeb, buatTautanVideo, periksaTanda, periksaTandaFotoWeb, periksaTandaVideo,
+} from "../../../src/lib/drive/tautan";
 
 const NOW = 1_000_000_000_000;
 beforeEach(() => {
@@ -66,5 +68,21 @@ describe("tautan foto web bertanda", () => {
     expect(periksaTandaFotoWeb(src, exp, sig, NOW)).toBe(true);
     expect(periksaTandaFotoWeb(src.replace("Abc", "Abd"), exp, sig, NOW)).toBe(false);
     expect(periksaTanda(src, exp, sig, NOW)).toBe(false);
+  });
+});
+
+describe("tautan video bertanda", () => {
+  it("bentuk tautan dan tanda sah", () => {
+    const t = buatTautanVideo("abc", NOW);
+    expect(t).toMatch(/^https:\/\/indit\.amalsholeh\.com\/api\/berkas\/video\/abc\?exp=1000004400&sig=[0-9a-f]{64}$/);
+    const { exp, sig } = urai(t);
+    expect(periksaTandaVideo("abc", exp, sig, NOW)).toBe(true);
+    expect(periksaTandaVideo("lain", exp, sig, NOW)).toBe(false);
+  });
+  it("tanda video tidak sah untuk rute gambar dan sebaliknya", () => {
+    const v = urai(buatTautanVideo("abc", NOW));
+    const g = urai(buatTautanBerkas("abc", NOW));
+    expect(periksaTanda("abc", v.exp, v.sig, NOW)).toBe(false);
+    expect(periksaTandaVideo("abc", g.exp, g.sig, NOW)).toBe(false);
   });
 });
