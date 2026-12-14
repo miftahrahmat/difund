@@ -88,6 +88,10 @@ describe("PANDUAN", () => {
       expect(PANDUAN).toContain(v);
     }
   });
+  it("batas sub-tugas per induk 16", () => {
+    expect(PANDUAN).toContain("maks 16 per induk");
+    expect(PANDUAN).not.toContain("maks 10 per induk");
+  });
   it("developer me-merge pull request hanya setelah tugas web disetujui", () => {
     expect(PANDUAN).toContain("## Merge tugas web yang disetujui");
     expect(PANDUAN).toContain("lalu Merge tugas web yang disetujui, lalu Memantau iklan, lalu Akhir sesi");
