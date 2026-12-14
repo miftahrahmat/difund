@@ -106,12 +106,13 @@ export async function bacaMultipart(
     }
     if (!teks.has(nama)) teks.set(nama, nilai);
   });
+  // Penangan tetap: galat busboy berikutnya (mis. sesudah destroy) tidak pernah tanpa penangan.
+  bb.on("error", () => {
+    st.rusak = true;
+  });
   const selesai = new Promise<void>((resolve) => {
     bb.once("close", resolve);
-    bb.once("error", () => {
-      st.rusak = true;
-      resolve();
-    });
+    bb.once("error", () => resolve());
   });
   const tungguAlir = () =>
     new Promise<void>((resolve) => {
