@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { GoogleNotConnectedError } from "../../../src/lib/google/client";
 import { BerkasTidakDitemukan, IzinDriveKurang, petakanGalatDrive } from "../../../src/lib/drive/gateway";
+import { createFakeDriveGateway } from "../../../src/lib/drive/fakeGateway";
 
 const galat = (code: number, reason: string) => ({
   code,
@@ -34,5 +35,21 @@ describe("petakanGalatDrive", () => {
   it("galat lain diteruskan", () => {
     const x = new Error("x");
     expect(petakanGalatDrive(x)).toBe(x);
+  });
+});
+
+describe("fake gateway: metaBerkas dan aliranBerkas", () => {
+  const isi = async (s: ReadableStream<Uint8Array>) => Buffer.from(await new Response(s).arrayBuffer()).toString();
+  it("membaca meta dan memotong isi sesuai rentang (akhir inklusif)", async () => {
+    const gw = createFakeDriveGateway();
+    const { id } = await gw.unggah({ nama: "v1.mp4", mimeType: "video/mp4", data: Buffer.from("0123456789"), indukId: "f" });
+    expect(await gw.metaBerkas(id)).toEqual({ nama: "v1.mp4", mimeType: "video/mp4", ukuran: 10 });
+    expect(await isi(await gw.aliranBerkas(id))).toBe("0123456789");
+    expect(await isi(await gw.aliranBerkas(id, { awal: 2, akhir: 4 }))).toBe("234");
+  });
+  it("berkas tak ada menjadi BerkasTidakDitemukan", async () => {
+    const gw = createFakeDriveGateway();
+    await expect(gw.metaBerkas("nope")).rejects.toBeInstanceOf(BerkasTidakDitemukan);
+    await expect(gw.aliranBerkas("nope")).rejects.toBeInstanceOf(BerkasTidakDitemukan);
   });
 });

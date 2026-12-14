@@ -32,6 +32,22 @@ export function createFakeDriveGateway() {
       }
       return { data: b.data, mimeType: b.meta.mimeType, nama: b.meta.nama };
     },
+    async metaBerkas(fileId) {
+      const b = berkas.get(fileId);
+      if (!b) throw new BerkasTidakDitemukan();
+      return { nama: b.meta.nama, mimeType: b.meta.mimeType, ukuran: b.meta.ukuran };
+    },
+    async aliranBerkas(fileId, rentang) {
+      const b = berkas.get(fileId);
+      if (!b) throw new BerkasTidakDitemukan();
+      const isi = rentang ? b.data.subarray(rentang.awal, rentang.akhir + 1) : b.data;
+      return new ReadableStream<Uint8Array>({
+        start(c) {
+          c.enqueue(new Uint8Array(isi));
+          c.close();
+        },
+      });
+    },
     async daftarGambar(folderId, maks) {
       return [...berkas.values()]
         .filter((b) => b.induk === folderId && (MIME_GAMBAR as readonly string[]).includes(b.meta.mimeType))

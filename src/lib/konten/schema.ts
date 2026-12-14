@@ -5,9 +5,9 @@ import { UKURAN_KONTEN } from "./types";
 /** 8 MB data mentah dalam base64, dibulatkan ke atas. */
 const MAKS_BASE64 = Math.ceil((8 * 1024 * 1024) / 3) * 4;
 
-const PESAN_PRIBADI = "Isi tidak boleh memuat email atau nomor telepon";
+export const PESAN_PRIBADI = "Isi tidak boleh memuat email atau nomor telepon";
 
-const wajib = (max: number, nama: string) =>
+export const wajib = (max: number, nama: string) =>
   z
     .string({ error: `${nama} wajib diisi` })
     .trim()
@@ -22,6 +22,36 @@ const tautanDesain = z
   })
   .max(2000, "Tautan desain maksimal 2000 karakter")
   .default("");
+
+/** Teks iklan dan daftar foto, dipakai bersama konten gambar dan video. */
+export const skemaTeks = z.object(
+  {
+    utama: wajib(2000, "Teks utama"),
+    judul: wajib(255, "Judul"),
+    deskripsi: z
+      .string({ error: "Deskripsi harus berupa teks" })
+      .trim()
+      .max(255, "Deskripsi maksimal 255 karakter")
+      .default(""),
+    cta: wajib(40, "CTA"),
+  },
+  { error: "Teks wajib diisi" },
+);
+
+export const skemaFotoDipakai = z
+  .array(z.string({ error: "Foto harus berupa teks" }).trim().max(200, "Nama foto maksimal 200 karakter"), {
+    error: "Foto dipakai harus berupa daftar",
+  })
+  .max(10, "Foto dipakai maksimal 10 item")
+  .default([]);
+
+/** True bila teks iklan atau nama foto memuat email atau nomor telepon. */
+export function teksMemuatDataPribadi(
+  teks: z.infer<typeof skemaTeks>,
+  fotoDipakai: string[],
+): boolean {
+  return [teks.utama, teks.judul, teks.deskripsi, teks.cta, ...fotoDipakai].some(memuatDataPribadi);
+}
 
 const schema = z.object({
   gambar: z
@@ -45,25 +75,8 @@ const schema = z.object({
     )
     .min(1, "Minimal 1 gambar")
     .max(4, "Maksimal 4 gambar"),
-  teks: z.object(
-    {
-      utama: wajib(2000, "Teks utama"),
-      judul: wajib(255, "Judul"),
-      deskripsi: z
-        .string({ error: "Deskripsi harus berupa teks" })
-        .trim()
-        .max(255, "Deskripsi maksimal 255 karakter")
-        .default(""),
-      cta: wajib(40, "CTA"),
-    },
-    { error: "Teks wajib diisi" },
-  ),
-  fotoDipakai: z
-    .array(z.string({ error: "Foto harus berupa teks" }).trim().max(200, "Nama foto maksimal 200 karakter"), {
-      error: "Foto dipakai harus berupa daftar",
-    })
-    .max(10, "Foto dipakai maksimal 10 item")
-    .default([]),
+  teks: skemaTeks,
+  fotoDipakai: skemaFotoDipakai,
 });
 
 export type KontenAgenInput = z.infer<typeof schema>;
@@ -76,7 +89,6 @@ export function parseKontenAgen(
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Data tidak valid" };
   }
   const d = parsed.data;
-  const teks = [d.teks.utama, d.teks.judul, d.teks.deskripsi, d.teks.cta, ...d.fotoDipakai];
-  if (teks.some(memuatDataPribadi)) return { ok: false, error: PESAN_PRIBADI };
+  if (teksMemuatDataPribadi(d.teks, d.fotoDipakai)) return { ok: false, error: PESAN_PRIBADI };
   return { ok: true, data: d };
 }
