@@ -1,6 +1,6 @@
 # Konten video oleh agen (Tahap 1)
 
-Status: draf, menunggu persetujuan pemilik.
+Status: menunggu persetujuan pemilik (pertanyaan peninjau sudah dijawab).
 
 Melanjutkan:
 - `docs/superpowers/specs/2026-12-11-ruang-kerja-agen-design.md`: ruang kerja agen, tugas, persetujuan pemilik.
@@ -23,6 +23,7 @@ Pemilik ingin **agen Difund bisa membuat video iklan donasi dari tugas di Difund
 Keputusan pemilik dalam percakapan:
 - **Dua kali tinjau.** Storyboard (naskah narasi, adegan, foto) disetujui dulu. Baru setelah itu agen membuat video, lalu video ditinjau. Alasannya: membuat video mahal (narasi Speko, render beberapa menit), jadi kesalahan naskah harus tertangkap sebelum render.
 - **Penyimpanan: Google Drive**, sama seperti gambar, diputar di Difund lewat rute yang bisa melompat ke detik mana pun (pendekatan A di bagian 8).
+- **Storyboard menunggu copy disetujui**, sama dengan konten gambar, supaya naskah video selalu sesuai copy final. Akibatnya video selesai kira-kira setengah hari lebih lambat (agen bekerja 3 kali sehari).
 - Tahap 2 (mengirim video ke Meta sebagai iklan) dirancang terpisah.
 
 ## 2. Tujuan, bukan tujuan, dan yang harus dihindari
@@ -67,12 +68,12 @@ Keputusan pemilik dalam percakapan:
 strategi (tugas umum)
  ├─ brief            → disetujui
  ├─ copy             → disetujui
- ├─ storyboard video (video editor) → menunggu persetujuan → disetujui   ← tinjauan 1
+ ├─ storyboard video (video editor) → antre sampai copy disetujui → menunggu persetujuan → disetujui   ← tinjauan 1
  └─ konten video     (video editor) → antre … dikerjakan → unggah video → menunggu persetujuan → disetujui   ← tinjauan 2
 ```
 
 1. **Strategi membuat sub-tugas.** Bila keputusan memerlukan video, strategi membuat sub-tugas `storyboard video` (peran `video editor`) setelah `brief` dan `copy`, lalu `konten video` (peran `video editor`). Untuk beberapa varian video dibuat satu pasang storyboard dan konten video per varian. Judul dan `isi` tugas menyebut variannya, seperti varian copy di konten gambar.
-2. **Storyboard** dikerjakan di sesi yang sama seperti sekarang (tulis `hasil`, ajukan), dengan isi wajib di bagian 5. Pemilik menyetujui atau meminta revisi.
+2. **Storyboard** baru dikerjakan setelah semua `copy` saudara yang tidak dibatalkan `disetujui` (keputusan pemilik). Sebelum itu Difund menolak pindah ke `dikerjakan` atau `menunggu persetujuan` dengan 409 "Copy belum disetujui pemilik", dan agen membiarkannya `antre` lalu menyebutnya di akhir sesi sebagai "menunggu copy disetujui". Jadi storyboard biasanya dikerjakan di sesi berikutnya, bukan di sesi yang sama dengan brief dan copy. Isinya mengikuti bagian 5. Pemilik menyetujui atau meminta revisi.
 3. **Konten video** baru bisa `dikerjakan`, menerima unggahan, dan diajukan bila:
    - minimal satu `storyboard video` saudara (induk dan keputusan sama) sudah `disetujui`; saat unggah, `data.storyboardId` wajib menunjuk storyboard saudara yang `disetujui` dan menjadi dasar video itu. Jadi tiap varian hanya menunggu storyboard-nya sendiri; agen memilih storyboard menurut varian yang disebut di judul atau `isi` tugas **[keputusan pembuat desain]**; dan
    - semua `copy` saudara yang tidak dibatalkan sudah `disetujui` (aturan yang sama dengan konten gambar).
@@ -156,7 +157,7 @@ Kit berisi 2–4 trek dengan suasana berbeda, semuanya dengan lisensi yang mengi
 - `MAKS_SUB_TUGAS` naik dari 10 ke 16: brief, copy, beberapa konten gambar, kampanye baru, ditambah sepasang storyboard dan konten video per varian video melewati 10. **[keputusan pembuat desain]**
 - `alur.ts`:
   - fungsi baru `pastikanStoryboardDisetujui` (aturan di bagian 4.3), dipanggil untuk `konten video` saat pindah ke `dikerjakan`/`menunggu persetujuan` dan saat unggah;
-  - `pastikanCopyDisetujui` berlaku juga untuk `konten video`;
+  - `pastikanCopyDisetujui` berlaku juga untuk `storyboard video` dan `konten video`. Pesan galatnya tidak lagi menyebut "konten gambar" saja;
   - `pastikanKontenSudahDiunggah` berlaku juga untuk `konten video`.
 - Persetujuan, revisi dan pembatalan oleh pemilik tidak berubah.
 
@@ -226,7 +227,7 @@ Aturan:
 ### 7.5 Panduan agen
 
 - **Peran dan jenis tugas:** `konten video` ditambahkan ke daftar jenis. Aturan pembuatan sub-tugas di bagian 4.1 ditambahkan: urutan brief → copy → storyboard video → konten video. Iklan baru dan kampanye baru tetap hanya dari konten gambar sampai Tahap 2.
-- **`storyboard video`:** isi wajib di bagian 5.
+- **`storyboard video`:** isi wajib di bagian 5. Storyboard dikeluarkan dari aturan "sub-tugas yang dibuat di sesi ini dikerjakan langsung di sesi yang sama" (langkah 3 bagian Pekerja); ia menunggu copy disetujui seperti konten gambar.
 - **Bagian baru "Mengerjakan konten video"**, setara "Mengerjakan konten gambar":
   1. Cek alat: `ffmpeg -version` dan Chromium. Bila tidak ada, berhenti dan laporkan.
   2. Unduh kit.
