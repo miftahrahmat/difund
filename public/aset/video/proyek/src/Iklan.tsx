@@ -1,22 +1,33 @@
-// Contoh lengkap: iklan Tebar Qur'an versi 3 (49,5 detik, 9:16).
-// Salin ke src/ proyek Remotion, ganti ADEGAN, foto, kata.json dan VO_DUR untuk kampanye baru.
+// Template iklan donasi: video Tebar Qur'an versi 3 (49,5 detik, 9:16) yang sudah jadi.
+// Untuk kampanye baru ganti KONTEN, ADEGAN, VO_DUR, TEKAN, foto dan kata.json
+// (urutannya di sop/visual.md bagian "Mengadaptasi template untuk kampanye baru").
 // Aset yang dipakai (taruh di public/v2/): hook.jpg, rapuh.jpg, baca_lusuh.jpg, pegang_lusuh.jpg, sepi.jpg,
 // tiba.jpg, senyum.jpg, bahagia.jpg, menunggu.jpg, baca_baru.jpg, angkat.jpg, akhir.jpg,
 // A.wav … J.wav (potongan narasi), bgm.mp3, transisi.wav, grain.png, logo.png.
+// Huruf dimuat dari public/font/ (ikut di kit), bukan dari Google Fonts.
 import React from "react";
 import {
   AbsoluteFill, Easing, Img, Sequence, interpolate, random, staticFile,
   useCurrentFrame,
 } from "remotion";
 import { Audio } from "@remotion/media";
-import { loadFont } from "@remotion/google-fonts/PlusJakartaSans";
-import { loadFont as loadSerif } from "@remotion/google-fonts/Lora";
-import { loadFont as loadArab } from "@remotion/google-fonts/NotoNaskhArabic";
+import { loadFont } from "@remotion/fonts";
 import KATA from "./kata.json";
 
-const { fontFamily: sans } = loadFont("normal", { weights: ["500", "700", "800"], subsets: ["latin"] });
-const { fontFamily: serif } = loadSerif("italic", { weights: ["600"], subsets: ["latin"] });
-const { fontFamily: arab } = loadArab("normal", { weights: ["700"], subsets: ["arabic"] });
+// loadFont menahan render (delayRender) sampai huruf siap.
+const sans = "Plus Jakarta Sans";
+const serif = "Lora";
+const arab = "Noto Naskh Arabic";
+loadFont({ family: sans, url: staticFile("font/plus-jakarta-sans-latin-500-normal.woff2"), weight: "500", style: "normal" });
+loadFont({ family: sans, url: staticFile("font/plus-jakarta-sans-latin-700-normal.woff2"), weight: "700", style: "normal" });
+loadFont({ family: sans, url: staticFile("font/plus-jakarta-sans-latin-800-normal.woff2"), weight: "800", style: "normal" });
+loadFont({ family: serif, url: staticFile("font/lora-latin-600-italic.woff2"), weight: "600", style: "italic" });
+// Rentang huruf Arab saja, seperti subset Google Fonts: spasi tetap dari huruf cadangan
+// sehingga jarak kata dan letak baris dalil sama dengan render versi lama.
+loadFont({
+  family: arab, url: staticFile("font/noto-naskh-arabic-arabic-700-normal.woff2"), weight: "700", style: "normal",
+  unicodeRange: "U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FEFC",
+});
 
 // ---------- Isi khusus kampanye: ganti semua nilai di sini untuk program baru ----------
 const KONTEN = {
@@ -309,7 +320,7 @@ const tekanMusik = (detik: number, dasar: number, saatVO: number) => {
   return v;
 };
 
-export const IklanTebarQuran: React.FC = () => {
+export const Iklan: React.FC = () => {
   const tiba = MULAI.tiba;
   const akhirCliff = MULAI.tiba;
   const senangA = MULAI.bahagia;

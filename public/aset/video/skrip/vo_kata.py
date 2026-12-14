@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Waktu tiap kata per potongan narasi (untuk teks layar yang muncul kata demi kata).
 
-Butuh faster-whisper (lihat references/suara.md bagian "Lingkungan Python").
+Butuh faster-whisper (lihat sop/suara.md bagian "Lingkungan Python").
 Pakai:  python3 vo_kata.py public/v2 src/kata.json A B C ... [--prompt "istilah, khusus"]
 Hasil: {"A": [["Ini", 0.0, 0.2], ...], ...}. Whisper kadang memecah "Al-Qur'an" jadi
 "Al" "-Qur" "'an"; template menggabungkannya lagi (fungsi gabung). Bandingkan teks hasil

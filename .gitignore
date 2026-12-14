@@ -43,3 +43,6 @@ next-env.d.ts
 # difund
 !.env.example
 .superpowers/
+
+# kit video: paket dipasang agen dengan npm ci
+/public/aset/video/proyek/node_modules/

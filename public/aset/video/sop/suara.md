@@ -2,7 +2,7 @@
 
 ## Lingkungan Python
 
-Semua skrip Python skill ini dijalankan dengan Python venv yang sama (whisper, soundfile, numpy).
+Semua skrip Python kit ini (`skrip/`) dijalankan dengan Python venv yang sama (whisper, soundfile, numpy).
 Bila belum ada di `<scratchpad>/stt/`:
 
 ```bash
@@ -48,7 +48,7 @@ Jalankan skrip dengan `<scratchpad>/stt/bin/python`.
 3. Hasilnya terlalu besar untuk konteks. Harness menyimpan audionya langsung sebagai
    `…/tool-results/mcp-Speko-blob-*.wav` (path-nya ada di baris pertama hasil). Salin ke
    `vo/vo_full.wav` (`ffmpeg -i <blob> -ac 1 -ar 48000 vo/vo_full.wav`). Bila file blob tidak ada,
-   pakai `scripts/vo_ambil.py <file-hasil> vo/vo_full.wav`. Catat `synthesis_id` untuk dokumen.
+   pakai `skrip/vo_ambil.py <file-hasil> vo/vo_full.wav`. Catat `synthesis_id` untuk dokumen.
 4. Transkripsi: `stt.py vo/vo_full.wav`. Bandingkan dengan naskah kata demi kata. Kata yang salah
    ucap → perbaiki ejaan di naskah dan buat ulang **seluruh** narasi (bukan satu baris).
 5. Titik potong: `vo_jeda.py vo/vo_full.wav` + waktu segmen dari transkripsi. Tulis
@@ -69,7 +69,7 @@ bagian tenang untuk masalah dan bagian yang naik untuk jawaban/ajakan.
 - Sumber yang sudah terverifikasi: **Mixkit Stock Music Free License** (gratis, tanpa atribusi;
   boleh untuk "Online marketing ads" dan "Social Media video posts"; tidak boleh untuk CD/DVD,
   siaran TV/radio, game, dijual ulang sebagai musik, atau didaftarkan ke Content ID).
-  Cek ulang lisensinya setiap kali: `node scripts/baca_halaman.js "https://mixkit.co/license/#musicFree" "Stock Music Free License"`.
+  Cek ulang lisensinya setiap kali: `node skrip/baca_halaman.js "https://mixkit.co/license/#musicFree" "Stock Music Free License"`.
 - Cari lagu: `https://mixkit.co/free-stock-music/tag/<tag>/` (tag: sad, emotional, inspiring,
   piano, cinematic, middle-eastern …) atau `https://mixkit.co/free-stock-music/<kata-kunci>/`;
   baca halamannya dengan `baca_halaman.js` (daftar lagu ada di JSON-LD `MusicRecording`). Unduh

@@ -1,11 +1,11 @@
 # Visual, tata letak, dan kode Remotion
 
-Semua yang di bawah ini sudah ada di `assets/contoh/IklanTebarQuran.tsx`. Bagian ini menjelaskan
+Semua yang di bawah ini sudah ada di template `proyek/src/Iklan.tsx`. Bagian ini menjelaskan
 nilainya supaya bisa diubah dengan sadar, bukan ditebak.
 
 ## Mengadaptasi template untuk kampanye baru
 
-Template `IklanTebarQuran.tsx` adalah video Tebar Qur'an yang sudah jadi. Untuk program lain,
+Template `Iklan.tsx` adalah video Tebar Qur'an yang sudah jadi. Untuk program lain,
 ganti hal-hal berikut, berurutan:
 
 1. **`KONTEN`** (paling atas): jumlah kata hook besar, titik zoom hook, indeks kata ganti foto
@@ -18,7 +18,7 @@ ganti hal-hal berikut, berurutan:
 3. **`VO_DUR`**: salin dari `public/v2/durasi.json`.
 4. **`TEKAN`**: kata kunci yang tetap emas, ditulis **persis** seperti di `kata.json`, termasuk
    tanda baca yang menempel (`"rapuh,"`, `"mengaji."`).
-5. **Adegan dan komponennya** di `IklanTebarQuran` (komponen utama, bagian bawah file):
+5. **Adegan dan komponennya** di `Iklan` (komponen utama, bagian bawah file):
    - Adegan biasa pakai `FotoVO` (`src` = nama foto di `public/v2`, `grade`, Ken Burns).
    - Komponen khusus: `Hook` (adegan pertama), `Ayat` (dua foto, ganti di satu kata),
      `Cliff` (gelap + kalimat menggantung), `Bahagia` (jeda rasa, foto digeser), `Penutup`.
@@ -72,12 +72,15 @@ napas; adegan tanpa narasi (jeda rasa, penutup) 2,5–3 dtk. Ganti satu angka, s
 - Hook memakai `tampilSemua` (kalimat pertama sudah tampil di frame 0) dan `hilangPada`
   (memudar saat caption berikutnya mulai).
 - Huruf Arab: Noto Naskh Arabic 700 (Amiri tampak rusak di render ini).
-- Font dimuat dengan `@remotion/google-fonts`; jangan memuat font dari URL lain.
+- Huruf dimuat dari `public/font/` dengan `loadFont` dari `@remotion/fonts` (berkas woff2 ikut di
+  kit, lisensi di `OFL.txt`); jangan memuat huruf dari Google Fonts atau URL lain. Huruf baru:
+  salin woff2 dari paket npm `@fontsource/<nama>` ke `public/font/` beserta lisensinya.
 
 ## Logo Amal Sholeh
 
-- File: `assets/logo-amalsholeh.png` (829×211, oranye + abu-abu, latar transparan). Teks
-  abu-abunya tidak terbaca di atas foto gelap, jadi di video dipakai **versi putih**:
+- File: `.claude/skills/video-iklan-donasi/assets/logo-amalsholeh.png` di repo Difund (agen:
+  logo dari detail program, lihat `SOP.md`), disalin ke `public/v2/logo.png` (829×211, oranye +
+  abu-abu, latar transparan). Teks abu-abunya tidak terbaca di atas foto gelap, jadi di video dipakai **versi putih**:
   `filter: brightness(0) invert(1) drop-shadow(0 2px 10px rgba(0,0,0,.55))`, lebar 236 px,
   kiri 70, top 292, opacity 0,92, tampil dari frame 0 sampai akhir (komponen `LogoKecil`,
   Sequence-nya diletakkan **setelah** Penutup agar berada di lapisan paling atas).

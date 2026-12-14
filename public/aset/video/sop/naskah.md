@@ -61,7 +61,7 @@ Jangan biarkan mushaf lusuh ini... menjadi satu-satunya Al-Qur'an mereka.
 
 ## Teks layar
 
-- Teks layar = kata-kata narasi itu sendiri, muncul kata demi kata (lihat `references/visual.md`).
+- Teks layar = kata-kata narasi itu sendiri, muncul kata demi kata (lihat `sop/visual.md`).
   Kata kunci emosi masuk ke set `TEKAN` agar tetap emas setelah diucapkan
   (contoh: rapuh, lepas, terbaca, tetap, mengaji, baru, senyum, menunggu, Anda, pahala, satu-satunya).
   Tulis di kode persis seperti di `kata.json`, termasuk tanda baca yang menempel ("rapuh,").
@@ -81,4 +81,4 @@ yang sangat spesifik, pertanyaan reflektif ke penonton, kalimat penerima. Ukur d
 Teks utama: buka dengan hook yang sama dengan video, 2–3 paragraf cerita, satu kalimat
 penggunaan dana (hanya yang diketahui dari dokumen program), dalil, ajakan + 👇.
 Judul: kalimat ajakan emosional (≤ 40 karakter bila bisa). Deskripsi: nama program singkat.
-Tombol: "Donasi Sekarang". Lihat `assets/contoh/copy-iklan.md`.
+Tombol: "Donasi Sekarang". Lihat `sop/contoh-copy-iklan.md`.
