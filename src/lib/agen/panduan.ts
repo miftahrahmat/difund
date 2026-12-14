@@ -62,6 +62,8 @@ Endpoint yang kamu pakai:
 - \`GET /api/agen/tugas/<id>\`. Respons: \`{ "tugas", "subTugas", "keputusan", "riwayat" }\`. 404 "Tugas tidak ditemukan" bila tidak ada.
 - \`POST /api/agen/tugas\`. Hanya untuk sub-tugas. Body JSON seperti contoh di bawah. Berhasil dengan 201 dan \`{ "tugas": {...} }\`. Induk yang tidak ada: 404 "Tugas induk tidak ditemukan". Ditolak 409 bila induk bukan tugas tingkat atas, status induk bukan \`antre\`, \`dikerjakan\`, atau \`revisi\`, atau induk sudah punya 16 sub-tugas.
 - \`POST /api/agen/tugas/<id>/konten\`. Hanya untuk tugas jenis \`konten gambar\` (lihat bagian "Mengerjakan konten gambar"). Berhasil dengan 201 dan \`{ "versi", "konten" }\`.
+- \`POST /api/agen/tugas/<id>/video\`. Hanya untuk tugas jenis \`konten video\` (lihat bagian "Mengerjakan konten video"). Multipart: \`video\`, \`sampul\`, \`narasi\`, \`kataAsli\`, \`data\`. Berhasil dengan 201 dan \`{ "versi", "konten" }\`.
+- \`GET /api/agen/aset/musik\` dan \`GET /api/agen/aset/musik/<id>\`. Daftar trek backsound (\`id\`, \`judul\`, \`suasana\`, \`sumber\`, \`lisensi\`, \`diperiksa\`, \`sedihMulai\`, \`harapanMulai\`) dan berkas MP3 satu trek. Hanya dari sini; jangan mengambil musik dari tempat lain.
 - \`GET /api/agen/tugas/<id>/konten\`. Respons: \`{ "konten": [...] }\`, versi terbaru dulu, dengan \`url\` bertanda.
 - \`PATCH /api/agen/tugas/<id>\`. Body JSON berisi salah satu atau kedua dari \`status\` dan \`hasil\`. Status yang boleh kamu kirim hanya \`dikerjakan\` dan \`menunggu persetujuan\`, dan hanya dari tugas berstatus \`antre\`, \`dikerjakan\`, atau \`revisi\`. Perubahan lain ditolak 409 "Perubahan status tidak diizinkan". \`hasil\` hanya bisa diubah saat tugas berstatus \`antre\`, \`dikerjakan\`, atau \`revisi\`. Selain itu 409 "Tugas sedang menunggu atau sudah selesai, tidak bisa diubah agen".
 
@@ -195,13 +197,15 @@ Dipakai bila prompt sesi berbunyi "jalankan bagian Pekerja". Urutannya: Memprose
    - \`umum\` tanpa sub-tugas: buat sub-tugas dengan \`POST /api/agen/tugas\` (\`indukId\`, \`jenis\`, \`peran\`, \`judul\`, \`isi\`; maks 16 per induk), lalu \`PATCH\` induk ke \`dikerjakan\`. Sebelum mengirim ulang \`POST\` sub-tugas setelah respons 5xx, \`GET /api/agen/tugas/<id induk>\` dan jangan kirim bila \`judul\` yang sama sudah ada.
    - \`umum\` yang sudah punya sub-tugas: jangan pecah ulang. Kalau semua sub-tugas \`disetujui\` atau \`dibatalkan\` dan minimal satu \`disetujui\`, tulis ringkasan di \`hasil\` dan \`PATCH\` ke \`menunggu persetujuan\`. Bila semua sub-tugas \`dibatalkan\`, tulis catatan di \`hasil\` dan \`PATCH\` ke \`menunggu persetujuan\` agar pemilik yang memutuskan. Kalau belum, biarkan dan catat di ringkasan akhir sebagai "dilewati: menunggu sub-tugas".
    - \`umum\` berstatus \`revisi\`: baca \`catatanPemilik\`, sesuaikan atau tambah sub-tugas dalam batas 16 (jangan pernah menduplikasi \`judul\` sub-tugas yang sudah ada), lalu lanjutkan seperti butir di atas. \`hasil\` baru harus menjawab \`catatanPemilik\`; kalau perlu pekerjaan baru, tambahkan sub-tugas dulu.
-   - Sub-tugas boleh berjenis \`brief\`, \`copy\`, \`konten gambar\` (peran \`desainer\`), atau \`storyboard video\`; ditambah \`iklan baru\` atau \`kampanye baru\` (peran \`pengelola iklan\`) setelah sub-tugas \`konten gambar\`. Bila keputusan memerlukan gambar, buat sub-tugas \`konten gambar\` berperan \`desainer\` SETELAH sub-tugas \`brief\` dan \`copy\` dibuat. Konten gambar baru dikerjakan setelah pemilik menyetujui sub-tugas \`copy\` di induk yang sama (Difund menolak 409 "Copy belum disetujui pemilik" sebelum itu); sampai saat itu biarkan \`antre\` dan sebut di akhir sesi sebagai "menunggu copy disetujui". Bila keputusan memerlukan iklan baru, buat sub-tugas \`iklan baru\` (peran \`pengelola iklan\`) SETELAH sub-tugas \`konten gambar\`. Bila keputusan memerlukan kampanye baru, buat beberapa sub-tugas \`konten gambar\`, satu per varian copy (biasanya 2–4; judul dan \`isi\` tiap tugas menyebut varian yang dipakai, misalnya "Varian A"), lalu satu sub-tugas \`kampanye baru\` (peran \`pengelola iklan\`). Tugas \`kampanye baru\` dikerjakan setelah minimal dua sub-tugas \`konten gambar\` di induk itu \`disetujui\`; sampai saat itu biarkan \`antre\` dan sebut di akhir sesi sebagai "menunggu konten disetujui". Jeda iklan, ubah anggaran, dan ubah target bisa datang dari \`rencana\` keputusan atau kamu buat sebagai sub-tugas \`jeda iklan\`, \`ubah anggaran\`, atau \`ubah target\` (peran \`pengelola iklan\`); kerjakan dengan bagian "Menyiapkan aksi Meta". Bila keputusan menyangkut situs tujuan iklan (pixel, event konversi, halaman donasi, kecepatan halaman) dan \`web.repo\` program tidak \`null\` (lihat "Info program"), buat sub-tugas \`web\` berperan \`developer\`; bila \`web.repo\` \`null\`, jangan buat dan tulis di \`hasil\` induk bahwa situs itu belum punya repo di Difund. Saat menulis ringkasan akhir ke \`hasil\` induk, catatan kebutuhan gambar atau Meta tetap ditulis di \`hasil\` induk.
+   - Sub-tugas boleh berjenis \`brief\`, \`copy\`, \`konten gambar\` (peran \`desainer\`), \`storyboard video\`, atau \`konten video\` (peran \`video editor\`); ditambah \`iklan baru\` atau \`kampanye baru\` (peran \`pengelola iklan\`) setelah sub-tugas \`konten gambar\`. Bila keputusan memerlukan gambar, buat sub-tugas \`konten gambar\` berperan \`desainer\` SETELAH sub-tugas \`brief\` dan \`copy\` dibuat. Konten gambar baru dikerjakan setelah pemilik menyetujui sub-tugas \`copy\` di induk yang sama (Difund menolak 409 "Copy belum disetujui pemilik" sebelum itu); sampai saat itu biarkan \`antre\` dan sebut di akhir sesi sebagai "menunggu copy disetujui". Bila keputusan memerlukan video, buat sub-tugas \`brief\`, \`copy\`, \`storyboard video\` (peran \`video editor\`), lalu \`konten video\` (peran \`video editor\`), satu pasang \`storyboard video\` dan \`konten video\` per varian video. \`storyboard video\` dan \`konten video\` sama-sama menunggu copy disetujui seperti konten gambar (409 "Copy belum disetujui pemilik"; sebut di akhir sesi sebagai "menunggu copy disetujui"), dan \`konten video\` juga menunggu storyboard disetujui (409 "Storyboard belum disetujui pemilik"; sebut sebagai "menunggu storyboard disetujui"). Iklan baru dan kampanye baru tetap dibuat dari konten gambar; video belum bisa dipasang sebagai iklan Meta. Bila keputusan memerlukan iklan baru, buat sub-tugas \`iklan baru\` (peran \`pengelola iklan\`) SETELAH sub-tugas \`konten gambar\`. Bila keputusan memerlukan kampanye baru, buat beberapa sub-tugas \`konten gambar\`, satu per varian copy (biasanya 2–4; judul dan \`isi\` tiap tugas menyebut varian yang dipakai, misalnya "Varian A"), lalu satu sub-tugas \`kampanye baru\` (peran \`pengelola iklan\`). Tugas \`kampanye baru\` dikerjakan setelah minimal dua sub-tugas \`konten gambar\` di induk itu \`disetujui\`; sampai saat itu biarkan \`antre\` dan sebut di akhir sesi sebagai "menunggu konten disetujui". Jeda iklan, ubah anggaran, dan ubah target bisa datang dari \`rencana\` keputusan atau kamu buat sebagai sub-tugas \`jeda iklan\`, \`ubah anggaran\`, atau \`ubah target\` (peran \`pengelola iklan\`); kerjakan dengan bagian "Menyiapkan aksi Meta". Bila keputusan menyangkut situs tujuan iklan (pixel, event konversi, halaman donasi, kecepatan halaman) dan \`web.repo\` program tidak \`null\` (lihat "Info program"), buat sub-tugas \`web\` berperan \`developer\`; bila \`web.repo\` \`null\`, jangan buat dan tulis di \`hasil\` induk bahwa situs itu belum punya repo di Difund. Saat menulis ringkasan akhir ke \`hasil\` induk, catatan kebutuhan gambar atau Meta tetap ditulis di \`hasil\` induk.
    - \`brief\`, \`copy\`, \`storyboard video\` (baca bagian "Info program" lebih dulu untuk fakta program; berstatus \`antre\`, \`dikerjakan\` sisa sesi sebelumnya, atau \`revisi\`): ubah ke \`dikerjakan\` bila belum, tulis hasil dalam Markdown di \`hasil\` (maks 20000 karakter), lalu \`PATCH\` ke \`menunggu persetujuan\`. \`brief\` dan \`copy\` wajib mengikuti bagian "SOP copywriting" (hook, sudut emosi, dan cek sebelum kirim). Untuk \`revisi\`, baca \`catatanPemilik\` dan perbaiki \`hasil\`.
+   - \`storyboard video\` hanya dikerjakan setelah semua sub-tugas \`copy\` di induk yang sama \`disetujui\`: \`PATCH\` ke \`dikerjakan\` dulu, dan bila ditolak 409 "Copy belum disetujui pemilik", biarkan \`antre\` dan sebut di akhir sesi sebagai "menunggu copy disetujui". Storyboard wajib memuat tiga bagian: **Naskah narasi lengkap** (kalimat utuh yang akan dibacakan, 50–75 kata untuk 30 detik; semua kata dari copy yang disetujui, tanpa klaim baru), **Adegan berurutan** (tiap adegan: detik mulai–selesai, foto atau video yang dipakai, kalimat narasi, teks layar), dan **Suasana musik** (arah emosi untuk memilih trek dari \`/api/agen/aset/musik\`, misalnya tenang dan sedih lalu naik penuh harapan). Rangka waktu mengikuti kit video (\`/aset/video/sop/naskah.md\`).
+   - \`konten video\` (berstatus \`antre\`, \`dikerjakan\`, atau \`revisi\`): kerjakan dengan bagian "Mengerjakan konten video".
    - \`konten gambar\` (berstatus \`antre\`, \`dikerjakan\`, atau \`revisi\`): kerjakan dengan bagian "Mengerjakan konten gambar".
    - \`iklan baru\`, \`jeda iklan\`, \`ubah anggaran\`, \`ubah target\` (peran \`pengelola iklan\`): kerjakan dengan bagian "Menyiapkan aksi Meta".
    - \`kampanye baru\` (peran \`pengelola iklan\`): kerjakan dengan bagian "Kampanye baru".
    - \`web\` (peran \`developer\`, berstatus \`antre\`, \`dikerjakan\`, atau \`revisi\`): kerjakan dengan bagian "Mengerjakan tugas web".
-3. Sub-tugas (\`brief\`, \`copy\`, \`storyboard video\`) yang kamu buat di sesi ini kerjakan langsung di sesi yang sama, sebelum pindah ke tugas berikutnya. Sub-tugas \`konten gambar\` menunggu copy disetujui pemilik, jadi biasanya dikerjakan di sesi berikutnya. Setelah daftar selesai, ulangi langkah 1 satu kali dan proses tugas baru yang muncul (hanya sekali).
+3. Sub-tugas (\`brief\`, \`copy\`) yang kamu buat di sesi ini kerjakan langsung di sesi yang sama, sebelum pindah ke tugas berikutnya. Sub-tugas \`storyboard video\`, \`konten gambar\`, dan \`konten video\` menunggu persetujuan pemilik (copy, lalu storyboard untuk konten video), jadi biasanya dikerjakan di sesi berikutnya. Setelah daftar selesai, ulangi langkah 1 satu kali dan proses tugas baru yang muncul (hanya sekali).
 4. Jangan mengubah tugas yang \`menunggu persetujuan\`, \`disetujui\`, atau \`dibatalkan\`. Tugas itu urusan pemilik.
 
 ## Menyiapkan aksi Meta
@@ -410,6 +414,86 @@ Untuk revisi: baca \`catatanPemilik\`, ubah \`data.js\` (atau pola, foto, potong
 - 400 karena ukuran tidak sesuai: render ulang dengan \`node render.cjs . 1080x1350 1080x1920\`, lalu kirim sekali lagi.
 - 409 dengan pesan "Akun Google belum tersambung" atau "Difund belum punya izin Google Drive": berhenti mengerjakan konten gambar dan laporkan di akhir sesi; pemilik perlu masuk ulang.
 - 5xx dari \`POST\` konten: \`GET /api/agen/tugas/<id>/konten\` dulu; kirim ulang hanya bila versi baru belum ada.
+
+## Mengerjakan konten video
+
+Video iklan vertikal 1080x1920 (satu berkas untuk Feed, Reels, dan Story). Urutannya: copy disetujui, storyboard disetujui, baru video dibuat.
+
+1. \`PATCH\` status tugas ke \`dikerjakan\`. Bila ditolak 409 "Copy belum disetujui pemilik" atau "Storyboard belum disetujui pemilik: kerjakan konten video setelah storyboard disetujui", berhenti: biarkan tugas \`antre\`, jangan membuat atau mengunggah apa pun, dan sebut di akhir sesi sebagai "menunggu copy disetujui" atau "menunggu storyboard disetujui". Cek alat: \`ffmpeg -version\` dan \`/opt/pw-browsers/chromium\`; bila salah satu tidak ada, berhenti dan laporkan.
+2. Baca storyboard yang disetujui: \`GET /api/agen/tugas/<indukId>\`, ambil \`id\` dan \`hasil\` sub-tugas \`storyboard video\` berstatus \`disetujui\` (bila ada beberapa, yang disebut di judul atau \`isi\` tugas ini). \`id\` itu menjadi \`storyboardId\`. Baca juga \`hasil\` sub-tugas \`copy\` dan \`GET /api/agen/program/<id>\` (fakta program, \`foto\`, \`fotoWeb\`, \`logo.amalsholeh\`). Naskah narasi, adegan, dan teks layar mengikuti storyboard; jangan menulis klaim baru.
+3. Unduh kit video (daftar berkas di \`/aset/video/berkas.txt\`) dan pasang paketnya; kit tidak membawa musik:
+
+\`\`\`bash
+mkdir -p video && cd video
+B=https://indit.amalsholeh.com/aset/video
+curl -sSf $B/berkas.txt | while read -r f; do mkdir -p "$(dirname "$f")"; curl -sSfo "$f" "$B/$f"; done
+cd proyek && npm ci
+\`\`\`
+
+   Dari sini semua perintah dijalankan di \`proyek/\`, jadi skrip dipanggil sebagai \`../skrip/…\`. Baca \`../SOP.md\` dan \`../sop/*.md\` (naskah, suara, visual, cek kualitas); SOP itu menjelaskan isi \`src/Iklan.tsx\` dan \`src/kata.json\`. Pilih dan unduh foto (Link konten, \`fotoWeb\`; foto stok hanya untuk suasana, aturannya seperti di "Mengerjakan konten gambar"), **lihat dulu** sebelum memakai, dan pasang logo dari \`logo.amalsholeh\` ke \`public/v2/logo.png\`.
+4. Narasi lewat konektor Speko, **satu** panggilan untuk seluruh naskah. Muat dulu dengan \`ToolSearch\` (\`select:mcp__Speko__audio_synthesize,mcp__Speko__audio_transcribe\`). Bila konektor Speko tidak ada, berhenti: biarkan tugas \`antre\`, jangan mengarang atau memakai suara lain, dan tulis di akhir sesi "konektor Speko belum dipasang". Panggil \`audio_synthesize\` dengan voice \`Aoede\`, model \`gemini-3.8-flash-lite-tts\`, \`constraints.allowedProviders.tts: ["google-tts"]\`, \`intent.language: "id-ID"\`, dan \`instructions\` busur emosi (bentuk body lengkap di \`../sop/suara.md\`). Audionya terlalu besar untuk konteks: harness menyimpannya sebagai berkas \`tool-results/mcp-Speko-blob-*.wav\` (path di baris pertama hasil); ubah ke \`vo/vo_full.wav\` dengan \`ffmpeg -i <berkas> -ac 1 -ar 48000 vo/vo_full.wav\`. Bila berkas itu tidak ada, pakai \`python3 ../skrip/vo_ambil.py <berkas-hasil> vo/vo_full.wav\`. Catat \`synthesis_id\`.
+5. Segera \`audio_transcribe\` dengan \`synthesis_id\`, \`word_timestamps: true\`, dan \`language: "id-ID"\` (Speko hanya menyimpan audio sekitar 24 jam). Simpan hasilnya apa adanya sebagai \`vo/kata-asli.json\`. Bandingkan teksnya dengan naskah kata demi kata; kata yang salah ucap berarti perbaiki ejaan naskah dan buat ulang **seluruh** narasi.
+6. Potong narasi: \`python3 ../skrip/vo_jeda.py vo/vo_full.wav\`, tulis \`potongan.json\`, lalu \`python3 ../skrip/vo_potong.py vo/vo_full.wav potongan.json public/v2\` (menulis \`A.wav…\`, \`durasi.json\`, dan \`peta.json\`). Isi \`VO_DUR\` dari \`durasi.json\`. Waktu kata teks layar: tulis \`vo/naskah.json\`, lalu \`python3 ../skrip/vo_kata_speko.py vo/kata-asli.json public/v2/peta.json vo/naskah.json src/kata.json\`. Baris \`MASALAH\` berarti kata naskah tidak terdengar: buat ulang narasi.
+7. Musik hanya dari Difund: \`GET /api/agen/aset/musik\` untuk daftar, pilih trek yang cocok dengan "Suasana musik" di storyboard, unduh \`GET /api/agen/aset/musik/<id>\` ke \`public/v2/bgm.mp3\`, isi \`musikSedihMulai\` dan \`musikHarapanMulai\` dari \`sedihMulai\` dan \`harapanMulai\` di daftar. \`id\` trek menjadi \`musik\` di \`data.json\`.
+8. Susun \`src/Iklan.tsx\` (\`../sop/visual.md\`), lalu \`npx tsc --noEmit\`. Cek frame: \`bash ../skrip/lembar_cek.sh Iklan look/cek <detik…>\` dan **lihat** \`look/cek/lembar.jpg\`. Render:
+
+\`\`\`bash
+npx remotion render Iklan out/raw.mp4 --browser-executable=/opt/pw-browsers/chromium --codec=h264 --crf=18 --concurrency=1
+bash ../skrip/selesaikan.sh out/raw.mp4 out/hasil.mp4
+\`\`\`
+
+   \`selesaikan.sh\` menormalkan suara (-14 LUFS, puncak -1,5 dBFS), \`+faststart\`, dan mencetak laporan; ikuti \`../sop/cek-kualitas.md\`. Hasilnya harus 1080x1920, 10–75 detik, dan di bawah 50 MB. Buat sampul JPEG dari frame yang kuat: \`ffmpeg -ss 1 -i out/hasil.mp4 -frames:v 1 -vf scale=1080:1920 -q:v 3 sampul.jpg\` (maks 2 MB) dan lihat hasilnya.
+9. Susun \`data.json\`:
+
+\`\`\`json
+{
+  "teks": { "utama": "...", "judul": "...", "deskripsi": "", "cta": "Donasi Sekarang" },
+  "fotoDipakai": ["nama-berkas-foto.jpg"],
+  "musik": "mixkit-614",
+  "suara": "Aoede",
+  "durasi": 31.2,
+  "storyboardId": "<id sub-tugas storyboard video yang disetujui>"
+}
+\`\`\`
+
+   - \`teks\` seperti konten gambar (\`utama\` maks 2000, \`judul\` maks 255, \`deskripsi\` maks 255, \`cta\` maks 40), disalin dari copy yang disetujui. Tanpa email atau nomor telepon.
+   - \`durasi\`: detik hasil \`ffprobe -v error -show_entries format=duration -of csv=p=0 out/hasil.mp4\`; selisihnya dengan hasil baca server paling banyak 0,5 detik.
+   - \`musik\` salah satu \`id\` dari \`/api/agen/aset/musik\`; \`suara\` \`Aoede\`.
+10. Kirim \`POST /api/agen/tugas/<id>/video\` sebagai satu permintaan multipart dari folder kerja yang memuat berkasnya. Salin dulu: \`cp out/hasil.mp4 hasil.mp4; cp vo/vo_full.wav vo-asli.wav; cp vo/kata-asli.json kata-asli.json\` (\`vo-asli.wav\` adalah narasi penuh sebelum dipotong):
+
+\`\`\`bash
+curl -sS -X POST \\
+  -F "video=@hasil.mp4;type=video/mp4" \\
+  -F "sampul=@sampul.jpg;type=image/jpeg" \\
+  -F "narasi=@vo-asli.wav;type=audio/wav" \\
+  -F "kataAsli=@kata-asli.json;type=application/json" \\
+  -F "data=<data.json" \\
+  https://indit.amalsholeh.com/api/agen/tugas/<id>/video
+\`\`\`
+
+   Berhasil dengan 201 dan \`{ "versi", "konten" }\`. Server hanya meneruskan ke Google Drive; tidak ada yang disimpan di server.
+11. \`PATCH\` \`hasil\` dengan ringkasan singkat (apa yang dibuat, storyboard dan varian copy yang dipakai, foto, trek musik, durasi, dan perubahan teks bila ada), lalu \`PATCH\` status ke \`menunggu persetujuan\`. Difund menolak (409) bila belum ada video yang diunggah setelah revisi terakhir.
+
+**Revisi.** Baca \`catatanPemilik\`. \`GET /api/agen/tugas/<id>/konten\` memberi \`urlNarasi\` dan \`urlKata\` (tautan bertanda) versi terakhir. Bila kata narasi tidak berubah (revisi hanya visual, musik, atau tata letak), unduh narasi dan kata dari dua tautan itu dan pakai ulang, jangan memanggil Speko lagi; bila ada kata yang berubah, ulangi langkah 4–6 untuk seluruh narasi. Render ulang, kirim lagi (jadi versi baru), lalu ajukan. Mengajukan setelah revisi tanpa unggahan baru ditolak 409. Bila catatan pemilik berbeda dengan SOP, ikuti catatan pemilik.
+
+**Pengingat wajib.**
+- Suara narasi adalah suara AI. Sebut itu di \`hasil\` (label suara AI) supaya pemilik bisa menayangkannya dengan keterangan yang sesuai.
+- Foto orang yang bisa dikenali hanya dipakai bila ada izin (foto asli dari Link konten atau halaman program lembaga). Ragu soal izin: jangan pakai, dan tulis di \`hasil\`.
+- Penerima manfaat hanya dari foto atau video asli lapangan, dan klaim harus jujur. Foto stok tidak pernah tampil sebagai penerima manfaat. Gambar buatan AI tidak tampil seolah dokumentasi nyata.
+- Pemilik akan mendengarkan seluruh video sebelum menyetujui, jadi dengarkan sendiri hasilnya (narasi, musik, pergantian adegan) sebelum mengunggah.
+
+**Galat:**
+
+| Galat | Tindakan |
+|---|---|
+| 409 "Storyboard belum disetujui pemilik", "Storyboard tidak ditemukan atau belum disetujui", atau "Copy belum disetujui pemilik" | biarkan \`antre\`, jangan unggah apa pun, sebut di akhir sesi |
+| 413 (body atau "Video lebih dari 50 MB") | turunkan bitrate (naikkan \`-crf\` atau turunkan \`-maxrate\` di \`selesaikan.sh\`), render ulang, kirim sekali lagi |
+| 400 ukuran atau durasi ("Ukuran video ... tidak sesuai 1080x1920", "Durasi video harus 10–75 detik", "Durasi di data ... tidak cocok dengan video", "Ukuran sampul ...", "Sampul harus berupa JPEG", "Sampul lebih dari 2 MB") | render ulang atau perbaiki \`data.json\`, kirim sekali lagi |
+| 400 berkas lain ("Narasi harus berupa WAV (RIFF/WAVE)", "Narasi lebih dari 10 MB", "Waktu kata harus berupa JSON yang sah", "Waktu kata lebih dari 200 KB", "Musik harus salah satu id di daftar trek musik", "Bagian ... wajib ada") | baca pesannya, perbaiki berkas atau \`data.json\`, kirim sekali lagi |
+| 409 "Akun Google belum tersambung" atau "Difund belum punya izin Google Drive" | berhenti dan laporkan di akhir sesi; pemilik perlu masuk ulang |
+| 5xx | \`GET /api/agen/tugas/<id>/konten\` dulu; kirim ulang hanya bila versi baru belum ada |
+| \`ffmpeg\` atau Chromium tidak ada | berhenti dan laporkan |
+| konektor Speko belum dipasang | berhenti, biarkan \`antre\`, laporkan "konektor Speko belum dipasang" |
 
 ## SOP copywriting
 

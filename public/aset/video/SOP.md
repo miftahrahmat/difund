@@ -56,11 +56,11 @@ perintah dijalankan dari `proyek/`, jadi skrip dipanggil sebagai `../skrip/…`.
    ```
 
 3. Ikuti storyboard yang sudah disetujui (naskah, adegan, suasana musik). Pilih dan unduh foto,
-   lalu lihat dulu (`skrip/lembar_foto.py`, `skrip/crop_vertikal.py`).
+   lalu lihat dulu (`../skrip/lembar_foto.py`, `../skrip/crop_vertikal.py`).
 4. Narasi: satu panggilan Speko untuk seluruh naskah, lalu `audio_transcribe` dengan
-   `synthesis_id` dan waktu per kata. Potong dengan `skrip/vo_jeda.py` dan `skrip/vo_potong.py`.
+   `synthesis_id` dan waktu per kata. Potong dengan `../skrip/vo_jeda.py` dan `../skrip/vo_potong.py`.
    Waktu kata untuk `src/kata.json` diambil dari transkripsi Speko dengan
-   `skrip/vo_kata_speko.py` lewat `peta.json` tulisan `vo_potong.py` (Whisper tidak tersedia di
+   `../skrip/vo_kata_speko.py` lewat `peta.json` tulisan `vo_potong.py` (Whisper tidak tersedia di
    lingkungan agen): `sop/suara.md` langkah 4–7.
 5. Musik hanya dari Difund: daftar trek di `GET /api/agen/aset/musik`, unduh ke
    `public/v2/bgm.mp3` dari `GET /api/agen/aset/musik/<id>`; titik bagian sedih/harapan ada di

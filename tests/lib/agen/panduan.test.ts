@@ -120,7 +120,7 @@ describe("PANDUAN", () => {
     expect(PANDUAN).toContain("status=antre,dikerjakan,revisi");
   });
   it("jenis sub-tugas diizinkan dan contohnya patuh", () => {
-    expect(PANDUAN).toContain("Sub-tugas boleh berjenis `brief`, `copy`, `konten gambar` (peran `desainer`), atau `storyboard video`");
+    expect(PANDUAN).toContain("Sub-tugas boleh berjenis `brief`, `copy`, `konten gambar` (peran `desainer`), `storyboard video`, atau `konten video` (peran `video editor`)");
     const c = blokJson("## Contoh body sub-tugas");
     expect(["brief", "copy", "storyboard video"]).toContain(c.jenis);
   });
@@ -359,5 +359,72 @@ describe("PANDUAN", () => {
     expect(m).toContain("`transaksi7` 0 tidak pernah membatalkan");
     expect(m).toContain("piksel mungkin menghitung pembelian yang belum dibayar, atau data transaksi belum diperbarui");
     expect(m).toContain("jangan ubah apa pun langsung dan jangan kirim usulan untuk program itu");
+  });
+
+  it("storyboard video menunggu copy disetujui dan tidak lagi dikerjakan di sesi yang sama", () => {
+    expect(PANDUAN).toContain("Sub-tugas `storyboard video`, `konten gambar`, dan `konten video` menunggu persetujuan pemilik");
+    expect(PANDUAN).toContain("menunggu storyboard disetujui");
+    expect(PANDUAN).not.toContain("Sub-tugas (`brief`, `copy`, `storyboard video`) yang kamu buat");
+    expect(PANDUAN).toContain("Storyboard wajib memuat");
+    for (const isi of ["Naskah narasi lengkap", "Adegan berurutan", "Suasana musik"]) {
+      expect(PANDUAN).toContain(isi);
+    }
+  });
+  it("memuat bagian Mengerjakan konten video dengan rute, kit, musik, render, dan galat", () => {
+    const b = bagian("## Mengerjakan konten video");
+    for (const s of [
+      "POST /api/agen/tugas/<id>/video",
+      "/aset/video/berkas.txt",
+      "/api/agen/aset/musik",
+      "--browser-executable=/opt/pw-browsers/chromium",
+      "--concurrency=1",
+      "Storyboard belum disetujui pemilik",
+      "menunggu storyboard disetujui",
+      "konektor Speko belum dipasang",
+      "npm ci",
+      "audio_synthesize",
+      "Aoede",
+      "gemini-3.8-flash-lite-tts",
+      "google-tts",
+      "id-ID",
+      "tool-results/mcp-Speko-blob-*.wav",
+      "vo_ambil.py",
+      "audio_transcribe",
+      "word_timestamps",
+      "vo_potong.py",
+      "vo_kata_speko.py",
+      "selesaikan.sh",
+      "lembar_cek.sh",
+      "video=@hasil.mp4;type=video/mp4",
+      "sampul=@sampul.jpg;type=image/jpeg",
+      "narasi=@vo-asli.wav;type=audio/wav",
+      "kataAsli=@kata-asli.json;type=application/json",
+      "data=<data.json",
+      "urlNarasi",
+      "urlKata",
+      "label suara AI",
+      "izin",
+      "mendengarkan seluruh video",
+    ]) {
+      expect(b).toContain(s);
+    }
+  });
+  it("galat unggah video memakai pesan asli server", () => {
+    const b = bagian("## Mengerjakan konten video");
+    for (const s of [
+      "Video lebih dari 50 MB",
+      "Storyboard tidak ditemukan atau belum disetujui",
+      "Copy belum disetujui pemilik",
+      "Akun Google belum tersambung",
+      "Ukuran video",
+      "Durasi di data",
+      "Musik harus salah satu id di daftar trek musik",
+      "Narasi harus berupa WAV",
+    ]) {
+      expect(b).toContain(s);
+    }
+  });
+  it("iklan baru dan kampanye baru tetap dari konten gambar", () => {
+    expect(PANDUAN).toContain("Iklan baru dan kampanye baru tetap dibuat dari konten gambar");
   });
 });
