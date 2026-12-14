@@ -152,12 +152,17 @@ async function revisiTerakhir(r: Repos, id: string): Promise<string> {
     .reduce((m, x) => (x.waktu > m ? x.waktu : m), "");
 }
 
-/** Pengajuan butuh minimal satu konten yang diunggah setelah revisi terakhir (atau kapan saja bila belum pernah direvisi). */
-async function pastikanKontenSudahDiunggah(r: Repos, id: string): Promise<void> {
-  const [konten, terakhir] = await Promise.all([r.konten.list({ tugasId: id }), revisiTerakhir(r, id)]);
+/**
+ * Pengajuan butuh minimal satu konten yang diunggah setelah revisi terakhir (atau kapan saja bila belum pernah direvisi).
+ * Pesannya menunjuk rute unggah yang sesuai jenis tugas.
+ */
+async function pastikanKontenSudahDiunggah(r: Repos, t: Pick<Tugas, "id" | "jenis">): Promise<void> {
+  const [konten, terakhir] = await Promise.all([r.konten.list({ tugasId: t.id }), revisiTerakhir(r, t.id)]);
   if (!konten.some((k) => k.dibuat > terakhir)) {
     throw new AlurTidakBoleh(
-      `Unggah konten dulu lewat POST /api/agen/tugas/${id}/konten sebelum mengajukan persetujuan`,
+      t.jenis === "konten video"
+        ? `Unggah video dulu lewat POST /api/agen/tugas/${t.id}/video sebelum mengajukan persetujuan`
+        : `Unggah konten dulu lewat POST /api/agen/tugas/${t.id}/konten sebelum mengajukan persetujuan`,
     );
   }
 }
@@ -227,7 +232,7 @@ export async function ubahTugasAgen(
     await pastikanStoryboardDisetujui(r, cur);
   }
   if ((cur.jenis === "konten gambar" || cur.jenis === "konten video") && patch.status === "menunggu persetujuan") {
-    await pastikanKontenSudahDiunggah(r, id);
+    await pastikanKontenSudahDiunggah(r, cur);
   }
   if (jenisMeta(cur.jenis) && patch.status === "menunggu persetujuan") {
     await pastikanAksiSudahDikirim(r, id);

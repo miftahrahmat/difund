@@ -528,7 +528,7 @@ describe("konten video: gerbang copy dan storyboard", () => {
     await mk("storyboard video", "disetujui");
     const kv = await mk("konten video", "dikerjakan");
     await expect(ubahTugasAgen(r, kv.id, { status: "menunggu persetujuan" })).rejects.toThrow(
-      `Unggah konten dulu lewat POST /api/agen/tugas/${kv.id}/konten sebelum mengajukan persetujuan`,
+      `Unggah video dulu lewat POST /api/agen/tugas/${kv.id}/video sebelum mengajukan persetujuan`,
     );
     await r.riwayat.append([{ waktu: "2026-12-05T00:00:00.000Z", objek: "tugas", objekId: kv.id, dari: "menunggu persetujuan", ke: "revisi", pelaku: "pemilik", catatan: "x" }]);
     await r.konten.appendMany([kontenPada(kv.id, "2026-12-06T00:00:00.000Z")]);
@@ -539,7 +539,9 @@ describe("konten video: gerbang copy dan storyboard", () => {
     const kv = await mk("konten video", "dikerjakan");
     await r.konten.appendMany([kontenPada(kv.id, "2026-12-01T00:00:00.000Z")]);
     await r.riwayat.append([{ waktu: "2026-12-05T00:00:00.000Z", objek: "tugas", objekId: kv.id, dari: "menunggu persetujuan", ke: "revisi", pelaku: "pemilik", catatan: "x" }]);
-    await expect(ubahTugasAgen(r, kv.id, { status: "menunggu persetujuan" })).rejects.toThrow("Unggah konten dulu");
+    await expect(ubahTugasAgen(r, kv.id, { status: "menunggu persetujuan" })).rejects.toThrow(
+      `Unggah video dulu lewat POST /api/agen/tugas/${kv.id}/video sebelum mengajukan persetujuan`,
+    );
   });
 
   describe("pastikanStoryboardDisetujui", () => {
