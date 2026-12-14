@@ -17,7 +17,7 @@ Semua butir harus lulus. Kalau ada yang gagal, perbaiki, render ulang, cek ulang
 
 ## Suara
 
-- [ ] Loudness total -14 ± 1 LUFS, puncak ≤ -1 dBFS.
+- [ ] Loudness total -14 ± 1 LUFS, puncak ≤ -1,5 dBFS (loudnorm memakai -2 untuk ruang encode AAC).
 - [ ] Loudness per rentang (narasi, jeda musik, penutup) selisihnya ≤ 3 LU. Bagian yang jauh
       lebih keras biasanya tanda suara terputar dua kali.
 - [ ] Transkripsi narasi sama dengan naskah.

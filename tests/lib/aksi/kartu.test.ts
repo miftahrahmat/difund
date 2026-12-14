@@ -89,7 +89,7 @@ beforeEach(async () => {
   kontenTugasId = kt.id;
   const baris = (versi: number, teks: string) => ({
     id: `knt_${versi}`, tugasId: kt.id, versi, ukuran: "1080x1080" as const, driveFileId: `f${versi}`, namaFile: `v${versi}.png`,
-    tautanDesain: "", fotoDipakai: [], teksUtama: teks, judul: "j", deskripsi: "", cta: "c", dibuat: "2026-12-10T00:00:00.000Z",
+    tautanDesain: "", fotoDipakai: [], teksUtama: teks, judul: "j", deskripsi: "", cta: "c", media: "gambar" as const, sampulFileId: "", narasiFileId: "", kataFileId: "", storyboardId: "", durasi: 0, musik: "", suara: "", dibuat: "2026-12-10T00:00:00.000Z",
   });
   await d.konten.appendMany([baris(1, "teks v1"), baris(2, "teks v2")]);
 });

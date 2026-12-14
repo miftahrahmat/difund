@@ -2,7 +2,7 @@ import { z } from "zod";
 import { memuatDataPribadi } from "../laporan/schema";
 import { JENIS_TUGAS, PERAN } from "./types";
 
-export const MAKS_SUB_TUGAS = 10;
+export const MAKS_SUB_TUGAS = 16;
 
 const PESAN_PRIBADI = "Isi tidak boleh memuat email atau nomor telepon";
 

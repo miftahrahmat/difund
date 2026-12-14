@@ -16,6 +16,9 @@ export interface DriveGateway {
   unduh(fileId: string): Promise<{ data: Buffer; mimeType: string; nama: string }>;
   /** Hanya JPEG, PNG, dan WebP, bukan yang di tempat sampah, terbaru dulu. */
   daftarGambar(folderId: string, maks: number): Promise<BerkasDrive[]>;
+  metaBerkas(fileId: string): Promise<{ nama: string; mimeType: string; ukuran: number }>;
+  /** Isi berkas sebagai aliran; `rentang` inklusif di kedua ujung (seperti header Range). */
+  aliranBerkas(fileId: string, rentang?: { awal: number; akhir: number }): Promise<ReadableStream<Uint8Array>>;
 }
 
 export class IzinDriveKurang extends GoogleNotConnectedError {
@@ -63,9 +66,17 @@ const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
 
 export const MIME_GAMBAR = ["image/jpeg", "image/png", "image/webp"] as const;
 export const MAKS_UNDUH = 10 * 1024 * 1024;
-/** Batas waktu satu panggilan unduh Drive; di bawah umur kunci aksi Meta (120 detik). */
+/** Batas waktu satu panggilan Drive (unduh, meta, awal sesi unggah); di bawah umur kunci aksi Meta (120 detik). */
 export const BATAS_UNDUH_MS = 60_000;
 const SEMUA_DRIVE = { supportsAllDrives: true } as const;
+/** Berkas di atas batas ini diunggah lewat unggah resumable Drive. */
+export const BATAS_UNGGAH_SEDERHANA = 5 * 1024 * 1024;
+/** Batas waktu PUT unggah resumable: minimal 120 detik, atau sekitar 256 KB per detik untuk berkas besar. */
+export function batasWaktuUnggah(bita: number): number {
+  return Math.max(120_000, Math.ceil(bita / 256));
+}
+const URL_UNGGAH_RESUMABLE =
+  "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true";
 
 /** Hanya folder buatan Difund yang dipakai ulang (ditandai appProperties difund=1). */
 export function kueriFolderDifund(nama: string, indukId: string): string {
@@ -108,9 +119,35 @@ export async function createGoogleDriveGateway(): Promise<DriveGateway> {
     },
 
     async unggah({ nama, mimeType, data, indukId }) {
+      if (data.length > BATAS_UNGGAH_SEDERHANA) {
+        // Sesi resumable: metadata dulu, lalu seluruh isi dalam satu PUT ke alamat sesi.
+        const mulai = await auth.request({
+          url: URL_UNGGAH_RESUMABLE,
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json; charset=UTF-8",
+            "X-Upload-Content-Type": mimeType,
+            "X-Upload-Content-Length": String(data.length),
+          },
+          // mimeType di metadata: Drive menyimpan jenis persis yang dikirim, tidak menebak sendiri.
+          data: { name: nama, parents: [indukId], mimeType },
+          timeout: BATAS_UNDUH_MS,
+        });
+        const lokasi = mulai.headers.get("location");
+        if (!lokasi) throw new Error("Google Drive tidak mengembalikan alamat unggah");
+        const res = await auth.request<{ id?: string }>({
+          url: lokasi,
+          method: "PUT",
+          headers: { "Content-Type": mimeType },
+          data,
+          timeout: batasWaktuUnggah(data.length),
+        });
+        if (!res.data.id) throw new Error("Google Drive tidak mengembalikan ID berkas baru");
+        return { id: res.data.id };
+      }
       const { Readable } = await import("node:stream");
       const res = await api.files.create({
-        requestBody: { name: nama, parents: [indukId] },
+        requestBody: { name: nama, parents: [indukId], mimeType },
         media: { mimeType, body: Readable.from(data) },
         fields: "id",
         ...SEMUA_DRIVE,
@@ -138,6 +175,27 @@ export async function createGoogleDriveGateway(): Promise<DriveGateway> {
         mimeType,
         nama: meta.data.name ?? "",
       };
+    },
+
+    async metaBerkas(fileId) {
+      const res = await api.files.get(
+        { fileId, fields: "name,mimeType,size", ...SEMUA_DRIVE },
+        { timeout: BATAS_UNDUH_MS },
+      );
+      return { nama: res.data.name ?? "", mimeType: res.data.mimeType ?? "", ukuran: Number(res.data.size ?? 0) };
+    },
+
+    // Tanpa timeout: timeout gaxios juga memutus aliran yang sedang berjalan, sedangkan video bisa diputar lama.
+    async aliranBerkas(fileId, rentang) {
+      const { Readable } = await import("node:stream");
+      const res = await api.files.get(
+        { fileId, alt: "media", ...SEMUA_DRIVE },
+        {
+          responseType: "stream",
+          ...(rentang ? { headers: { Range: `bytes=${rentang.awal}-${rentang.akhir}` } } : {}),
+        },
+      );
+      return Readable.toWeb(res.data as unknown as InstanceType<typeof Readable>) as ReadableStream<Uint8Array>;
     },
 
     async daftarGambar(folderId, maks) {

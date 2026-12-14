@@ -82,7 +82,7 @@ async function buatKontenTugas(status: TugasStatus = "disetujui", programId = "s
   await d.konten.appendMany([
     {
       id: "knt_1", tugasId: t.id, versi: 2, ukuran: "1080x1080", driveFileId: "f", namaFile: "v2-1080x1080-1.png",
-      tautanDesain: "", fotoDipakai: [], teksUtama: "t", judul: "j", deskripsi: "", cta: "c", dibuat: "2026-12-10T00:00:00.000Z",
+      tautanDesain: "", fotoDipakai: [], teksUtama: "t", judul: "j", deskripsi: "", cta: "c", media: "gambar" as const, sampulFileId: "", narasiFileId: "", kataFileId: "", storyboardId: "", durasi: 0, musik: "", suara: "", dibuat: "2026-12-10T00:00:00.000Z",
     },
   ]);
   return t;
@@ -170,7 +170,7 @@ describe("validasiAksi iklan baru", () => {
     await d.konten.appendMany([
       {
         id: "knt_0", tugasId: kontenTugas.id, versi: 1, ukuran: "1080x1080", driveFileId: "f0", namaFile: "v1-1080x1080-1.png",
-        tautanDesain: "", fotoDipakai: [], teksUtama: "t", judul: "j", deskripsi: "", cta: "c", dibuat: "2026-12-09T00:00:00.000Z",
+        tautanDesain: "", fotoDipakai: [], teksUtama: "t", judul: "j", deskripsi: "", cta: "c", media: "gambar" as const, sampulFileId: "", narasiFileId: "", kataFileId: "", storyboardId: "", durasi: 0, musik: "", suara: "", dibuat: "2026-12-09T00:00:00.000Z",
       },
     ]);
     await tolak(

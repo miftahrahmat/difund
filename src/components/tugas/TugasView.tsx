@@ -8,10 +8,11 @@ import { NADA } from "./KeputusanView";
 import { jenisMeta } from "../../lib/aksi/types";
 import { LABEL_PEMANTAUAN, keputusanDariPemantauan, tugasDariPemantauan } from "../../lib/aksi/usulan";
 import type { KartuMetaData } from "../../lib/aksi/kartu";
-import type { VersiPaket } from "../../lib/konten/paket";
+import type { VersiPaket, VersiVideo } from "../../lib/konten/paket";
 import { ErrorBox } from "../ErrorBox";
 import { KartuMeta } from "./KartuMeta";
 import { PaketKonten } from "./PaketKonten";
+import { PaketVideo } from "./PaketVideo";
 import { PersetujuanForm } from "./PersetujuanForm";
 import { labelPelaku, labelStatus } from "./Timeline";
 
@@ -160,6 +161,7 @@ export function TugasDetailView({
   riwayat,
   putaran,
   paket,
+  paketVideo,
   galatPaket,
   briefAsal,
   kartu,
@@ -174,6 +176,8 @@ export function TugasDetailView({
   putaran: string;
   /** Hanya untuk tugas `konten gambar`; undefined = tidak ditampilkan. */
   paket?: VersiPaket[];
+  /** Hanya untuk tugas `konten video`. */
+  paketVideo?: VersiVideo[];
   galatPaket?: string;
   /** Brief untuk tugas `konten gambar`: sub-tugas brief saudara, atau induk. */
   briefAsal?: { judul: string; isi: string } | null;
@@ -249,11 +253,13 @@ export function TugasDetailView({
         </section>
       )}
 
-      {t.jenis === "konten gambar" && (galatPaket ? (
+      {(t.jenis === "konten gambar" || t.jenis === "konten video") && (galatPaket ? (
         <section aria-labelledby="h-paket" className="flex flex-col gap-3">
           <h2 id="h-paket" className="text-lg font-semibold">Paket konten</h2>
           <ErrorBox>{galatPaket}</ErrorBox>
         </section>
+      ) : paketVideo ? (
+        <PaketVideo versi={paketVideo} />
       ) : paket ? (
         <PaketKonten versi={paket} brief={briefAsal ?? null} />
       ) : null)}
@@ -264,6 +270,12 @@ export function TugasDetailView({
           {t.status === "disetujui" || t.status === "dibatalkan" ? (
             <p className="text-sm text-muted">Tugas ini sudah {labelStatusTugas(t.status).toLowerCase()}.</p>
           ) : (
+            <>
+            {t.jenis === "konten video" && t.status === "menunggu persetujuan" && (
+              <p className="mb-3 text-sm font-medium">
+                Video memakai suara AI. Dengarkan sampai habis, dan pastikan izin foto orang yang wajahnya jelas.
+              </p>
+            )}
             <PersetujuanForm
               id={t.id}
               status={t.status}
@@ -271,6 +283,7 @@ export function TugasDetailView({
               tanpaSetujui={jenisMeta(t.jenis)}
               iklanDisiapkan={!!kartu?.aksi?.meta.adId && kartu.aksi.status !== "selesai" && kartu.aksi.status !== "diarsipkan"}
             />
+            </>
           )}
         </div>
       </section>

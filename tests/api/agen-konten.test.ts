@@ -88,7 +88,7 @@ describe("POST /api/agen/tugas/[id]/konten", () => {
 
 describe("GET /api/agen/tugas/[id]/konten", () => {
   it("terbaru dulu dengan url bertanda", async () => {
-    const dasar = { tugasId: "t1", ukuran: "1080x1080" as const, namaFile: "n.png", tautanDesain: "", fotoDipakai: [], teksUtama: "t", judul: "j", deskripsi: "", cta: "c" };
+    const dasar = { tugasId: "t1", ukuran: "1080x1080" as const, namaFile: "n.png", tautanDesain: "", fotoDipakai: [], teksUtama: "t", judul: "j", deskripsi: "", cta: "c", media: "gambar" as const, sampulFileId: "", narasiFileId: "", kataFileId: "", storyboardId: "", durasi: 0, musik: "", suara: "" };
     await konten.appendMany([
       { ...dasar, id: "knt_1", versi: 1, driveFileId: "f1", dibuat: "2026-12-01T00:00:00.000Z" },
       { ...dasar, id: "knt_2", versi: 2, driveFileId: "f2", dibuat: "2026-12-02T00:00:00.000Z" },
@@ -97,5 +97,18 @@ describe("GET /api/agen/tugas/[id]/konten", () => {
     const j = await res.json();
     expect(j.konten.map((k: { id: string }) => k.id)).toEqual(["knt_2", "knt_1"]);
     expect(j.konten[0].url).toMatch(/^http:\/\/difund\.test\/api\/berkas\/f2\?exp=\d+&sig=[0-9a-f]{64}$/);
+  });
+  it("baris video: url video, urlSampul lewat rute gambar, urlNarasi dan urlKata lewat rute video", async () => {
+    const dasar = { tugasId: "t1", ukuran: "1080x1920" as const, namaFile: "v.mp4", tautanDesain: "", fotoDipakai: [], teksUtama: "t", judul: "j", deskripsi: "", cta: "c", storyboardId: "sb", durasi: 30, musik: "m", suara: "s" };
+    await konten.appendMany([
+      { ...dasar, id: "knt_v", versi: 1, driveFileId: "fv", media: "video" as const, sampulFileId: "fs", narasiFileId: "fn", kataFileId: "fk", dibuat: "2026-12-01T00:00:00.000Z" },
+    ]);
+    const j = await (await GET(get(), params("t1"))).json();
+    const k = j.konten[0];
+    expect(k.url).toContain("/api/berkas/video/fv?");
+    expect(k.urlNarasi).toContain("/api/berkas/video/fn?");
+    expect(k.urlKata).toContain("/api/berkas/video/fk?");
+    expect(k.urlSampul).toMatch(/\/api\/berkas\/fs\?/);
+    expect(k.urlSampul).not.toContain("/video/");
   });
 });

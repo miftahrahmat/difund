@@ -7,6 +7,7 @@ export const KONTEN_TAB = "Konten";
 export const KONTEN_HEADER = [
   "id", "tugas_id", "versi", "ukuran", "drive_file_id", "nama_file", "tautan_desain",
   "foto_dipakai", "teks_utama", "judul", "deskripsi", "cta", "dibuat",
+  "media", "sampul_file_id", "narasi_file_id", "kata_file_id", "storyboard_id", "durasi", "musik", "suara",
 ];
 
 const str = (v: CellValue | undefined): string => (v === undefined ? "" : String(v)).trim();
@@ -36,12 +37,21 @@ function parseKonten(row: CellValue[]): Konten | null {
     deskripsi: raw(row[10]),
     cta: raw(row[11]),
     dibuat: str(row[12]),
+    media: str(row[13]) === "video" ? "video" : "gambar",
+    sampulFileId: str(row[14]),
+    narasiFileId: str(row[15]),
+    kataFileId: str(row[16]),
+    storyboardId: str(row[17]),
+    durasi: Number.isFinite(Number(str(row[18]))) ? Number(str(row[18])) : 0,
+    musik: str(row[19]),
+    suara: str(row[20]),
   };
 }
 
 const kontenRow = (k: Konten): CellValue[] => [
   k.id, k.tugasId, k.versi, k.ukuran, k.driveFileId, k.namaFile, k.tautanDesain,
   k.fotoDipakai.join("\n"), k.teksUtama, k.judul, k.deskripsi, k.cta, k.dibuat,
+  k.media, k.sampulFileId, k.narasiFileId, k.kataFileId, k.storyboardId, k.durasi, k.musik, k.suara,
 ];
 
 export class KontenRepo {

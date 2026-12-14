@@ -2,7 +2,11 @@ import { BerkasTidakDitemukan, MAKS_UNDUH, MIME_GAMBAR, type BerkasDrive, type D
 
 type Isi = { meta: BerkasDrive; data: Buffer; induk: string };
 
-export function createFakeDriveGateway() {
+/**
+ * `jenisDrive` meniru Drive yang mencatat jenis lain dari yang dikirim
+ * (mis. WAV tercatat audio/x-wav), untuk menguji rute yang membaca jenis dari Drive.
+ */
+export function createFakeDriveGateway(opsi: { jenisDrive?: Record<string, string> } = {}) {
   const folders = new Map<string, string>(); // "induk/nama" -> id
   const berkas = new Map<string, Isi>();
   let n = 0;
@@ -19,7 +23,7 @@ export function createFakeDriveGateway() {
     async unggah({ nama, mimeType, data, indukId }) {
       const id = `berkas${++n}`;
       berkas.set(id, {
-        meta: { id, nama, mimeType, ukuran: data.length, diubah: new Date(n * 1000).toISOString() },
+        meta: { id, nama, mimeType: opsi.jenisDrive?.[mimeType] ?? mimeType, ukuran: data.length, diubah: new Date(n * 1000).toISOString() },
         data,
         induk: indukId,
       });
@@ -31,6 +35,22 @@ export function createFakeDriveGateway() {
         throw new BerkasTidakDitemukan();
       }
       return { data: b.data, mimeType: b.meta.mimeType, nama: b.meta.nama };
+    },
+    async metaBerkas(fileId) {
+      const b = berkas.get(fileId);
+      if (!b) throw new BerkasTidakDitemukan();
+      return { nama: b.meta.nama, mimeType: b.meta.mimeType, ukuran: b.meta.ukuran };
+    },
+    async aliranBerkas(fileId, rentang) {
+      const b = berkas.get(fileId);
+      if (!b) throw new BerkasTidakDitemukan();
+      const isi = rentang ? b.data.subarray(rentang.awal, rentang.akhir + 1) : b.data;
+      return new ReadableStream<Uint8Array>({
+        start(c) {
+          c.enqueue(new Uint8Array(isi));
+          c.close();
+        },
+      });
     },
     async daftarGambar(folderId, maks) {
       return [...berkas.values()]

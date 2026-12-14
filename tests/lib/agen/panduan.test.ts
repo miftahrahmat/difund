@@ -88,6 +88,10 @@ describe("PANDUAN", () => {
       expect(PANDUAN).toContain(v);
     }
   });
+  it("batas sub-tugas per induk 16", () => {
+    expect(PANDUAN).toContain("maks 16 per induk");
+    expect(PANDUAN).not.toContain("maks 10 per induk");
+  });
   it("developer me-merge pull request hanya setelah tugas web disetujui", () => {
     expect(PANDUAN).toContain("## Merge tugas web yang disetujui");
     expect(PANDUAN).toContain("lalu Merge tugas web yang disetujui, lalu Memantau iklan, lalu Akhir sesi");
@@ -116,7 +120,7 @@ describe("PANDUAN", () => {
     expect(PANDUAN).toContain("status=antre,dikerjakan,revisi");
   });
   it("jenis sub-tugas diizinkan dan contohnya patuh", () => {
-    expect(PANDUAN).toContain("Sub-tugas boleh berjenis `brief`, `copy`, `konten gambar` (peran `desainer`), atau `storyboard video`");
+    expect(PANDUAN).toContain("Sub-tugas boleh berjenis `brief`, `copy`, `konten gambar` (peran `desainer`), `storyboard video`, atau `konten video` (peran `video editor`)");
     const c = blokJson("## Contoh body sub-tugas");
     expect(["brief", "copy", "storyboard video"]).toContain(c.jenis);
   });
@@ -355,5 +359,155 @@ describe("PANDUAN", () => {
     expect(m).toContain("`transaksi7` 0 tidak pernah membatalkan");
     expect(m).toContain("piksel mungkin menghitung pembelian yang belum dibayar, atau data transaksi belum diperbarui");
     expect(m).toContain("jangan ubah apa pun langsung dan jangan kirim usulan untuk program itu");
+  });
+
+  it("storyboard video menunggu copy disetujui dan tidak lagi dikerjakan di sesi yang sama", () => {
+    expect(PANDUAN).toContain("Sub-tugas `storyboard video`, `konten gambar`, dan `konten video` menunggu persetujuan pemilik");
+    expect(PANDUAN).toContain("menunggu storyboard disetujui");
+    expect(PANDUAN).not.toContain("Sub-tugas (`brief`, `copy`, `storyboard video`) yang kamu buat");
+    expect(PANDUAN).toContain("Storyboard wajib memuat enam bagian");
+    expect(PANDUAN).toContain("teks biasa (bukan Markdown)");
+    for (const isi of ["Varian copy yang dipakai", "Naskah narasi lengkap", "Adegan berurutan", "Hook", "CTA penutup", "Suasana musik", "Catatan izin"]) {
+      expect(PANDUAN).toContain(isi);
+    }
+  });
+  it("memuat bagian Mengerjakan konten video dengan rute, kit, musik, render, dan galat", () => {
+    const b = bagian("## Mengerjakan konten video");
+    for (const s of [
+      "POST /api/agen/tugas/<id>/video",
+      "/aset/video/berkas.txt",
+      "/api/agen/aset/musik",
+      "--browser-executable=/opt/pw-browsers/chromium",
+      "--concurrency=1",
+      "Storyboard belum disetujui pemilik",
+      "menunggu storyboard disetujui",
+      "konektor Speko belum dipasang",
+      "npm ci",
+      "audio_synthesize",
+      "Aoede",
+      "gemini-3.8-flash-lite-tts",
+      "google-tts",
+      "id-ID",
+      "mcp-Speko-blob-*.wav",
+      "vo_ambil.py",
+      "audio_transcribe",
+      "word_timestamps",
+      "vo_potong.py",
+      "vo_kata_speko.py",
+      "selesaikan.sh",
+      "lembar_cek.sh",
+      "video=@hasil.mp4;type=video/mp4",
+      "sampul=@sampul.jpg;type=image/jpeg",
+      "narasi=@vo-asli.wav;type=audio/wav",
+      "kataAsli=@kata-asli.json;type=application/json",
+      "data=<data.json",
+      "urlNarasi",
+      "urlKata",
+      "label suara AI",
+      "izin",
+      "mendengarkan seluruh video",
+    ]) {
+      expect(b).toContain(s);
+    }
+  });
+  it("cek alat dan Speko mendahului PATCH dikerjakan", () => {
+    const b = bagian("## Mengerjakan konten video");
+    const langkah1 = b.split("\n2. ")[0];
+    expect(langkah1.indexOf("Cek alat dulu")).toBeGreaterThan(-1);
+    expect(langkah1.indexOf("konektor Speko")).toBeLessThan(langkah1.indexOf("PATCH\` status tugas ke \`dikerjakan"));
+    expect(langkah1.indexOf("ffmpeg -version")).toBeLessThan(langkah1.indexOf("PATCH\` status tugas ke \`dikerjakan"));
+  });
+  it("revisi video berjalan di container baru dan memakai jalur narasi yang benar", () => {
+    const b = bagian("## Mengerjakan konten video");
+    const revisi = b.split("**Revisi.**")[1].split("**Pengingat wajib.**")[0];
+    for (const s of [
+      "container baru",
+      "Kerjakan ulang langkah 1–3",
+      "\`storyboardId\`",
+      "naskah narasi per potongan",
+      "ulangi \`npm ci\`",
+      "paket Python",
+      "buat_efek.py",
+      "simpan \`urlNarasi\` sebagai \`vo/vo_full.wav\`",
+      "\`urlKata\` sebagai \`vo/kata-asli.json\`",
+      'curl -sSfo vo/vo_full.wav "<urlNarasi>"',
+      'curl -sSfo vo/kata-asli.json "<urlKata>"',
+      "langkah 6–11",
+      "perbedaan antara video dan storyboard",
+    ]) {
+      expect(revisi, s).toContain(s);
+    }
+    expect(revisi).not.toContain("kerjakan ulang langkah 6–10");
+  });
+  it("cek alat gagal: tugas antre tetap antre, tugas revisi tetap revisi", () => {
+    const langkah1 = bagian("## Mengerjakan konten video").split("\n2. ")[0];
+    expect(langkah1).toContain("tugas tetap \`antre\` (atau tetap \`revisi\` bila ini sesi revisi)");
+    expect(bagian("## Mengerjakan konten video").split("**Revisi.**")[1]).toContain("tugas tetap \`revisi\`");
+  });
+  it("cek alat memuat python3, ffprobe, ffmpeg, Chromium, dan Speko sebelum PATCH dikerjakan", () => {
+    const langkah1 = bagian("## Mengerjakan konten video").split("\n2. ")[0];
+    const patch = langkah1.indexOf("PATCH\` status tugas ke \`dikerjakan");
+    for (const s of ["python3 --version", "ffprobe -version", "ffmpeg -version", "/opt/pw-browsers/chromium", "konektor Speko"]) {
+      expect(langkah1.indexOf(s), s).toBeGreaterThan(-1);
+      expect(langkah1.indexOf(s), s).toBeLessThan(patch);
+    }
+  });
+  it("langkah 3 memasang paket Python, folder kerja, dan efek sebelum render", () => {
+    const b = bagian("## Mengerjakan konten video");
+    const langkah3 = b.split("\n3. ")[1].split("\n4. ")[0];
+    for (const s of ["npm ci", "pip install soundfile numpy", "mkdir -p vo public/v2", "python3 ../skrip/buat_efek.py public/v2"]) {
+      expect(langkah3, s).toContain(s);
+    }
+    expect(langkah3.indexOf("npm ci")).toBeLessThan(langkah3.indexOf("buat_efek.py"));
+    expect(b.indexOf("buat_efek.py")).toBeLessThan(b.indexOf("npx remotion render"));
+  });
+  it("path blob Speko boleh ada di dalam berkas hasil yang disimpan harness", () => {
+    const langkah4 = bagian("## Mengerjakan konten video").split("\n4. ")[1].split("\n5. ")[0];
+    expect(langkah4).not.toContain("path di baris pertama hasil");
+    expect(langkah4).toContain("mcp-Speko-blob-*.wav");
+    expect(langkah4).toContain("grep -o '[^\"]*mcp-Speko-blob-[^\"]*\\.wav' <berkas.txt>");
+  });
+  it("hasil transkripsi ditulis persis ke vo/kata-asli.json dan dicek", () => {
+    const langkah5 = bagian("## Mengerjakan konten video").split("\n5. ")[1].split("\n6. ")[0];
+    expect(langkah5).not.toContain("Simpan hasilnya apa adanya");
+    for (const s of [
+      "tulis JSON itu persis",
+      "cat > vo/kata-asli.json <<'JSON'",
+      "salin berkas itu",
+      "python3 -c \"import json, sys; sys.path.insert(0, '../skrip'); from vo_kata_speko import cari_words; print(len(cari_words(json.load(open('vo/kata-asli.json'))) or []))\"",
+    ]) {
+      expect(langkah5, s).toContain(s);
+    }
+  });
+  it("target puncak video sama dengan SOP kit", () => {
+    expect(bagian("## Mengerjakan konten video")).toContain("puncak ≤ -1,5 dBFS (loudnorm memakai -2 untuk ruang encode AAC)");
+  });
+  it("galat batas bagian unggahan video adalah 413 dengan pesan bagiannya", () => {
+    const b = bagian("## Mengerjakan konten video");
+    const baris413 = b.split("\n").filter((l) => l.startsWith("| 413"));
+    expect(baris413.join("\n")).toContain("Body terlalu besar");
+    expect(baris413.join("\n")).toContain("Video lebih dari 50 MB");
+    for (const m of ["Sampul lebih dari 2 MB", "Narasi lebih dari 10 MB", "Waktu kata lebih dari 200 KB", "Bagian data lebih dari 100 KB"]) {
+      expect(baris413.join("\n"), m).toContain(m);
+      expect(b.split("\n").filter((l) => l.startsWith("| 400")).join("\n"), m).not.toContain(m);
+    }
+  });
+  it("galat unggah video memakai pesan asli server", () => {
+    const b = bagian("## Mengerjakan konten video");
+    for (const s of [
+      "Video lebih dari 50 MB",
+      "Storyboard tidak ditemukan atau belum disetujui",
+      "Copy belum disetujui pemilik",
+      "Akun Google belum tersambung",
+      "Ukuran video",
+      "Durasi di data",
+      "Musik harus salah satu id di daftar trek musik",
+      "Narasi harus berupa WAV",
+    ]) {
+      expect(b).toContain(s);
+    }
+  });
+  it("iklan baru dan kampanye baru tetap dari konten gambar", () => {
+    expect(PANDUAN).toContain("Iklan baru dan kampanye baru tetap dibuat dari konten gambar");
   });
 });

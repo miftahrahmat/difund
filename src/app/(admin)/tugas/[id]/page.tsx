@@ -3,8 +3,9 @@ import { jenisMeta } from "../../../../lib/aksi/types";
 import { sisaBudgetDari } from "../../../../lib/program/budget";
 import { safeMessage } from "../../../../lib/safeMessage";
 import { createKerjaRepo } from "../../../../lib/tugas/createRepo";
-import { buatTautanBerkas } from "../../../../lib/drive/tautan";
-import { pilihBriefAsal, susunPaket, type VersiPaket } from "../../../../lib/konten/paket";
+import { buatTautanBerkas, buatTautanVideo } from "../../../../lib/drive/tautan";
+import { pilihBriefAsal, susunPaket, susunPaketVideo, type VersiPaket, type VersiVideo } from "../../../../lib/konten/paket";
+import { judulMusik } from "../../../../lib/konten/musik";
 import { putaranBerikutnya } from "../../../../lib/tugas/putaran";
 import { LoadError } from "../../../../components/loadError";
 import { TugasDetailView, TugasTidakAdaView } from "../../../../components/tugas/TugasView";
@@ -25,6 +26,7 @@ export default async function DetailTugas({ params }: { params: Promise<{ id: st
       config.listPrograms(),
     ]);
     let paket: VersiPaket[] | undefined;
+    let paketVideo: VersiVideo[] | undefined;
     let galatPaket: string | undefined;
     let briefAsal: { judul: string; isi: string } | null = induk ? { judul: induk.judul, isi: induk.isi } : null;
     if (t.jenis === "konten gambar") {
@@ -35,6 +37,13 @@ export default async function DetailTugas({ params }: { params: Promise<{ id: st
         ]);
         paket = susunPaket(baris, buatTautanBerkas);
         briefAsal = pilihBriefAsal(induk, saudara);
+      } catch {
+        galatPaket = "Konten tidak bisa dimuat. Muat ulang halaman untuk mencoba lagi.";
+      }
+    }
+    if (t.jenis === "konten video") {
+      try {
+        paketVideo = susunPaketVideo(await konten.list({ tugasId: t.id }), buatTautanVideo, buatTautanBerkas, judulMusik);
       } catch {
         galatPaket = "Konten tidak bisa dimuat. Muat ulang halaman untuk mencoba lagi.";
       }
@@ -64,6 +73,7 @@ export default async function DetailTugas({ params }: { params: Promise<{ id: st
         riwayat={log.filter((r) => r.objek === "tugas")}
         putaran={putaranBerikutnya(new Date())}
         paket={paket}
+        paketVideo={paketVideo}
         briefAsal={briefAsal}
         galatPaket={galatPaket}
         kartu={kartu}

@@ -131,6 +131,7 @@ beforeEach(async () => {
     id: `knt_${t.id}_${ukuran}`, tugasId: t.id, versi: 1, ukuran, driveFileId: `f_${t.judul}_${ukuran}`,
     namaFile: `v1-${ukuran}-1.png`, tautanDesain: "", fotoDipakai: [], teksUtama: `Utama ${t.judul}`,
     judul: `Judul ${t.judul}`, deskripsi: "Desk", cta: "Donasi", dibuat: "2026-12-10T00:00:00.000Z",
+    media: "gambar", sampulFileId: "", narasiFileId: "", kataFileId: "", storyboardId: "", durasi: 0, musik: "", suara: "",
   });
   await d.repos.konten.appendMany(konten.flatMap((t) => [baris(t, "1080x1350"), baris(t, "1080x1920")]));
 });

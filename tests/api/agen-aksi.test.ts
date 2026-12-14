@@ -88,7 +88,7 @@ beforeEach(async () => {
   await repos.konten.appendMany([
     {
       id: "knt_1", tugasId: kt.id, versi: 1, ukuran: "1080x1080", driveFileId: "f", namaFile: "v1-1080x1080-1.png",
-      tautanDesain: "", fotoDipakai: [], teksUtama: "t", judul: "j", deskripsi: "", cta: "c", dibuat: "2026-12-10T00:00:00.000Z",
+      tautanDesain: "", fotoDipakai: [], teksUtama: "t", judul: "j", deskripsi: "", cta: "c", media: "gambar" as const, sampulFileId: "", narasiFileId: "", kataFileId: "", storyboardId: "", durasi: 0, musik: "", suara: "", dibuat: "2026-12-10T00:00:00.000Z",
     },
   ]);
 });

@@ -2,7 +2,9 @@
 
 ## Lingkungan Python
 
-Semua skrip Python skill ini dijalankan dengan Python venv yang sama (whisper, soundfile, numpy).
+Semua skrip Python kit ini (`skrip/`) dijalankan dengan Python venv yang sama (whisper, soundfile, numpy).
+Jalur agen tidak butuh Whisper: cukup `pip install soundfile numpy` (untuk `vo_potong.py` dan
+`buat_efek.py`); `vo_kata_speko.py` hanya memakai pustaka bawaan Python.
 Bila belum ada di `<scratchpad>/stt/`:
 
 ```bash
@@ -46,16 +48,38 @@ Jalankan skrip dengan `<scratchpad>/stt/bin/python`.
    > almost breaking. Sincere and moving, never theatrical or salesy.
 
 3. Hasilnya terlalu besar untuk konteks. Harness menyimpan audionya langsung sebagai
-   `…/tool-results/mcp-Speko-blob-*.wav` (path-nya ada di baris pertama hasil). Salin ke
+   `…/tool-results/mcp-Speko-blob-*.wav`. Path `mcp-Speko-blob-*.wav` ada di hasil; bila hasil
+   terlalu besar dan disimpan harness sebagai berkas `.txt`, path itu ada di dalam berkas tersebut
+   (`grep -o '[^"]*mcp-Speko-blob-[^"]*\.wav' <berkas.txt>`). Salin ke
    `vo/vo_full.wav` (`ffmpeg -i <blob> -ac 1 -ar 48000 vo/vo_full.wav`). Bila file blob tidak ada,
-   pakai `scripts/vo_ambil.py <file-hasil> vo/vo_full.wav`. Catat `synthesis_id` untuk dokumen.
-4. Transkripsi: `stt.py vo/vo_full.wav`. Bandingkan dengan naskah kata demi kata. Kata yang salah
-   ucap → perbaiki ejaan di naskah dan buat ulang **seluruh** narasi (bukan satu baris).
-5. Titik potong: `vo_jeda.py vo/vo_full.wav` + waktu segmen dari transkripsi. Tulis
+   pakai `skrip/vo_ambil.py <file-hasil> vo/vo_full.wav`. Catat `synthesis_id` untuk dokumen.
+4. Transkripsi narasi penuh dengan Speko: muat `mcp__Speko__audio_transcribe`, panggil dengan
+   `synthesis_id`, `word_timestamps: true` dan `language: "id-ID"`. Hasilnya muncul di percakapan:
+   tulis JSON itu persis (seluruh objek, termasuk `words[{text, start_ms, end_ms}]`) ke
+   `vo/kata-asli.json` dengan heredoc `cat > vo/kata-asli.json <<'JSON' … JSON`; bila harness
+   menyimpannya sebagai berkas, salin berkas itu. Jangan merapikan atau mengetik ulang sebagian:
+   di jalur agen berkas ini diunggah dan dipakai ulang saat revisi. Bandingkan teksnya
+   dengan naskah kata demi kata. Kata yang salah ucap → perbaiki ejaan di naskah dan buat ulang
+   **seluruh** narasi (bukan satu baris). Speko hanya menyimpan audio ±24 jam, jadi transkripsi
+   segera setelah narasi dibuat. Di sesi Claude Code boleh juga `stt.py vo/vo_full.wav` (Whisper).
+5. Titik potong: `vo_jeda.py vo/vo_full.wav` + waktu kata dari transkripsi. Tulis
    `potongan.json` (`{"A": [mulai, selesai], …}`), potong di tengah jeda.
-6. `vo_potong.py vo/vo_full.wav potongan.json public/v2` → `A.wav…`, `durasi.json`. Salin angka
-   `durasi.json` ke `VO_DUR` di kode. Atempo default 1.06 mengimbangi Aoede yang cenderung lambat.
-7. `vo_kata.py public/v2 src/kata.json A B C …` → waktu per kata untuk teks layar.
+6. `vo_potong.py vo/vo_full.wav potongan.json public/v2` → `A.wav…`, `durasi.json`, `peta.json`.
+   Salin angka `durasi.json` ke `VO_DUR` di kode. Atempo default 1.06 mengimbangi Aoede yang
+   cenderung lambat. `peta.json` mencatat bagian `vo_full.wav` yang tersisa di tiap potongan
+   setelah jeda dirapatkan, beserta temponya.
+7. Waktu per kata untuk teks layar (`src/kata.json`):
+   - **Jalur agen (wajib) dan sesi (disarankan): Speko.** Tulis `vo/naskah.json`
+     (`{"A": "teks naskah potongan A", …}`, ejaan dan tanda baca persis seperti yang akan tampil
+     di layar), lalu
+     `vo_kata_speko.py vo/kata-asli.json public/v2/peta.json vo/naskah.json src/kata.json`.
+     Teks diambil dari naskah, waktunya dari Speko lewat `peta.json`. Baris `MASALAH: kata "…" di
+     <ID> tidak cocok` berarti kata naskah itu tidak terdengar di transkripsi: waktunya ditebak
+     (interpolasi). Dengarkan bagian itu; bila memang tidak diucapkan, buat ulang narasi. Baris
+     `cek: "…" terdengar "…"` hanya pemberitahuan (waktunya tetap dipakai).
+   - **Jalur sesi: boleh Whisper.** `vo_kata.py public/v2 src/kata.json A B C …`. Catatan uji
+     Desember 2026 (Tebar 30 dtk): Whisper menaruh awal kata sesudah jeda 0,35–0,77 dtk terlalu
+     cepat, sedangkan waktu Speko yang dipetakan meleset paling banyak 0,13 dtk dari awal bunyi.
 8. Kalau perlu mengganti satu kalimat setelah pengguna mendengar: buat ulang seluruh narasi dengan
    instruksi yang sama, lalu ulangi langkah 4–7. Beri tahu pengguna bahwa warna suara tiap
    pembuatan sedikit berbeda.
@@ -69,7 +93,7 @@ bagian tenang untuk masalah dan bagian yang naik untuk jawaban/ajakan.
 - Sumber yang sudah terverifikasi: **Mixkit Stock Music Free License** (gratis, tanpa atribusi;
   boleh untuk "Online marketing ads" dan "Social Media video posts"; tidak boleh untuk CD/DVD,
   siaran TV/radio, game, dijual ulang sebagai musik, atau didaftarkan ke Content ID).
-  Cek ulang lisensinya setiap kali: `node scripts/baca_halaman.js "https://mixkit.co/license/#musicFree" "Stock Music Free License"`.
+  Cek ulang lisensinya setiap kali: `node skrip/baca_halaman.js "https://mixkit.co/license/#musicFree" "Stock Music Free License"`.
 - Cari lagu: `https://mixkit.co/free-stock-music/tag/<tag>/` (tag: sad, emotional, inspiring,
   piano, cinematic, middle-eastern …) atau `https://mixkit.co/free-stock-music/<kata-kunci>/`;
   baca halamannya dengan `baca_halaman.js` (daftar lagu ada di JSON-LD `MusicRecording`). Unduh
@@ -94,4 +118,4 @@ bagian tenang untuk masalah dan bagian yang naik untuk jawaban/ajakan.
 | Musik harapan (`trimBefore` awal swell) | adegan jawaban | dasar 0.42, turun ke 0.2 saat narasi, ×1.45 di jeda rasa, ×1.35 di penutup, memudar 1,4 dtk terakhir |
 | Suara asli klip video (bila dipakai) | adegan klip | 1.0; `<Video muted>` + `<Audio>` terpisah; musik turun ke 0.08 |
 
-Setelah render, `selesaikan.sh` menormalkan master ke -14 LUFS, puncak -1,5 dBFS.
+Setelah render, `selesaikan.sh` menormalkan master ke -14 LUFS, puncak ≤ -1,5 dBFS (loudnorm memakai -2 untuk ruang encode AAC).

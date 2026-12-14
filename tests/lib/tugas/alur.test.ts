@@ -9,6 +9,7 @@ import {
   buatKeputusanPemilik,
   buatSubTugas,
   konfirmasiKeputusan,
+  pastikanStoryboardDisetujui,
   tolakKeputusan,
   ubahStatusTugasPemilik,
   ubahTugasAgen,
@@ -51,6 +52,8 @@ beforeEach(() => {
   };
 });
 
+const PESAN_COPY = "Copy belum disetujui pemilik: kerjakan setelah tugas copy disetujui";
+const PESAN_STORYBOARD = "Storyboard belum disetujui pemilik: kerjakan konten video setelah storyboard disetujui";
 const jmlTugas = async () => (await r.tugas.list()).length;
 
 async function induk(status: "antre" | "dikerjakan" | "disetujui" | "dibatalkan" = "antre") {
@@ -203,7 +206,7 @@ describe("konfirmasi / tolak", () => {
 });
 
 describe("sub-tugas", () => {
-  it("di bawah sub-tugas / induk disetujui / dibatalkan / ke-11 → ditolak, tidak ada baris baru", async () => {
+  it("di bawah sub-tugas / induk disetujui / dibatalkan / ke-17 → ditolak, tidak ada baris baru", async () => {
     const p = await induk();
     const s = (await buatSubTugas(r, sub(p.id)))!;
     await expect(buatSubTugas(r, sub(s.id))).rejects.toThrow("Sub-tugas tidak boleh punya sub-tugas");
@@ -211,9 +214,9 @@ describe("sub-tugas", () => {
     const b = await induk("dibatalkan");
     await expect(buatSubTugas(r, sub(a.id))).rejects.toThrow("Induk tidak bisa diberi sub-tugas");
     await expect(buatSubTugas(r, sub(b.id))).rejects.toThrow(AlurTidakBoleh);
-    for (let i = 0; i < 9; i++) await buatSubTugas(r, sub(p.id));
+    for (let i = 0; i < 15; i++) await buatSubTugas(r, sub(p.id));
     const sebelum = await jmlTugas();
-    await expect(buatSubTugas(r, sub(p.id))).rejects.toThrow("Sub-tugas maksimal 10");
+    await expect(buatSubTugas(r, sub(p.id))).rejects.toThrow("Sub-tugas maksimal 16");
     expect(await jmlTugas()).toBe(sebelum);
     expect(await buatSubTugas(r, sub("tgs_hilang"))).toBeNull();
   });
@@ -260,7 +263,7 @@ describe("konten gambar menunggu copy disetujui", () => {
     await ubahTugasAgen(r, c.id, { status: "dikerjakan" });
     await ubahTugasAgen(r, c.id, { status: "menunggu persetujuan" });
     await expect(ubahTugasAgen(r, g.id, { status: "dikerjakan" })).rejects.toThrow(
-      "Copy belum disetujui pemilik: kerjakan konten gambar setelah tugas copy disetujui",
+      PESAN_COPY,
     );
     expect((await r.tugas.get(g.id))!.status).toBe("antre");
   });
@@ -353,7 +356,7 @@ describe("aturan pengajuan konten gambar", () => {
     `Unggah konten dulu lewat POST /api/agen/tugas/${id}/konten sebelum mengajukan persetujuan`;
   const kontenPada = (tugasId: string, dibuat: string) => ({
     id: "knt_" + dibuat, tugasId, versi: 1, ukuran: "1080x1080" as const, driveFileId: "f", namaFile: "n.png",
-    tautanDesain: "", fotoDipakai: [], teksUtama: "t", judul: "j", deskripsi: "", cta: "c", dibuat,
+    tautanDesain: "", fotoDipakai: [], teksUtama: "t", judul: "j", deskripsi: "", cta: "c", media: "gambar" as const, sampulFileId: "", narasiFileId: "", kataFileId: "", storyboardId: "", durasi: 0, musik: "", suara: "", dibuat,
   });
   const buat = async (jenis: "konten gambar" | "copy") => {
     const [t] = await r.tugas.createMany([
@@ -470,5 +473,95 @@ describe("aturan tugas Meta", () => {
     await ubahStatusTugasPemilik(r, p.id, "disetujui", undefined, { catatan: "oke" });
     const rw = await r.riwayat.list();
     expect(rw[rw.length - 1]).toMatchObject({ ke: "disetujui", catatan: "oke" });
+  });
+});
+
+describe("konten video: gerbang copy dan storyboard", () => {
+  const mk = async (jenis: "copy" | "storyboard video" | "konten video", status: "antre" | "dikerjakan" | "menunggu persetujuan" | "revisi" | "disetujui" | "dibatalkan", indukId = "ind", keputusanId = "k") => {
+    const [t] = await r.tugas.createMany([
+      { keputusanId, indukId, programId: "sudan", jenis, peran: "video editor", judul: "J", isi: "", status },
+    ]);
+    return t;
+  };
+  const kontenPada = (tugasId: string, dibuat: string) => ({
+    id: "knt_" + dibuat, tugasId, versi: 1, ukuran: "1080x1920" as const, driveFileId: "f", namaFile: "n.mp4",
+    tautanDesain: "", fotoDipakai: [], teksUtama: "t", judul: "j", deskripsi: "", cta: "c", media: "gambar" as const, sampulFileId: "", narasiFileId: "", kataFileId: "", storyboardId: "", durasi: 0, musik: "", suara: "", dibuat,
+  });
+
+  it("storyboard video ke dikerjakan: copy saudara belum disetujui ditolak", async () => {
+    await mk("copy", "menunggu persetujuan");
+    const sb = await mk("storyboard video", "antre");
+    await expect(ubahTugasAgen(r, sb.id, { status: "dikerjakan" })).rejects.toThrow(PESAN_COPY);
+    expect((await r.tugas.get(sb.id))!.status).toBe("antre");
+  });
+  it("konten video tanpa storyboard saudara ditolak", async () => {
+    await mk("copy", "disetujui");
+    const kv = await mk("konten video", "antre");
+    await expect(ubahTugasAgen(r, kv.id, { status: "dikerjakan" })).rejects.toThrow(PESAN_STORYBOARD);
+  });
+  it("konten video dengan storyboard revisi saja atau dibatalkan saja ditolak", async () => {
+    await mk("copy", "disetujui");
+    await mk("storyboard video", "revisi");
+    await mk("storyboard video", "dibatalkan");
+    const kv = await mk("konten video", "antre");
+    await expect(ubahTugasAgen(r, kv.id, { status: "dikerjakan" })).rejects.toThrow(PESAN_STORYBOARD);
+  });
+  it("konten video dengan copy belum disetujui ditolak", async () => {
+    await mk("copy", "dikerjakan");
+    await mk("storyboard video", "disetujui");
+    const kv = await mk("konten video", "antre");
+    await expect(ubahTugasAgen(r, kv.id, { status: "dikerjakan" })).rejects.toThrow(PESAN_COPY);
+  });
+  it("konten video dengan copy dan satu storyboard disetujui berhasil", async () => {
+    await mk("copy", "disetujui");
+    await mk("storyboard video", "disetujui");
+    await mk("storyboard video", "revisi");
+    const kv = await mk("konten video", "antre");
+    expect((await ubahTugasAgen(r, kv.id, { status: "dikerjakan" }))!.status).toBe("dikerjakan");
+  });
+  it("storyboard di induk lain tidak dihitung", async () => {
+    await mk("storyboard video", "disetujui", "lain");
+    const kv = await mk("konten video", "antre");
+    await expect(ubahTugasAgen(r, kv.id, { status: "dikerjakan" })).rejects.toThrow(PESAN_STORYBOARD);
+  });
+  it("pengajuan konten video: tanpa konten ditolak, dengan konten sesudah revisi diterima", async () => {
+    await mk("storyboard video", "disetujui");
+    const kv = await mk("konten video", "dikerjakan");
+    await expect(ubahTugasAgen(r, kv.id, { status: "menunggu persetujuan" })).rejects.toThrow(
+      `Unggah video dulu lewat POST /api/agen/tugas/${kv.id}/video sebelum mengajukan persetujuan`,
+    );
+    await r.riwayat.append([{ waktu: "2026-12-05T00:00:00.000Z", objek: "tugas", objekId: kv.id, dari: "menunggu persetujuan", ke: "revisi", pelaku: "pemilik", catatan: "x" }]);
+    await r.konten.appendMany([kontenPada(kv.id, "2026-12-06T00:00:00.000Z")]);
+    expect((await ubahTugasAgen(r, kv.id, { status: "menunggu persetujuan" }))!.status).toBe("menunggu persetujuan");
+  });
+  it("revisi lalu ajukan tanpa unggah baru ditolak", async () => {
+    await mk("storyboard video", "disetujui");
+    const kv = await mk("konten video", "dikerjakan");
+    await r.konten.appendMany([kontenPada(kv.id, "2026-12-01T00:00:00.000Z")]);
+    await r.riwayat.append([{ waktu: "2026-12-05T00:00:00.000Z", objek: "tugas", objekId: kv.id, dari: "menunggu persetujuan", ke: "revisi", pelaku: "pemilik", catatan: "x" }]);
+    await expect(ubahTugasAgen(r, kv.id, { status: "menunggu persetujuan" })).rejects.toThrow(
+      `Unggah video dulu lewat POST /api/agen/tugas/${kv.id}/video sebelum mengajukan persetujuan`,
+    );
+  });
+
+  describe("pastikanStoryboardDisetujui", () => {
+    it("tanpa id: butuh minimal satu storyboard saudara disetujui", async () => {
+      const kv = await mk("konten video", "dikerjakan");
+      await expect(pastikanStoryboardDisetujui(r, kv)).rejects.toThrow(PESAN_STORYBOARD);
+      await mk("storyboard video", "disetujui");
+      await expect(pastikanStoryboardDisetujui(r, kv)).resolves.toBeUndefined();
+    });
+    it("dengan id: harus saudara dan disetujui", async () => {
+      const kv = await mk("konten video", "dikerjakan");
+      const ok = await mk("storyboard video", "disetujui");
+      const belum = await mk("storyboard video", "revisi");
+      const lain = await mk("storyboard video", "disetujui", "lain");
+      const pesan = "Storyboard tidak ditemukan atau belum disetujui";
+      await expect(pastikanStoryboardDisetujui(r, kv, ok.id)).resolves.toBeUndefined();
+      await expect(pastikanStoryboardDisetujui(r, kv, belum.id)).rejects.toThrow(pesan);
+      await expect(pastikanStoryboardDisetujui(r, kv, lain.id)).rejects.toThrow(pesan);
+      await expect(pastikanStoryboardDisetujui(r, kv, "sb_lain")).rejects.toThrow(pesan);
+      await expect(pastikanStoryboardDisetujui(r, kv, kv.id)).rejects.toThrow(pesan);
+    });
   });
 });

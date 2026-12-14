@@ -9,6 +9,7 @@ export const JENIS_TUGAS = [
   "copy",
   "konten gambar",
   "storyboard video",
+  "konten video",
   "iklan baru",
   "kampanye baru",
   "jeda iklan",
