@@ -2,11 +2,19 @@
 
 ## Busur cerita (yang terbukti diterima)
 
-Durasi total 45–50 dtk untuk Reels/Feed. Versi 30 dtk untuk Story dan tes biaya: buang jeda
-rasa dan perpendek bagian masalah, jangan buang cliffhanger dan ajakan.
+Jalur agen Difund: durasi bawaan 30 dtk (sekitar 50 dtk hanya bila brief memintanya).
+Jalur 1 (sesi Claude Code): durasi total 45–50 dtk untuk Reels/Feed. Versi 30 dtk untuk Story
+dan tes biaya: buang jeda rasa dan perpendek bagian masalah, jangan buang cliffhanger dan ajakan.
 
-**Resep versi 30 dtk (sudah dibuat untuk Tebar Qur'an):** pakai rekaman narasi yang sama (tidak
-perlu panggilan Speko baru), potong ulang dengan `vo_potong.py --jeda 0.3`, lalu jalankan
+Jalur agen Difund, versi 30 dtk: buat naskah 30 dtk sendiri dari storyboard (pertahankan A, C,
+D, E, F, H, J + penutup), lalu
+satu panggilan Speko baru, `vo_potong.py --jeda 0.3`, waktu kata dengan `vo_kata_speko.py`
+(`suara.md` langkah 4–7). Resep di bawah hanya untuk Jalur 1: Whisper (`vo_kata.py`) tidak
+tersedia di lingkungan agen, dan agen tidak punya rekaman narasi versi panjang.
+
+**Resep versi 30 dtk (Jalur 1, sesi Claude Code; sudah dibuat untuk Tebar Qur'an):** pakai
+rekaman narasi yang sama (tidak perlu panggilan Speko baru), potong ulang dengan
+`vo_potong.py --jeda 0.3`, lalu jalankan
 `vo_kata.py` lagi untuk potongan baru. Simpan potongannya di `public/v2/30/`, dan buat komposisi
 terpisah dari salinan template. Yang dipertahankan: hook (A), satu kalimat masalah + ketabahan (C),
 cliffhanger (D, 2,6 dtk), jawaban (E, F), ajakan pribadi "… dari Anda" (H), kalimat penutup yang

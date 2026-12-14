@@ -45,20 +45,25 @@ Dipakai agen yang mengerjakan tugas `konten video` dari Difund. Langkah rinci, p
 dan penanganan galat ada di panduan agen Difund; berikut urutannya. Setelah langkah 2 semua
 perintah dijalankan dari `proyek/`, jadi skrip dipanggil sebagai `../skrip/…`.
 
-1. Cek alat: `ffmpeg -version` dan Chromium `/opt/pw-browsers/chromium`. Bila tidak ada, berhenti
-   dan laporkan.
-2. Unduh kit lalu pasang paket:
+1. Cek alat: `python3 --version`, `ffprobe -version`, `ffmpeg -version`, Chromium
+   `/opt/pw-browsers/chromium`, dan konektor Speko. Bila ada yang tidak ada, berhenti dan laporkan
+   tanpa mengubah status tugas.
+2. Unduh kit, pasang paket Node dan Python, buat folder kerja, lalu buat efek `grain.png` dan
+   `transisi.wav` yang dimuat template (tanpa keduanya render gagal):
 
    ```bash
    B=https://indit.amalsholeh.com/aset/video
    curl -sSf $B/berkas.txt | while read -r f; do mkdir -p "$(dirname "$f")"; curl -sSfo "$f" "$B/$f"; done
    cd proyek && npm ci
+   python3 -c "import numpy, soundfile" 2>/dev/null || pip install soundfile numpy
+   mkdir -p vo public/v2
+   python3 ../skrip/buat_efek.py public/v2
    ```
 
 3. Ikuti storyboard yang sudah disetujui (naskah, adegan, suasana musik). Pilih dan unduh foto,
    lalu lihat dulu (`../skrip/lembar_foto.py`, `../skrip/crop_vertikal.py`).
 4. Narasi: satu panggilan Speko untuk seluruh naskah, lalu `audio_transcribe` dengan
-   `synthesis_id` dan waktu per kata. Potong dengan `../skrip/vo_jeda.py` dan `../skrip/vo_potong.py`.
+   `synthesis_id` dan waktu per kata; tulis hasilnya persis ke `vo/kata-asli.json`. Potong dengan `../skrip/vo_jeda.py` dan `../skrip/vo_potong.py`.
    Waktu kata untuk `src/kata.json` diambil dari transkripsi Speko dengan
    `../skrip/vo_kata_speko.py` lewat `peta.json` tulisan `vo_potong.py` (Whisper tidak tersedia di
    lingkungan agen): `sop/suara.md` langkah 4–7.

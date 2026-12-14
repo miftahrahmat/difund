@@ -3,8 +3,8 @@
 ## Lingkungan Python
 
 Semua skrip Python kit ini (`skrip/`) dijalankan dengan Python venv yang sama (whisper, soundfile, numpy).
-Jalur agen tidak butuh Whisper: cukup `pip install soundfile numpy` (untuk `vo_potong.py`);
-`vo_kata_speko.py` hanya memakai pustaka bawaan Python.
+Jalur agen tidak butuh Whisper: cukup `pip install soundfile numpy` (untuk `vo_potong.py` dan
+`buat_efek.py`); `vo_kata_speko.py` hanya memakai pustaka bawaan Python.
 Bila belum ada di `<scratchpad>/stt/`:
 
 ```bash
@@ -48,12 +48,17 @@ Jalankan skrip dengan `<scratchpad>/stt/bin/python`.
    > almost breaking. Sincere and moving, never theatrical or salesy.
 
 3. Hasilnya terlalu besar untuk konteks. Harness menyimpan audionya langsung sebagai
-   `…/tool-results/mcp-Speko-blob-*.wav` (path-nya ada di baris pertama hasil). Salin ke
+   `…/tool-results/mcp-Speko-blob-*.wav`. Path `mcp-Speko-blob-*.wav` ada di hasil; bila hasil
+   terlalu besar dan disimpan harness sebagai berkas `.txt`, path itu ada di dalam berkas tersebut
+   (`grep -o '[^"]*mcp-Speko-blob-[^"]*\.wav' <berkas.txt>`). Salin ke
    `vo/vo_full.wav` (`ffmpeg -i <blob> -ac 1 -ar 48000 vo/vo_full.wav`). Bila file blob tidak ada,
    pakai `skrip/vo_ambil.py <file-hasil> vo/vo_full.wav`. Catat `synthesis_id` untuk dokumen.
 4. Transkripsi narasi penuh dengan Speko: muat `mcp__Speko__audio_transcribe`, panggil dengan
-   `synthesis_id`, `word_timestamps: true` dan `language: "id-ID"`. Simpan hasilnya apa adanya
-   sebagai `vo/kata-asli.json` (berisi `words[{text, start_ms, end_ms}]`). Bandingkan teksnya
+   `synthesis_id`, `word_timestamps: true` dan `language: "id-ID"`. Hasilnya muncul di percakapan:
+   tulis JSON itu persis (seluruh objek, termasuk `words[{text, start_ms, end_ms}]`) ke
+   `vo/kata-asli.json` dengan heredoc `cat > vo/kata-asli.json <<'JSON' … JSON`; bila harness
+   menyimpannya sebagai berkas, salin berkas itu. Jangan merapikan atau mengetik ulang sebagian:
+   di jalur agen berkas ini diunggah dan dipakai ulang saat revisi. Bandingkan teksnya
    dengan naskah kata demi kata. Kata yang salah ucap → perbaiki ejaan di naskah dan buat ulang
    **seluruh** narasi (bukan satu baris). Speko hanya menyimpan audio ±24 jam, jadi transkripsi
    segera setelah narasi dibuat. Di sesi Claude Code boleh juga `stt.py vo/vo_full.wav` (Whisper).

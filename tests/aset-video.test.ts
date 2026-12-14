@@ -81,4 +81,32 @@ describe("kit video agen", () => {
       expect(isi, f).not.toMatch(/puncak ≤ -1 dBFS|-1,4 dBFS|true peak -1,5 dBFS|puncak -1,5 dBFS/);
     }
   });
+
+  it("SOP.md jalur agen: cek alat lengkap, paket Python, folder kerja, dan efek sebelum render", () => {
+    const sop = readFileSync(join(kit, "SOP.md"), "utf8");
+    const jalur2 = sop.split("## Jalur 2: Agen Difund")[1];
+    for (const s of ["python3 --version", "ffprobe -version", "ffmpeg -version", "/opt/pw-browsers/chromium", "Speko",
+      "pip install soundfile numpy", "mkdir -p vo public/v2", "python3 ../skrip/buat_efek.py public/v2"]) {
+      expect(jalur2, s).toContain(s);
+    }
+    expect(jalur2.indexOf("buat_efek.py")).toBeLessThan(jalur2.indexOf("npx remotion render"));
+  });
+
+  it("suara.md: path blob bisa di dalam berkas hasil, transkripsi ditulis persis ke vo/kata-asli.json", () => {
+    const suara = readFileSync(join(kit, "sop/suara.md"), "utf8");
+    expect(suara).not.toContain("path-nya ada di baris pertama hasil");
+    expect(suara).toContain("grep -o '[^\"]*mcp-Speko-blob-[^\"]*\\.wav' <berkas.txt>");
+    expect(suara).not.toContain("Simpan hasilnya apa adanya");
+    expect(suara).toContain("cat > vo/kata-asli.json <<'JSON'");
+    expect(suara).toContain("tulis JSON itu persis");
+  });
+
+  it("naskah.md tidak mengarahkan jalur agen ke Whisper atau durasi 45–50 dtk", () => {
+    const naskah = readFileSync(join(kit, "sop/naskah.md"), "utf8");
+    expect(naskah).toContain("Jalur agen Difund: durasi bawaan 30 dtk (sekitar 50 dtk hanya bila brief memintanya).");
+    const resep = naskah.split("**Resep versi 30 dtk")[1].split("\n\n")[0];
+    expect(resep).toContain("Jalur 1");
+    expect(naskah).toContain("satu panggilan Speko baru, `vo_potong.py --jeda 0.3`, waktu kata dengan `vo_kata_speko.py`");
+    expect(naskah.indexOf("Jalur agen Difund: durasi bawaan 30 dtk")).toBeLessThan(naskah.indexOf("durasi total 45–50 dtk"));
+  });
 });
