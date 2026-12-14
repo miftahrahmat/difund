@@ -90,7 +90,7 @@ describe("parseSubTugasAgen", () => {
       error: "Sub-tugas tidak boleh berjenis umum",
     });
   });
-  it("konstanta", () => expect(MAKS_SUB_TUGAS).toBe(10));
+  it("konstanta", () => expect(MAKS_SUB_TUGAS).toBe(16));
 });
 
 describe("parseUbahTugasAgen", () => {

@@ -106,7 +106,7 @@ export function jenisRincian(r: AksiMeta["rincian"]): JenisAksi {
   return "jeda iklan";
 }
 
-/** Jenis materi iklan dari jenis tugas kontennya; null bila bukan tugas materi. Cabang video ditambah di sini. */
+/** Jenis materi iklan dari jenis tugas kontennya; null bila bukan tugas materi. */
 export function materiIklan(jenis: JenisTugas): "gambar" | "video" | null {
   return jenis === "konten gambar" ? "gambar" : null;
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { materiIklan } from "../../../src/lib/aksi/types";
 import { parseAksiAgen } from "../../../src/lib/aksi/schema";
 
 const iklan = { kontenTugasId: "tgs_abc", versi: 2, adsetId: "120001", namaIklan: "Sudan 35-54 v2" };
@@ -221,5 +222,13 @@ describe("parseAksiAgen jeda iklan nyalakan", () => {
   it("menerima nyalakan: true; bawaan false", () => {
     expect(parseAksiAgen("jeda iklan", { ...jeda, nyalakan: true })).toMatchObject({ ok: true, data: { nyalakan: true } });
     expect(parseAksiAgen("jeda iklan", jeda)).toMatchObject({ ok: true, data: { nyalakan: false } });
+  });
+});
+
+describe("materiIklan", () => {
+  it("hanya konten gambar yang jadi materi iklan; konten video tidak", () => {
+    expect(materiIklan("konten gambar")).toBe("gambar");
+    expect(materiIklan("konten video")).toBeNull();
+    expect(materiIklan("storyboard video")).toBeNull();
   });
 });

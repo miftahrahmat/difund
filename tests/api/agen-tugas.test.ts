@@ -167,12 +167,12 @@ describe("batas kewenangan agen (POST sub-tugas)", () => {
     }
     expect(await repos.tugas.list()).toHaveLength(2);
   });
-  it("409 untuk sub-tugas ke-11; jumlah baris tetap", async () => {
+  it("409 untuk sub-tugas ke-17; jumlah baris tetap", async () => {
     const i = await buatTugas();
-    for (let n = 0; n < 10; n++) expect((await POST(send("POST", subBody(i.id)))).status).toBe(201);
+    for (let n = 0; n < 16; n++) expect((await POST(send("POST", subBody(i.id)))).status).toBe(201);
     const res = await POST(send("POST", subBody(i.id)));
     expect(res.status).toBe(409);
-    expect(await repos.tugas.list()).toHaveLength(11);
+    expect(await repos.tugas.list()).toHaveLength(17);
   });
   it("status, keputusanId, dan programId palsu di body diabaikan", async () => {
     const i = await buatTugas();

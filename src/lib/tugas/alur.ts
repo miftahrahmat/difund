@@ -128,7 +128,7 @@ export async function buatSubTugas(r: Repos, input: SubTugasAgenInput): Promise<
   if (induk.indukId !== "") throw new AlurTidakBoleh("Sub-tugas tidak boleh punya sub-tugas");
   if (!statusAktif(induk.status)) throw new AlurTidakBoleh("Induk tidak bisa diberi sub-tugas");
   const anak = await r.tugas.list({ indukId: induk.id });
-  if (anak.length >= MAKS_SUB_TUGAS) throw new AlurTidakBoleh("Sub-tugas maksimal 10");
+  if (anak.length >= MAKS_SUB_TUGAS) throw new AlurTidakBoleh("Sub-tugas maksimal 16");
   const [t] = await r.tugas.createMany([
     {
       keputusanId: induk.keputusanId,
@@ -163,14 +163,36 @@ async function pastikanKontenSudahDiunggah(r: Repos, id: string): Promise<void> 
 }
 
 /**
- * Konten gambar dikerjakan dari copy yang sudah disetujui pemilik: semua tugas \`copy\` saudaranya
+ * Konten gambar, storyboard video dan konten video dikerjakan dari copy yang sudah disetujui pemilik: semua tugas \`copy\` saudaranya
  * (induk dan keputusan sama) yang tidak dibatalkan harus \`disetujui\`. Tanpa tugas copy, tidak ada syarat.
  */
 export async function pastikanCopyDisetujui(r: Repos, t: Pick<Tugas, "id" | "keputusanId" | "indukId">): Promise<void> {
   const saudara = await r.tugas.list({ keputusanId: t.keputusanId, indukId: t.indukId });
   const copy = saudara.filter((x) => x.id !== t.id && x.jenis === "copy" && x.status !== "dibatalkan");
   if (copy.some((x) => x.status !== "disetujui")) {
-    throw new AlurTidakBoleh("Copy belum disetujui pemilik: kerjakan konten gambar setelah tugas copy disetujui");
+    throw new AlurTidakBoleh("Copy belum disetujui pemilik: kerjakan setelah tugas copy disetujui");
+  }
+}
+
+/**
+ * Konten video butuh storyboard saudara (keputusan dan induk sama, bukan dirinya) yang sudah \`disetujui\`.
+ * Dengan \`storyboardId\`, storyboard itu sendiri yang harus saudara dan \`disetujui\`.
+ */
+export async function pastikanStoryboardDisetujui(
+  r: Repos,
+  t: Pick<Tugas, "id" | "keputusanId" | "indukId">,
+  storyboardId?: string,
+): Promise<void> {
+  const saudara = await r.tugas.list({ keputusanId: t.keputusanId, indukId: t.indukId });
+  const storyboard = saudara.filter((x) => x.id !== t.id && x.jenis === "storyboard video");
+  if (storyboardId !== undefined) {
+    if (!storyboard.some((x) => x.id === storyboardId && x.status === "disetujui")) {
+      throw new AlurTidakBoleh("Storyboard tidak ditemukan atau belum disetujui");
+    }
+    return;
+  }
+  if (!storyboard.some((x) => x.status === "disetujui")) {
+    throw new AlurTidakBoleh("Storyboard belum disetujui pemilik: kerjakan konten video setelah storyboard disetujui");
   }
 }
 
@@ -197,10 +219,14 @@ export async function ubahTugasAgen(
   if (patch.hasil !== undefined && !bolehAgenUbahHasil(cur.status)) {
     throw new AlurTidakBoleh("Tugas sedang menunggu atau sudah selesai, tidak bisa diubah agen");
   }
-  if (cur.jenis === "konten gambar" && (patch.status === "dikerjakan" || patch.status === "menunggu persetujuan")) {
+  const gerbang = patch.status === "dikerjakan" || patch.status === "menunggu persetujuan";
+  if ((cur.jenis === "konten gambar" || cur.jenis === "storyboard video" || cur.jenis === "konten video") && gerbang) {
     await pastikanCopyDisetujui(r, cur);
   }
-  if (cur.jenis === "konten gambar" && patch.status === "menunggu persetujuan") {
+  if (cur.jenis === "konten video" && gerbang) {
+    await pastikanStoryboardDisetujui(r, cur);
+  }
+  if ((cur.jenis === "konten gambar" || cur.jenis === "konten video") && patch.status === "menunggu persetujuan") {
     await pastikanKontenSudahDiunggah(r, id);
   }
   if (jenisMeta(cur.jenis) && patch.status === "menunggu persetujuan") {
