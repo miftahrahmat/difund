@@ -24,6 +24,7 @@ skrip/stt.py
 skrip/vo_ambil.py
 skrip/vo_jeda.py
 skrip/vo_kata.py
+skrip/vo_kata_speko.py
 skrip/vo_potong.py
 sop/cek-kualitas.md
 sop/contoh-copy-iklan.md

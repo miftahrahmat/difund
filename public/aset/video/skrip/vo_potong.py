@@ -10,7 +10,10 @@ Tiap potongan:
   (30 dtk) pakai --jeda 0.3: jeda tetap terasa, hemat ±1 dtk;
 - atempo (default 1.06: Aoede cenderung lambat; 1.04-1.08 masih terdengar wajar),
   highpass 70 Hz, kompresor ringan, loudnorm -16 LUFS, 48 kHz.
-Menulis <outdir>/<ID>.wav dan <outdir>/durasi.json (durasi tiap potongan, dipakai di VO_DUR).
+Menulis <outdir>/<ID>.wav, <outdir>/durasi.json (durasi tiap potongan, dipakai di VO_DUR) dan
+<outdir>/peta.json untuk vo_kata_speko.py: {"A": {"tempo": 1.06, "ruas": [[srcAwal, srcAkhir, dstAwal], ...]}}.
+Tiap ruas = bagian audio yang tersisa setelah jeda dirapatkan: src = detik di vo_full.wav,
+dst = detik di potongan sebelum atempo.
 """
 import argparse, json, subprocess
 import numpy as np, soundfile as sf
@@ -26,8 +29,9 @@ cuts = json.load(open(a.potongan))
 ids = list(cuts)
 
 def rapatkan(x, maxsil):
+    """Hasil: (audio, ruas), ruas = [[sampel awal di x, sampel akhir di x, sampel awal di hasil], ...]."""
     w = int(sr * 0.02); e = np.sqrt(np.convolve(x ** 2, np.ones(w) / w, "same")); sil = e < 10 ** (-40 / 20)
-    out = []; i = 0; n = len(x)
+    out = []; ruas = []; pos = 0; i = 0; n = len(x)
     while i < n:
         j = i
         while j < n and sil[j] == sil[i]: j += 1
@@ -39,13 +43,20 @@ def rapatkan(x, maxsil):
             if keep < L and f > 0: seg[-f:] *= np.linspace(1, 0, f)
             out.append(seg)
         else:
+            keep = j - i
             out.append(x[i:j])
+        if keep:
+            if ruas and ruas[-1][1] == i: ruas[-1][1] = i + keep
+            else: ruas.append([i, i + keep, pos])
+            pos += keep
         i = j
-    return np.concatenate(out)
+    return np.concatenate(out), ruas
 
-info = {}
+info = {}; peta = {}
 for k, (s, e) in cuts.items():
-    x = rapatkan(y[int(s * sr):int(e * sr)], a.jeda + 0.08 if k in (ids[0], ids[-1]) else a.jeda)
+    s0 = int(s * sr)
+    x, ruas = rapatkan(y[s0:int(e * sr)], a.jeda + 0.08 if k in (ids[0], ids[-1]) else a.jeda)
+    peta[k] = {"tempo": a.tempo, "ruas": [[round((s0 + i) / sr, 4), round((s0 + j) / sr, 4), round(d / sr, 4)] for i, j, d in ruas]}
     tmp = f"{a.outdir}/{k}_raw.wav"; sf.write(tmp, x, sr)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", tmp, "-af",
         f"atempo={a.tempo},highpass=f=70,acompressor=threshold=-20dB:ratio=2.5:attack=5:release=120,loudnorm=I=-16:TP=-1.5:LRA=7",
@@ -54,4 +65,5 @@ for k, (s, e) in cuts.items():
     info[k] = round(float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration",
         "-of", "csv=p=0", f"{a.outdir}/{k}.wav"])), 3)
 json.dump(info, open(f"{a.outdir}/durasi.json", "w"))
+json.dump(peta, open(f"{a.outdir}/peta.json", "w"))
 print(info, "total", round(sum(info.values()), 2))

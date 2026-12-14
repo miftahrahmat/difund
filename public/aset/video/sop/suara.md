@@ -3,6 +3,8 @@
 ## Lingkungan Python
 
 Semua skrip Python kit ini (`skrip/`) dijalankan dengan Python venv yang sama (whisper, soundfile, numpy).
+Jalur agen tidak butuh Whisper: cukup `pip install soundfile numpy` (untuk `vo_potong.py`);
+`vo_kata_speko.py` hanya memakai pustaka bawaan Python.
 Bila belum ada di `<scratchpad>/stt/`:
 
 ```bash
@@ -49,13 +51,30 @@ Jalankan skrip dengan `<scratchpad>/stt/bin/python`.
    `…/tool-results/mcp-Speko-blob-*.wav` (path-nya ada di baris pertama hasil). Salin ke
    `vo/vo_full.wav` (`ffmpeg -i <blob> -ac 1 -ar 48000 vo/vo_full.wav`). Bila file blob tidak ada,
    pakai `skrip/vo_ambil.py <file-hasil> vo/vo_full.wav`. Catat `synthesis_id` untuk dokumen.
-4. Transkripsi: `stt.py vo/vo_full.wav`. Bandingkan dengan naskah kata demi kata. Kata yang salah
-   ucap → perbaiki ejaan di naskah dan buat ulang **seluruh** narasi (bukan satu baris).
-5. Titik potong: `vo_jeda.py vo/vo_full.wav` + waktu segmen dari transkripsi. Tulis
+4. Transkripsi narasi penuh dengan Speko: muat `mcp__Speko__audio_transcribe`, panggil dengan
+   `synthesis_id`, `word_timestamps: true` dan `language: "id-ID"`. Simpan hasilnya apa adanya
+   sebagai `vo/kata-asli.json` (berisi `words[{text, start_ms, end_ms}]`). Bandingkan teksnya
+   dengan naskah kata demi kata. Kata yang salah ucap → perbaiki ejaan di naskah dan buat ulang
+   **seluruh** narasi (bukan satu baris). Speko hanya menyimpan audio ±24 jam, jadi transkripsi
+   segera setelah narasi dibuat. Di sesi Claude Code boleh juga `stt.py vo/vo_full.wav` (Whisper).
+5. Titik potong: `vo_jeda.py vo/vo_full.wav` + waktu kata dari transkripsi. Tulis
    `potongan.json` (`{"A": [mulai, selesai], …}`), potong di tengah jeda.
-6. `vo_potong.py vo/vo_full.wav potongan.json public/v2` → `A.wav…`, `durasi.json`. Salin angka
-   `durasi.json` ke `VO_DUR` di kode. Atempo default 1.06 mengimbangi Aoede yang cenderung lambat.
-7. `vo_kata.py public/v2 src/kata.json A B C …` → waktu per kata untuk teks layar.
+6. `vo_potong.py vo/vo_full.wav potongan.json public/v2` → `A.wav…`, `durasi.json`, `peta.json`.
+   Salin angka `durasi.json` ke `VO_DUR` di kode. Atempo default 1.06 mengimbangi Aoede yang
+   cenderung lambat. `peta.json` mencatat bagian `vo_full.wav` yang tersisa di tiap potongan
+   setelah jeda dirapatkan, beserta temponya.
+7. Waktu per kata untuk teks layar (`src/kata.json`):
+   - **Jalur agen (wajib) dan sesi (disarankan): Speko.** Tulis `vo/naskah.json`
+     (`{"A": "teks naskah potongan A", …}`, ejaan dan tanda baca persis seperti yang akan tampil
+     di layar), lalu
+     `vo_kata_speko.py vo/kata-asli.json public/v2/peta.json vo/naskah.json src/kata.json`.
+     Teks diambil dari naskah, waktunya dari Speko lewat `peta.json`. Baris `MASALAH: kata "…" di
+     <ID> tidak cocok` berarti kata naskah itu tidak terdengar di transkripsi: waktunya ditebak
+     (interpolasi). Dengarkan bagian itu; bila memang tidak diucapkan, buat ulang narasi. Baris
+     `cek: "…" terdengar "…"` hanya pemberitahuan (waktunya tetap dipakai).
+   - **Jalur sesi: boleh Whisper.** `vo_kata.py public/v2 src/kata.json A B C …`. Catatan uji
+     Desember 2026 (Tebar 30 dtk): Whisper menaruh awal kata sesudah jeda 0,35–0,77 dtk terlalu
+     cepat, sedangkan waktu Speko yang dipetakan meleset paling banyak 0,13 dtk dari awal bunyi.
 8. Kalau perlu mengganti satu kalimat setelah pengguna mendengar: buat ulang seluruh narasi dengan
    instruksi yang sama, lalu ulangi langkah 4–7. Beri tahu pengguna bahwa warna suara tiap
    pembuatan sedikit berbeda.

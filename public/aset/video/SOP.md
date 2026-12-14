@@ -60,7 +60,8 @@ perintah dijalankan dari `proyek/`, jadi skrip dipanggil sebagai `../skrip/…`.
 4. Narasi: satu panggilan Speko untuk seluruh naskah, lalu `audio_transcribe` dengan
    `synthesis_id` dan waktu per kata. Potong dengan `skrip/vo_jeda.py` dan `skrip/vo_potong.py`.
    Waktu kata untuk `src/kata.json` diambil dari transkripsi Speko dengan
-   `skrip/vo_kata_speko.py` (menyusul; Whisper tidak tersedia di lingkungan agen).
+   `skrip/vo_kata_speko.py` lewat `peta.json` tulisan `vo_potong.py` (Whisper tidak tersedia di
+   lingkungan agen): `sop/suara.md` langkah 4–7.
 5. Musik hanya dari Difund: daftar trek di `GET /api/agen/aset/musik`, unduh ke
    `public/v2/bgm.mp3` dari `GET /api/agen/aset/musik/<id>`; titik bagian sedih/harapan ada di
    daftar itu.
