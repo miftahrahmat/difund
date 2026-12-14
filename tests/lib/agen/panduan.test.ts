@@ -365,8 +365,9 @@ describe("PANDUAN", () => {
     expect(PANDUAN).toContain("Sub-tugas `storyboard video`, `konten gambar`, dan `konten video` menunggu persetujuan pemilik");
     expect(PANDUAN).toContain("menunggu storyboard disetujui");
     expect(PANDUAN).not.toContain("Sub-tugas (`brief`, `copy`, `storyboard video`) yang kamu buat");
-    expect(PANDUAN).toContain("Storyboard wajib memuat");
-    for (const isi of ["Naskah narasi lengkap", "Adegan berurutan", "Suasana musik"]) {
+    expect(PANDUAN).toContain("Storyboard wajib memuat enam bagian");
+    expect(PANDUAN).toContain("teks biasa (bukan Markdown)");
+    for (const isi of ["Varian copy yang dipakai", "Naskah narasi lengkap", "Adegan berurutan", "Hook", "CTA penutup", "Suasana musik", "Catatan izin"]) {
       expect(PANDUAN).toContain(isi);
     }
   });
@@ -406,6 +407,19 @@ describe("PANDUAN", () => {
       "izin",
       "mendengarkan seluruh video",
     ]) {
+      expect(b).toContain(s);
+    }
+  });
+  it("cek alat dan Speko mendahului PATCH dikerjakan", () => {
+    const b = bagian("## Mengerjakan konten video");
+    const langkah1 = b.split("\n2. ")[0];
+    expect(langkah1.indexOf("Cek alat dulu")).toBeGreaterThan(-1);
+    expect(langkah1.indexOf("konektor Speko")).toBeLessThan(langkah1.indexOf("PATCH\` status tugas ke \`dikerjakan"));
+    expect(langkah1.indexOf("ffmpeg -version")).toBeLessThan(langkah1.indexOf("PATCH\` status tugas ke \`dikerjakan"));
+  });
+  it("revisi video berjalan di container baru dan memakai jalur narasi yang benar", () => {
+    const b = bagian("## Mengerjakan konten video");
+    for (const s of ["container baru", "ulangi \`npm ci\`", "simpan \`urlNarasi\` sebagai \`vo/vo_full.wav\`", "\`urlKata\` sebagai \`vo/kata-asli.json\`", "perbedaan antara video dan storyboard"]) {
       expect(b).toContain(s);
     }
   });
