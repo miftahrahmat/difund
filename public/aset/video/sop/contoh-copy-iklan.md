@@ -5,7 +5,8 @@ Teks penting ada di area y 270–1500, jadi tetap terbaca saat Feed memotongnya 
 Visual: foto lapangan saja (aset lain opsional dan tidak dipakai).
 Suara: narasi Speko (Gemini, suara Aoede) + backsound piano.
 Logo Amal Sholeh: versi putih kecil di kiri atas sepanjang video, termasuk kartu penutup.
-Loudness -14 LUFS, puncak -1,4 dBFS (standar Reels).
+Loudness -14 LUFS, puncak -1,4 dBFS (standar Reels). Catatan: angka ini dari render versi 3 sebelum
+`selesaikan.sh` memakai limiter -2; targetnya sekarang puncak ≤ -1,5 dBFS (lihat `cek-kualitas.md`).
 
 ## Alur cerita
 

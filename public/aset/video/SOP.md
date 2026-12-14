@@ -20,8 +20,8 @@ Aturan yang sama di kedua jalur:
 - Penerima manfaat hanya dari foto/video asli lapangan; klaim harus jujur.
 - Logo Amal Sholeh tampil dari frame pertama sampai akhir.
 - Narasi dibuat dalam **satu** panggilan Speko untuk seluruh naskah, lalu dipotong.
-- Render dengan `--concurrency=1`; master -14 LUFS, true peak -1,5 dBFS, `+faststart`
-  (`skrip/selesaikan.sh`).
+- Render dengan `--concurrency=1`; master -14 LUFS, puncak ≤ -1,5 dBFS (loudnorm memakai -2 untuk ruang encode AAC),
+  `+faststart` (`skrip/selesaikan.sh`).
 
 ## Jalur 1: Sesi Claude Code
 

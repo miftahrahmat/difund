@@ -67,4 +67,18 @@ describe("kit video agen", () => {
   it("tidak ada berkas musik di kit", () => {
     expect(semuaBerkas(kit).filter((f) => /\.(mp3|m4a|aac|ogg|flac)$/i.test(f))).toEqual([]);
   });
+
+  it("selesaikan.sh memberi limiter -2 dBTP dan semua SOP memakai target puncak yang sama", () => {
+    const sh = readFileSync(join(kit, "skrip/selesaikan.sh"), "utf8");
+    expect(sh).toContain("loudnorm=I=-14:TP=-2:LRA=7");
+    expect(sh).not.toContain("TP=-1.5");
+    const target = "puncak ≤ -1,5 dBFS (loudnorm memakai -2 untuk ruang encode AAC)";
+    for (const f of ["skrip/selesaikan.sh", "SOP.md", "sop/suara.md", "sop/cek-kualitas.md"]) {
+      expect(readFileSync(join(kit, f), "utf8"), f).toContain(target);
+    }
+    for (const f of ["SOP.md", "sop/suara.md", "sop/cek-kualitas.md", "sop/naskah.md", "sop/visual.md"]) {
+      const isi = readFileSync(join(kit, f), "utf8");
+      expect(isi, f).not.toMatch(/puncak ≤ -1 dBFS|-1,4 dBFS|true peak -1,5 dBFS|puncak -1,5 dBFS/);
+    }
+  });
 });

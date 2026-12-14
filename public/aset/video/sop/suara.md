@@ -113,4 +113,4 @@ bagian tenang untuk masalah dan bagian yang naik untuk jawaban/ajakan.
 | Musik harapan (`trimBefore` awal swell) | adegan jawaban | dasar 0.42, turun ke 0.2 saat narasi, ×1.45 di jeda rasa, ×1.35 di penutup, memudar 1,4 dtk terakhir |
 | Suara asli klip video (bila dipakai) | adegan klip | 1.0; `<Video muted>` + `<Audio>` terpisah; musik turun ke 0.08 |
 
-Setelah render, `selesaikan.sh` menormalkan master ke -14 LUFS, puncak -1,5 dBFS.
+Setelah render, `selesaikan.sh` menormalkan master ke -14 LUFS, puncak ≤ -1,5 dBFS (loudnorm memakai -2 untuk ruang encode AAC).
