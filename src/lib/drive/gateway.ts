@@ -66,11 +66,15 @@ const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
 
 export const MIME_GAMBAR = ["image/jpeg", "image/png", "image/webp"] as const;
 export const MAKS_UNDUH = 10 * 1024 * 1024;
-/** Batas waktu satu panggilan unduh Drive; di bawah umur kunci aksi Meta (120 detik). */
+/** Batas waktu satu panggilan Drive (unduh, meta, awal sesi unggah); di bawah umur kunci aksi Meta (120 detik). */
 export const BATAS_UNDUH_MS = 60_000;
 const SEMUA_DRIVE = { supportsAllDrives: true } as const;
 /** Berkas di atas batas ini diunggah lewat unggah resumable Drive. */
 export const BATAS_UNGGAH_SEDERHANA = 5 * 1024 * 1024;
+/** Batas waktu PUT unggah resumable: minimal 120 detik, atau sekitar 256 KB per detik untuk berkas besar. */
+export function batasWaktuUnggah(bita: number): number {
+  return Math.max(120_000, Math.ceil(bita / 256));
+}
 const URL_UNGGAH_RESUMABLE =
   "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true";
 
@@ -125,7 +129,9 @@ export async function createGoogleDriveGateway(): Promise<DriveGateway> {
             "X-Upload-Content-Type": mimeType,
             "X-Upload-Content-Length": String(data.length),
           },
-          data: { name: nama, parents: [indukId] },
+          // mimeType di metadata: Drive menyimpan jenis persis yang dikirim, tidak menebak sendiri.
+          data: { name: nama, parents: [indukId], mimeType },
+          timeout: BATAS_UNDUH_MS,
         });
         const lokasi = mulai.headers.get("location");
         if (!lokasi) throw new Error("Google Drive tidak mengembalikan alamat unggah");
@@ -134,13 +140,14 @@ export async function createGoogleDriveGateway(): Promise<DriveGateway> {
           method: "PUT",
           headers: { "Content-Type": mimeType },
           data,
+          timeout: batasWaktuUnggah(data.length),
         });
         if (!res.data.id) throw new Error("Google Drive tidak mengembalikan ID berkas baru");
         return { id: res.data.id };
       }
       const { Readable } = await import("node:stream");
       const res = await api.files.create({
-        requestBody: { name: nama, parents: [indukId] },
+        requestBody: { name: nama, parents: [indukId], mimeType },
         media: { mimeType, body: Readable.from(data) },
         fields: "id",
         ...SEMUA_DRIVE,
@@ -171,10 +178,14 @@ export async function createGoogleDriveGateway(): Promise<DriveGateway> {
     },
 
     async metaBerkas(fileId) {
-      const res = await api.files.get({ fileId, fields: "name,mimeType,size", ...SEMUA_DRIVE });
+      const res = await api.files.get(
+        { fileId, fields: "name,mimeType,size", ...SEMUA_DRIVE },
+        { timeout: BATAS_UNDUH_MS },
+      );
       return { nama: res.data.name ?? "", mimeType: res.data.mimeType ?? "", ukuran: Number(res.data.size ?? 0) };
     },
 
+    // Tanpa timeout: timeout gaxios juga memutus aliran yang sedang berjalan, sedangkan video bisa diputar lama.
     async aliranBerkas(fileId, rentang) {
       const { Readable } = await import("node:stream");
       const res = await api.files.get(

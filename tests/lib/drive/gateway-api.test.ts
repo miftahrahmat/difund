@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = {
   files: { list: vi.fn(), create: vi.fn(), get: vi.fn() },
@@ -11,13 +11,29 @@ vi.mock("../../../src/lib/google/client", async (orig) => ({
 }));
 
 import { Readable } from "node:stream";
-import { BerkasTidakDitemukan, createGoogleDriveGateway } from "../../../src/lib/drive/gateway";
+import {
+  BATAS_UNDUH_MS,
+  BerkasTidakDitemukan,
+  IzinDriveKurang,
+  batasWaktuUnggah,
+  createGoogleDriveGateway,
+} from "../../../src/lib/drive/gateway";
+
+/** Tiruan permintaan yang menggantung: hanya berakhir bila diberi timeout, seperti gaxios. */
+function menggantung(opts?: { timeout?: number }): Promise<never> {
+  return new Promise((_, reject) => {
+    if (opts?.timeout) setTimeout(() => reject(new Error("The operation was aborted due to timeout")), opts.timeout);
+  });
+}
 
 beforeEach(() => {
   api.files.list.mockReset().mockResolvedValue({ data: { files: [] } });
   api.files.create.mockReset().mockResolvedValue({ data: { id: "baru" } });
   api.files.get.mockReset();
   auth.request.mockReset();
+});
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("daftarGambar", () => {
@@ -91,6 +107,14 @@ describe("unggah", () => {
     expect(r).toEqual({ id: "baru" });
     expect(api.files.create).toHaveBeenCalledTimes(1);
     expect(auth.request).not.toHaveBeenCalled();
+    const c = api.files.create.mock.calls[0][0];
+    expect(c.requestBody).toEqual({ name: "a.jpg", parents: ["f1"], mimeType: "image/jpeg" });
+    expect(c.media.mimeType).toBe("image/jpeg");
+  });
+  it.each(["image/jpeg", "audio/wav", "application/json"])("unggah sederhana menyimpan mimeType %s di metadata", async (m) => {
+    const gw = await createGoogleDriveGateway();
+    await gw.unggah({ nama: "x", mimeType: m, data: Buffer.from("isi"), indukId: "f1" });
+    expect(api.files.create.mock.calls[0][0].requestBody.mimeType).toBe(m);
   });
   it("berkas 6 MB memakai unggah resumable: POST metadata lalu satu PUT ke Location", async () => {
     auth.request
@@ -105,12 +129,56 @@ describe("unggah", () => {
     const [mulai] = auth.request.mock.calls[0];
     expect(mulai.url).toBe("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true");
     expect(mulai.method).toBe("POST");
-    expect(mulai.data).toEqual({ name: "v1-1080x1920.mp4", parents: ["f1"] });
+    expect(mulai.data).toEqual({ name: "v1-1080x1920.mp4", parents: ["f1"], mimeType: "video/mp4" });
     expect(mulai.headers["X-Upload-Content-Type"]).toBe("video/mp4");
+    expect(mulai.headers["X-Upload-Content-Length"]).toBe(String(data.length));
+    expect(mulai.timeout).toBe(BATAS_UNDUH_MS);
     const [kirim] = auth.request.mock.calls[1];
     expect(kirim.url).toBe("https://unggah.example/sesi1");
     expect(kirim.method).toBe("PUT");
+    expect(kirim.headers).toEqual({ "Content-Type": "video/mp4" });
     expect(kirim.data).toBe(data);
+    expect(kirim.timeout).toBe(batasWaktuUnggah(data.length));
+  });
+  it("batas waktu PUT: minimal 120 detik, lalu sekitar 256 KB per detik", () => {
+    expect(batasWaktuUnggah(6 * 1024 * 1024)).toBe(120_000);
+    expect(batasWaktuUnggah(50 * 1024 * 1024)).toBe(204_800);
+  });
+  it("POST sesi yang menggantung ditolak setelah batas waktunya", async () => {
+    vi.useFakeTimers();
+    auth.request.mockImplementation(menggantung);
+    const gw = await createGoogleDriveGateway();
+    const p = gw.unggah({ nama: "a.mp4", mimeType: "video/mp4", data: Buffer.alloc(6 * 1024 * 1024), indukId: "f1" });
+    const hasil = p.then(() => "selesai", (e: Error) => e.message);
+    await vi.advanceTimersByTimeAsync(BATAS_UNDUH_MS);
+    expect(await hasil).toBe("The operation was aborted due to timeout");
+  });
+  it("PUT yang menggantung ditolak setelah batas waktunya, tidak lebih awal", async () => {
+    vi.useFakeTimers();
+    auth.request
+      .mockResolvedValueOnce({ headers: new Headers({ location: "https://unggah.example/sesi1" }), data: {} })
+      .mockImplementationOnce(menggantung);
+    const gw = await createGoogleDriveGateway();
+    let hasil: string | undefined;
+    gw.unggah({ nama: "a.mp4", mimeType: "video/mp4", data: Buffer.alloc(6 * 1024 * 1024), indukId: "f1" }).then(
+      () => (hasil = "selesai"),
+      (e: Error) => (hasil = e.message),
+    );
+    await vi.advanceTimersByTimeAsync(119_000);
+    expect(hasil).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(hasil).toBe("The operation was aborted due to timeout");
+  });
+  it("PUT ditolak Drive: 403 izin kurang menjadi IzinDriveKurang, 404 menjadi BerkasTidakDitemukan", async () => {
+    const galat = (code: number, reason: string) =>
+      Object.assign(new Error(reason), { code, response: { status: code, data: { error: { errors: [{ reason }] } } } });
+    const sesi = { headers: new Headers({ location: "https://unggah.example/sesi1" }), data: {} };
+    const gw = await createGoogleDriveGateway();
+    const unggah = () => gw.unggah({ nama: "a.mp4", mimeType: "video/mp4", data: Buffer.alloc(6 * 1024 * 1024), indukId: "f1" });
+    auth.request.mockResolvedValueOnce(sesi).mockRejectedValueOnce(galat(403, "insufficientPermissions"));
+    await expect(unggah()).rejects.toBeInstanceOf(IzinDriveKurang);
+    auth.request.mockResolvedValueOnce(sesi).mockRejectedValueOnce(galat(404, "notFound"));
+    await expect(unggah()).rejects.toBeInstanceOf(BerkasTidakDitemukan);
   });
   it("tanpa Location: galat", async () => {
     auth.request.mockResolvedValueOnce({ headers: new Headers(), data: {} });
@@ -128,6 +196,15 @@ describe("metaBerkas", () => {
     const gw = await createGoogleDriveGateway();
     expect(await gw.metaBerkas("x")).toEqual({ nama: "v1.mp4", mimeType: "video/mp4", ukuran: 1234 });
     expect(api.files.get.mock.calls[0][0]).toMatchObject({ fileId: "x", fields: "name,mimeType,size", supportsAllDrives: true });
+    expect(api.files.get.mock.calls[0][1]).toEqual({ timeout: BATAS_UNDUH_MS });
+  });
+  it("permintaan yang menggantung ditolak setelah batas waktunya", async () => {
+    vi.useFakeTimers();
+    api.files.get.mockImplementation((_p: unknown, o?: { timeout?: number }) => menggantung(o));
+    const gw = await createGoogleDriveGateway();
+    const hasil = gw.metaBerkas("x").then(() => "selesai", (e: Error) => e.message);
+    await vi.advanceTimersByTimeAsync(BATAS_UNDUH_MS);
+    expect(await hasil).toBe("The operation was aborted due to timeout");
   });
   it("404 menjadi BerkasTidakDitemukan", async () => {
     api.files.get.mockRejectedValue(Object.assign(new Error("not found"), { code: 404 }));
