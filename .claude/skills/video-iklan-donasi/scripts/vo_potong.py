@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Potong narasi penuh menjadi satu file per baris naskah, rapatkan jeda, lalu rapikan suaranya.
 
-Pakai:  python3 vo_potong.py vo/vo_full.wav potongan.json public/v2 [--tempo 1.06]
+Pakai:  python3 vo_potong.py vo/vo_full.wav potongan.json public/v2 [--tempo 1.06] [--jeda 0.42]
 potongan.json: {"A": [0, 7.18], "B": [8.16, 12.99], ...}  (detik di vo_full.wav)
 
 Tiap potongan:
-- jeda di dalam kalimat dipendekkan maks 0,42 dtk (0,5 dtk untuk baris pertama dan terakhir,
-  yang memang butuh napas), jeda di ujung dipangkas jadi 0,08 dtk;
+- jeda di dalam kalimat dipendekkan maks --jeda dtk (default 0,42; baris pertama dan terakhir
+  +0,08 karena memang butuh napas), jeda di ujung dipangkas jadi 0,08 dtk. Untuk versi pendek
+  (30 dtk) pakai --jeda 0.3: jeda tetap terasa, hemat ±1 dtk;
 - atempo (default 1.06: Aoede cenderung lambat; 1.04-1.08 masih terdengar wajar),
   highpass 70 Hz, kompresor ringan, loudnorm -16 LUFS, 48 kHz.
 Menulis <outdir>/<ID>.wav dan <outdir>/durasi.json (durasi tiap potongan, dipakai di VO_DUR).
@@ -17,6 +18,7 @@ import numpy as np, soundfile as sf
 p = argparse.ArgumentParser()
 p.add_argument("wav"); p.add_argument("potongan"); p.add_argument("outdir")
 p.add_argument("--tempo", type=float, default=1.06)
+p.add_argument("--jeda", type=float, default=0.42)
 a = p.parse_args()
 y, sr = sf.read(a.wav)
 if y.ndim > 1: y = y.mean(axis=1)
@@ -43,7 +45,7 @@ def rapatkan(x, maxsil):
 
 info = {}
 for k, (s, e) in cuts.items():
-    x = rapatkan(y[int(s * sr):int(e * sr)], 0.5 if k in (ids[0], ids[-1]) else 0.42)
+    x = rapatkan(y[int(s * sr):int(e * sr)], a.jeda + 0.08 if k in (ids[0], ids[-1]) else a.jeda)
     tmp = f"{a.outdir}/{k}_raw.wav"; sf.write(tmp, x, sr)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", tmp, "-af",
         f"atempo={a.tempo},highpass=f=70,acompressor=threshold=-20dB:ratio=2.5:attack=5:release=120,loudnorm=I=-16:TP=-1.5:LRA=7",

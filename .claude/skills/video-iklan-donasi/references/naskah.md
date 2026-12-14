@@ -5,6 +5,16 @@
 Durasi total 45–50 dtk untuk Reels/Feed. Versi 30 dtk untuk Story dan tes biaya: buang jeda
 rasa dan perpendek bagian masalah, jangan buang cliffhanger dan ajakan.
 
+**Resep versi 30 dtk (sudah dibuat untuk Tebar Qur'an):** pakai rekaman narasi yang sama (tidak
+perlu panggilan Speko baru), potong ulang dengan `vo_potong.py --jeda 0.3`, lalu jalankan
+`vo_kata.py` lagi untuk potongan baru. Simpan potongannya di `public/v2/30/`, dan buat komposisi
+terpisah dari salinan template. Yang dipertahankan: hook (A), satu kalimat masalah + ketabahan (C),
+cliffhanger (D, 2,6 dtk), jawaban (E, F), ajakan pribadi "… dari Anda" (H), kalimat penutup yang
+memohon (J), penutup 2,3 dtk. Yang dibuang: detail masalah kedua (B), jeda rasa, "masih banyak
+yang menunggu" (G), dan "pahala yang terus mengalir" (I). Hasilnya 30,0 dtk.
+Di penutup yang pendek, musik dinaikkan (×1,9) dan dipudarkan 0,8 dtk saja. Kalau tidak, kartu
+penutup terdengar jauh lebih pelan dari narasi.
+
 | Bagian | Durasi | Isi | Kenapa |
 |---|---|---|---|
 | **Hook** | 0–7 dtk | Close-up benda/kondisi yang paling menyentak, kamera mundur memperlihatkan orangnya. Teks besar sudah tampil di **frame pertama**, tidak menunggu suara. | 50–60% penonton pergi di 3 detik pertama, dan 80% menonton tanpa suara. Kalimat yang membantah dugaan ("Ini bukan buku bekas.") membuat orang berhenti menggulir. |
