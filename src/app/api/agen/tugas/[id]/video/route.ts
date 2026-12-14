@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { agentGuard } from "../../../../../../lib/agen/auth";
-import { bacaBodyTerbatas } from "../../../../../../lib/agen/body";
+import { bacaMultipart } from "../../../../../../lib/agen/multipart";
 import { createGoogleDriveGateway } from "../../../../../../lib/drive/gateway";
 import { KontenDitolak } from "../../../../../../lib/konten/unduh";
-import { parseDataVideo, simpanVideo } from "../../../../../../lib/konten/video";
+import { BATAS_BERKAS_VIDEO, parseDataVideo, simpanVideo } from "../../../../../../lib/konten/video";
 import { errorResponse } from "../../../../../../lib/pull/errors";
 import { AlurTidakBoleh } from "../../../../../../lib/tugas/alur";
 import { createKerjaRepo } from "../../../../../../lib/tugas/createRepo";
@@ -14,14 +14,10 @@ export const dynamic = "force-dynamic";
 /** Seluruh body multipart: video 50 MB ditambah sampul, narasi, kata dan data. */
 const MAKS_BODY_VIDEO = 54 * 1024 * 1024;
 
-const bad = (message: string, status = 400) => NextResponse.json({ error: message }, { status });
+/** Bagian data adalah JSON kecil (teks dan daftar foto). */
+const MAKS_DATA = 100_000;
 
-async function bagianBerkas(form: FormData, nama: string): Promise<Buffer | string> {
-  const v = form.get(nama);
-  if (v === null) return `Bagian ${nama} wajib ada`;
-  if (typeof v === "string") return `Bagian ${nama} wajib berupa berkas`;
-  return Buffer.from(await v.arrayBuffer());
-}
+const bad = (message: string, status = 400) => NextResponse.json({ error: message }, { status });
 
 export async function POST(
   request: Request,
@@ -30,27 +26,20 @@ export async function POST(
   const denied = agentGuard(request);
   if (denied) return denied;
 
-  const body = await bacaBodyTerbatas(request, MAKS_BODY_VIDEO);
-  if (!body.ok) return body.response;
-
-  let form: FormData;
-  try {
-    form = await new Response(new Uint8Array(body.data), {
-      headers: { "content-type": request.headers.get("content-type") ?? "" },
-    }).formData();
-  } catch {
-    return bad("Body harus multipart/form-data");
-  }
+  // Body dibaca sambil mengalir: tiap berkas dibatasi saat datang dan disimpan sekali di memori.
+  const form = await bacaMultipart(request, { maksBody: MAKS_BODY_VIDEO, berkas: BATAS_BERKAS_VIDEO, maksTeks: MAKS_DATA });
+  if (!form.ok) return form.response;
 
   const berkas: Record<string, Buffer> = {};
   for (const nama of ["video", "sampul", "narasi", "kataAsli"]) {
-    const b = await bagianBerkas(form, nama);
-    if (typeof b === "string") return bad(b);
+    const b = form.berkas.get(nama);
+    if (!b) return bad(form.teks.has(nama) ? `Bagian ${nama} wajib berupa berkas` : `Bagian ${nama} wajib ada`);
     berkas[nama] = b;
   }
-  const dataMentah = form.get("data");
-  if (dataMentah === null) return bad("Bagian data wajib ada");
-  if (typeof dataMentah !== "string") return bad("Bagian data wajib berupa teks JSON");
+  const dataMentah = form.teks.get("data");
+  if (dataMentah === undefined) {
+    return bad(form.berkasLain.has("data") ? "Bagian data wajib berupa teks JSON" : "Bagian data wajib ada");
+  }
   let json: unknown;
   try {
     json = JSON.parse(dataMentah);

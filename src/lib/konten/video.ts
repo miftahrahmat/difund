@@ -19,6 +19,13 @@ export const MAKS_VIDEO = 50 * MB;
 export const MAKS_SAMPUL = 2 * MB;
 export const MAKS_NARASI = 10 * MB;
 export const MAKS_KATA = 200 * KB;
+/** Batas tiap berkas unggahan video; rute memakainya saat body mengalir, periksaBerkas memakainya lagi. */
+export const BATAS_BERKAS_VIDEO = {
+  video: { maks: MAKS_VIDEO, pesan: "Video lebih dari 50 MB" },
+  sampul: { maks: MAKS_SAMPUL, pesan: "Sampul lebih dari 2 MB" },
+  narasi: { maks: MAKS_NARASI, pesan: "Narasi lebih dari 10 MB" },
+  kataAsli: { maks: MAKS_KATA, pesan: "Waktu kata lebih dari 200 KB" },
+} as const;
 const DURASI_MIN = 10;
 const DURASI_MAKS = 75;
 /** Selisih terbesar antara `durasi` di data dan durasi hasil baca server. */
@@ -62,7 +69,8 @@ const detik = (n: number) => String(Math.round(n * 10) / 10).replace(".", ",");
 function periksaBerkas(input: InputVideo): number {
   const { video, sampul, narasi, kataAsli, data } = input;
 
-  if (video.length > MAKS_VIDEO) throw new KontenDitolak("Video lebih dari 50 MB");
+  const B = BATAS_BERKAS_VIDEO;
+  if (video.length > B.video.maks) throw new KontenDitolak(B.video.pesan);
   const mp4 = bacaMp4(video);
   if (!mp4) throw new KontenDitolak("Video harus berupa MP4 yang sah (kotak ftyp dan moov terbaca)");
   if (`${mp4.lebar}x${mp4.tinggi}` !== UKURAN_VIDEO) {
@@ -79,7 +87,7 @@ function periksaBerkas(input: InputVideo): number {
     );
   }
 
-  if (sampul.length > MAKS_SAMPUL) throw new KontenDitolak("Sampul lebih dari 2 MB");
+  if (sampul.length > B.sampul.maks) throw new KontenDitolak(B.sampul.pesan);
   if (jenisGambar(sampul) !== "image/jpeg") throw new KontenDitolak("Sampul harus berupa JPEG");
   const dim = ukuranGambar(sampul);
   if (!dim || `${dim.lebar}x${dim.tinggi}` !== UKURAN_VIDEO) {
@@ -88,10 +96,10 @@ function periksaBerkas(input: InputVideo): number {
     );
   }
 
-  if (narasi.length > MAKS_NARASI) throw new KontenDitolak("Narasi lebih dari 10 MB");
+  if (narasi.length > B.narasi.maks) throw new KontenDitolak(B.narasi.pesan);
   if (!adalahWav(narasi)) throw new KontenDitolak("Narasi harus berupa WAV (RIFF/WAVE)");
 
-  if (kataAsli.length > MAKS_KATA) throw new KontenDitolak("Waktu kata lebih dari 200 KB");
+  if (kataAsli.length > B.kataAsli.maks) throw new KontenDitolak(B.kataAsli.pesan);
   try {
     JSON.parse(kataAsli.toString("utf8"));
   } catch {

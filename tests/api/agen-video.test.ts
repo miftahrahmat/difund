@@ -38,6 +38,57 @@ function formulir(hilang?: string, dataStr: string = JSON.stringify(data)): Form
   f.append("data", dataStr);
   return f;
 }
+const BATAS = "----batasUji";
+const MB = 1024 * 1024;
+type Bagian = { nama: string; berkas?: boolean; isi?: string; ukuran?: number };
+const KEPALA_BERKAS = (nama: string) =>
+  `--${BATAS}\r\nContent-Disposition: form-data; name="${nama}"; filename="${nama}.bin"\r\nContent-Type: application/octet-stream\r\n\r\n`;
+const KEPALA_TEKS = (nama: string) => `--${BATAS}\r\nContent-Disposition: form-data; name="${nama}"\r\n\r\n`;
+
+/** Body multipart sebagai aliran 1 MB per potong; bagian besar tidak pernah dibuat utuh di memori. */
+function aliranMultipart(bagian: Bagian[], akhir = `--${BATAS}--\r\n`) {
+  const nol = new Uint8Array(MB);
+  const potongan: Uint8Array[] = [];
+  for (const b of bagian) {
+    potongan.push(Buffer.from(b.berkas === false ? KEPALA_TEKS(b.nama) : KEPALA_BERKAS(b.nama)));
+    if (b.isi !== undefined) potongan.push(Buffer.from(b.isi));
+    let sisa = b.ukuran ?? 0;
+    while (sisa > 0) {
+      const n = Math.min(MB, sisa);
+      potongan.push(n === MB ? nol : nol.subarray(0, n));
+      sisa -= n;
+    }
+    potongan.push(Buffer.from("\r\n"));
+  }
+  potongan.push(Buffer.from(akhir));
+  const status = { ditarik: 0, total: potongan.length, dibatalkan: false };
+  const body = new ReadableStream<Uint8Array>({
+    pull(c) {
+      if (status.ditarik >= potongan.length) return c.close();
+      c.enqueue(potongan[status.ditarik++]);
+    },
+    cancel() {
+      status.dibatalkan = true;
+    },
+  });
+  const req = new Request("http://x/api/agen/tugas/t1/video", {
+    method: "POST",
+    body,
+    // @ts-expect-error duplex wajib untuk body stream
+    duplex: "half",
+    headers: { authorization: `Bearer ${TOKEN}`, "content-type": `multipart/form-data; boundary=${BATAS}` },
+  });
+  return { req, status };
+}
+const LENGKAP = (ganti: Partial<Record<string, Bagian>> = {}): Bagian[] =>
+  [
+    { nama: "video", isi: "vid" },
+    { nama: "sampul", isi: "smp" },
+    { nama: "narasi", isi: "nar" },
+    { nama: "kataAsli", isi: "[]" },
+    { nama: "data", berkas: false, isi: JSON.stringify(data) },
+  ].map((b) => ganti[b.nama] ?? b);
+
 async function reqMultipart(f: FormData, t: string | null = TOKEN): Promise<Request> {
   const tmp = new Request("http://x/api/agen/tugas/t1/video", { method: "POST", body: f });
   const buf = Buffer.from(await tmp.arrayBuffer());
@@ -144,5 +195,72 @@ describe("POST /api/agen/tugas/[id]/video", () => {
   it("AlurTidakBoleh 409", async () => {
     vi.mocked(simpanVideo).mockRejectedValue(new AlurTidakBoleh("x"));
     expect((await POST(await reqMultipart(formulir()), params("t1"))).status).toBe(409);
+  });
+
+  it("aliran multipart sah 201", async () => {
+    vi.mocked(simpanVideo).mockResolvedValue({ versi: 1, konten: [] } as never);
+    const { req } = aliranMultipart(LENGKAP({ video: { nama: "video", ukuran: 3 * MB } }));
+    expect((await POST(req, params("t1"))).status).toBe(201);
+    const [, , input] = vi.mocked(simpanVideo).mock.calls[0];
+    expect(input.video.length).toBe(3 * MB);
+    expect(input.sampul.toString()).toBe("smp");
+  });
+  it.each([
+    ["video", 50 * MB + 1, "Video lebih dari 50 MB"],
+    ["sampul", 2 * MB + 1, "Sampul lebih dari 2 MB"],
+    ["narasi", 10 * MB + 1, "Narasi lebih dari 10 MB"],
+    ["kataAsli", 200 * 1024 + 1, "Waktu kata lebih dari 200 KB"],
+  ])("bagian %s melewati batasnya: 413 dengan pesannya, aliran dibatalkan", async (nama, ukuran, pesan) => {
+    // Bagian yang kebesaran diletakkan pertama dan diikuti 3 MB lagi: pembacaan harus berhenti sebelum akhir.
+    const bagian = LENGKAP({ [nama]: { nama, ukuran } });
+    const urut = [bagian.find((b) => b.nama === nama)!, ...bagian.filter((b) => b.nama !== nama), { nama: "ekor", ukuran: 3 * MB }];
+    const { req, status } = aliranMultipart(urut);
+    const res = await POST(req, params("t1"));
+    expect(res.status).toBe(413);
+    expect(await res.json()).toEqual({ error: pesan });
+    expect(status.dibatalkan).toBe(true);
+    expect(status.ditarik).toBeLessThan(status.total);
+    expect(simpanVideo).not.toHaveBeenCalled();
+  });
+  it("bagian data lebih dari 100 KB 413", async () => {
+    const { req } = aliranMultipart(LENGKAP({ data: { nama: "data", berkas: false, isi: "x".repeat(100_001) } }));
+    const res = await POST(req, params("t1"));
+    expect(res.status).toBe(413);
+    expect(await res.json()).toEqual({ error: "Bagian data lebih dari 100 KB" });
+    expect(simpanVideo).not.toHaveBeenCalled();
+  });
+  it("bagian data berupa berkas 400", async () => {
+    const { req } = aliranMultipart(LENGKAP({ data: { nama: "data", isi: JSON.stringify(data) } }));
+    const res = await POST(req, params("t1"));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "Bagian data wajib berupa teks JSON" });
+  });
+  it("bagian tak dikenal diabaikan", async () => {
+    vi.mocked(simpanVideo).mockResolvedValue({ versi: 1, konten: [] } as never);
+    const { req } = aliranMultipart([{ nama: "lain", ukuran: MB }, ...LENGKAP(), { nama: "catatan", berkas: false, isi: "hai" }]);
+    expect((await POST(req, params("t1"))).status).toBe(201);
+  });
+  it("bagian berulang: yang pertama dipakai", async () => {
+    vi.mocked(simpanVideo).mockResolvedValue({ versi: 1, konten: [] } as never);
+    const { req } = aliranMultipart([...LENGKAP(), { nama: "video", isi: "kedua" }]);
+    expect((await POST(req, params("t1"))).status).toBe(201);
+    expect(vi.mocked(simpanVideo).mock.calls[0][2].video.toString()).toBe("vid");
+  });
+  it("body bukan multipart 400", async () => {
+    const req = new Request("http://x/api/agen/tugas/t1/video", {
+      method: "POST",
+      body: JSON.stringify(data),
+      headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" },
+    });
+    const res = await POST(req, params("t1"));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "Body harus multipart/form-data" });
+  });
+  it("multipart terpotong 400", async () => {
+    const { req } = aliranMultipart(LENGKAP(), "");
+    const res = await POST(req, params("t1"));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "Body harus multipart/form-data" });
+    expect(simpanVideo).not.toHaveBeenCalled();
   });
 });
