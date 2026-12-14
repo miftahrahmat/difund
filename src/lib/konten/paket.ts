@@ -13,7 +13,7 @@ export type VersiPaket = {
 /** Kelompokkan baris konten per versi (terbaru dulu); gambar urut menurut nama berkas. */
 export function susunPaket(konten: Konten[], tautan: (fileId: string) => string): VersiPaket[] {
   const per = new Map<number, Konten[]>();
-  for (const k of konten) per.set(k.versi, [...(per.get(k.versi) ?? []), k]);
+  for (const k of konten.filter((x) => x.media !== "video")) per.set(k.versi, [...(per.get(k.versi) ?? []), k]);
   return [...per.entries()]
     .sort((a, b) => b[0] - a[0])
     .map(([versi, baris]) => {
@@ -29,6 +29,43 @@ export function susunPaket(konten: Konten[], tautan: (fileId: string) => string)
         tautanDesain: [...new Set(baris.map((k) => k.tautanDesain).filter(Boolean))],
       };
     });
+}
+
+export type VersiVideo = {
+  versi: number;
+  dibuat: string;
+  url: string;
+  urlSampul: string;
+  durasi: number;
+  musik: string;
+  suara: string;
+  driveFileId: string;
+  teks: { utama: string; judul: string; deskripsi: string; cta: string };
+  fotoDipakai: string[];
+};
+
+/** Satu baris video per versi (terbaru dulu). Sampul JPEG lewat tautan gambar, mp4 lewat tautan video. */
+export function susunPaketVideo(
+  konten: Konten[],
+  tautanVideo: (fileId: string) => string,
+  tautanGambar: (fileId: string) => string,
+  judulMusik: (id: string) => string,
+): VersiVideo[] {
+  return konten
+    .filter((k) => k.media === "video")
+    .sort((a, b) => b.versi - a.versi)
+    .map((k) => ({
+      versi: k.versi,
+      dibuat: k.dibuat,
+      url: tautanVideo(k.driveFileId),
+      urlSampul: tautanGambar(k.sampulFileId),
+      durasi: k.durasi,
+      musik: judulMusik(k.musik),
+      suara: k.suara,
+      driveFileId: k.driveFileId,
+      teks: { utama: k.teksUtama, judul: k.judul, deskripsi: k.deskripsi, cta: k.cta },
+      fotoDipakai: k.fotoDipakai,
+    }));
 }
 
 type Judul = { judul: string; isi: string; hasil?: string; jenis?: string };

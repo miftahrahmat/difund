@@ -27,3 +27,11 @@ export const TREK_MUSIK: readonly TrekMusik[] = [
     berkas: "mixkit-614.mp3",
   },
 ];
+
+/** Nama tampil trek, mis. "Silent Descent (Mixkit)": judul plus sumber dari host tautan. Id tak dikenal apa adanya. */
+export function judulMusik(id: string): string {
+  const t = TREK_MUSIK.find((x) => x.id === id);
+  if (!t) return id;
+  const sumber = new URL(t.sumber).hostname.replace(/^www\./, "").split(".")[0];
+  return `${t.judul} (${sumber.charAt(0).toUpperCase()}${sumber.slice(1)})`;
+}
