@@ -1,6 +1,6 @@
 # Konten video oleh agen (Tahap 1)
 
-Status: menunggu persetujuan pemilik (pertanyaan peninjau sudah dijawab).
+Status: disetujui pemilik 2026-12-14.
 
 Melanjutkan:
 - `docs/superpowers/specs/2026-12-11-ruang-kerja-agen-design.md`: ruang kerja agen, tugas, persetujuan pemilik.
