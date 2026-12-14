@@ -25,6 +25,8 @@ COPY --from=build --chown=difund:difund /app/.next/standalone ./
 COPY --from=build --chown=difund:difund /app/.next/static ./.next/static
 # Berkas statis publik (mis. /aset/logo-amalsholeh.png); mode standalone tidak menyalinnya sendiri
 COPY --from=build --chown=difund:difund /app/public ./public
+# Backsound berlisensi untuk rute agen (dibaca dari process.cwd()/aset-agen)
+COPY --from=build --chown=difund:difund /app/aset-agen ./aset-agen
 # Pemicu tarikan harian untuk Scheduled Task Coolify (lihat docs/coolify.md)
 COPY --chown=difund:difund deploy/jobs/harian.mjs ./jobs/harian.mjs
 USER difund
