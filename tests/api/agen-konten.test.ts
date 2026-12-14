@@ -98,4 +98,17 @@ describe("GET /api/agen/tugas/[id]/konten", () => {
     expect(j.konten.map((k: { id: string }) => k.id)).toEqual(["knt_2", "knt_1"]);
     expect(j.konten[0].url).toMatch(/^http:\/\/difund\.test\/api\/berkas\/f2\?exp=\d+&sig=[0-9a-f]{64}$/);
   });
+  it("baris video: url video, urlSampul lewat rute gambar, urlNarasi dan urlKata lewat rute video", async () => {
+    const dasar = { tugasId: "t1", ukuran: "1080x1920" as const, namaFile: "v.mp4", tautanDesain: "", fotoDipakai: [], teksUtama: "t", judul: "j", deskripsi: "", cta: "c", storyboardId: "sb", durasi: 30, musik: "m", suara: "s" };
+    await konten.appendMany([
+      { ...dasar, id: "knt_v", versi: 1, driveFileId: "fv", media: "video" as const, sampulFileId: "fs", narasiFileId: "fn", kataFileId: "fk", dibuat: "2026-12-01T00:00:00.000Z" },
+    ]);
+    const j = await (await GET(get(), params("t1"))).json();
+    const k = j.konten[0];
+    expect(k.url).toContain("/api/berkas/video/fv?");
+    expect(k.urlNarasi).toContain("/api/berkas/video/fn?");
+    expect(k.urlKata).toContain("/api/berkas/video/fk?");
+    expect(k.urlSampul).toMatch(/\/api\/berkas\/fs\?/);
+    expect(k.urlSampul).not.toContain("/video/");
+  });
 });

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { agentGuard } from "../../../../../../lib/agen/auth";
 import { bacaBodyJson } from "../../../../../../lib/agen/body";
 import { createGoogleDriveGateway } from "../../../../../../lib/drive/gateway";
-import { buatTautanBerkas } from "../../../../../../lib/drive/tautan";
+import { buatTautanBerkas, buatTautanVideo } from "../../../../../../lib/drive/tautan";
 import { parseKontenAgen } from "../../../../../../lib/konten/schema";
 import { simpanKonten } from "../../../../../../lib/konten/simpan";
 import { KontenDitolak } from "../../../../../../lib/konten/unduh";
@@ -32,7 +32,18 @@ export async function GET(
       a.dibuat < b.dibuat ? 1 : a.dibuat > b.dibuat ? -1 : b.versi - a.versi,
     );
     return NextResponse.json({
-      konten: daftar.map((k) => ({ ...k, url: buatTautanBerkas(k.driveFileId) })),
+      konten: daftar.map((k) =>
+        k.media === "video"
+          ? {
+              ...k,
+              url: buatTautanVideo(k.driveFileId),
+              // Sampul JPEG dilayani rute gambar; rute video hanya mp4/wav/json.
+              urlSampul: buatTautanBerkas(k.sampulFileId),
+              urlNarasi: buatTautanVideo(k.narasiFileId),
+              urlKata: buatTautanVideo(k.kataFileId),
+            }
+          : { ...k, url: buatTautanBerkas(k.driveFileId) },
+      ),
     });
   } catch (err) {
     return errorResponse(err);
