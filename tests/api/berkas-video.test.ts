@@ -3,12 +3,14 @@ import { resetEnvCacheForTests } from "../../src/lib/env";
 import { BerkasTidakDitemukan } from "../../src/lib/drive/gateway";
 import { GoogleNotConnectedError } from "../../src/lib/google/client";
 import { buatTautanVideo } from "../../src/lib/drive/tautan";
+import { createFakeDriveGateway } from "../../src/lib/drive/fakeGateway";
 
 const metaBerkas = vi.fn();
 const aliranBerkas = vi.fn();
+let gateway: unknown = null;
 vi.mock("../../src/lib/drive/gateway", async (orig) => ({
   ...(await orig<typeof import("../../src/lib/drive/gateway")>()),
-  createGoogleDriveGateway: async () => ({ metaBerkas, aliranBerkas }),
+  createGoogleDriveGateway: async () => gateway ?? { metaBerkas, aliranBerkas },
 }));
 
 import { GET } from "../../src/app/api/berkas/video/[fileId]/route";
@@ -30,6 +32,7 @@ beforeEach(() => {
   resetEnvCacheForTests();
   metaBerkas.mockReset();
   aliranBerkas.mockReset();
+  gateway = null;
 });
 
 describe("GET /api/berkas/video/[fileId]", () => {
@@ -113,6 +116,15 @@ describe("GET /api/berkas/video/[fileId]", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("audio/wav");
   });
+  it.each(["audio/x-wav", "audio/wave"])("alias WAV %s: 200, dan di atas 10 MB 404", async (jenis) => {
+    metaBerkas.mockResolvedValue({ nama: "n.wav", mimeType: jenis, ukuran: MB });
+    aliranBerkas.mockResolvedValue(strim(new Uint8Array(4)));
+    const res = await GET(req(), ctx("abc"));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe(jenis);
+    metaBerkas.mockResolvedValue({ nama: "n.wav", mimeType: jenis, ukuran: 11 * MB });
+    expect((await GET(req(), ctx("abc"))).status).toBe(404);
+  });
   it("Drive 404: 404", async () => {
     metaBerkas.mockRejectedValue(new BerkasTidakDitemukan());
     const res = await GET(req(), ctx("abc"));
@@ -124,5 +136,14 @@ describe("GET /api/berkas/video/[fileId]", () => {
     const res = await GET(req(), ctx("abc"));
     expect(res.status).toBe(503);
     expect(await res.json()).toEqual({ error: "Berkas sedang tidak bisa diambil" });
+  });
+  it("narasi yang dicatat Drive sebagai audio/x-wav tetap tersaji utuh", async () => {
+    const drive = createFakeDriveGateway({ jenisDrive: { "audio/wav": "audio/x-wav" } });
+    gateway = drive;
+    const { id } = await drive.unggah({ nama: "v1-narasi.wav", mimeType: "audio/wav", data: Buffer.from("RIFFisi"), indukId: "f" });
+    const res = await GET(new Request(buatTautanVideo(id)), ctx(id));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("audio/x-wav");
+    expect(Buffer.from(await res.arrayBuffer()).toString()).toBe("RIFFisi");
   });
 });

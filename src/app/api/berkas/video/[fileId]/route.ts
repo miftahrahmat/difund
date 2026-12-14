@@ -12,6 +12,9 @@ const MB = 1024 * 1024;
 const BATAS: Record<string, number> = {
   "video/mp4": 60 * MB,
   "audio/wav": 10 * MB,
+  // Nama lain WAV yang bisa tercatat di Drive (berkas lama atau unggahan tanpa mimeType di metadata).
+  "audio/x-wav": 10 * MB,
+  "audio/wave": 10 * MB,
   "application/json": 10 * MB,
 };
 const TIDAK_ADA = () => Response.json({ error: "Berkas tidak ditemukan" }, { status: 404 });
