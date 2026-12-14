@@ -356,7 +356,7 @@ describe("aturan pengajuan konten gambar", () => {
     `Unggah konten dulu lewat POST /api/agen/tugas/${id}/konten sebelum mengajukan persetujuan`;
   const kontenPada = (tugasId: string, dibuat: string) => ({
     id: "knt_" + dibuat, tugasId, versi: 1, ukuran: "1080x1080" as const, driveFileId: "f", namaFile: "n.png",
-    tautanDesain: "", fotoDipakai: [], teksUtama: "t", judul: "j", deskripsi: "", cta: "c", dibuat,
+    tautanDesain: "", fotoDipakai: [], teksUtama: "t", judul: "j", deskripsi: "", cta: "c", media: "gambar" as const, sampulFileId: "", narasiFileId: "", kataFileId: "", storyboardId: "", durasi: 0, musik: "", suara: "", dibuat,
   });
   const buat = async (jenis: "konten gambar" | "copy") => {
     const [t] = await r.tugas.createMany([
@@ -485,7 +485,7 @@ describe("konten video: gerbang copy dan storyboard", () => {
   };
   const kontenPada = (tugasId: string, dibuat: string) => ({
     id: "knt_" + dibuat, tugasId, versi: 1, ukuran: "1080x1920" as const, driveFileId: "f", namaFile: "n.mp4",
-    tautanDesain: "", fotoDipakai: [], teksUtama: "t", judul: "j", deskripsi: "", cta: "c", dibuat,
+    tautanDesain: "", fotoDipakai: [], teksUtama: "t", judul: "j", deskripsi: "", cta: "c", media: "gambar" as const, sampulFileId: "", narasiFileId: "", kataFileId: "", storyboardId: "", durasi: 0, musik: "", suara: "", dibuat,
   });
 
   it("storyboard video ke dikerjakan: copy saudara belum disetujui ditolak", async () => {

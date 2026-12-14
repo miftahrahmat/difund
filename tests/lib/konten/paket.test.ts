@@ -4,7 +4,7 @@ import type { Konten } from "../../../src/lib/konten/types";
 
 const k = (o: Partial<Konten>): Konten => ({
   id: "knt_1", tugasId: "t1", versi: 1, ukuran: "1080x1080", driveFileId: "f1", namaFile: "v1-1080x1080-1.png",
-  tautanDesain: "", fotoDipakai: [], teksUtama: "T", judul: "J", deskripsi: "D", cta: "C",
+  tautanDesain: "", fotoDipakai: [], teksUtama: "T", judul: "J", deskripsi: "D", cta: "C", media: "gambar" as const, sampulFileId: "", narasiFileId: "", kataFileId: "", storyboardId: "", durasi: 0, musik: "", suara: "",
   dibuat: "2026-12-11T00:00:00.000Z", ...o,
 });
 const tautan = (id: string) => `https://x/${id}`;
@@ -28,7 +28,7 @@ describe("susunPaket", () => {
   });
   it("teks dan fotoDipakai dari baris pertama versi itu", () => {
     const r = susunPaket([
-      k({ id: "a", versi: 3, teksUtama: "Utama", judul: "Jd", deskripsi: "Ds", cta: "Ct", fotoDipakai: ["x.jpg"] }),
+      k({ id: "a", versi: 3, teksUtama: "Utama", judul: "Jd", deskripsi: "Ds", cta: "Ct", media: "gambar" as const, sampulFileId: "", narasiFileId: "", kataFileId: "", storyboardId: "", durasi: 0, musik: "", suara: "", fotoDipakai: ["x.jpg"] }),
       k({ id: "b", versi: 3, teksUtama: "Lain", fotoDipakai: ["y.jpg"], namaFile: "z.png" }),
     ], tautan);
     expect(r[0].teks).toEqual({ utama: "Utama", judul: "Jd", deskripsi: "Ds", cta: "Ct" });

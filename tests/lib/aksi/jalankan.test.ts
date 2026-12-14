@@ -133,6 +133,7 @@ beforeEach(async () => {
   const baris = (id: string, versi: number, ukuran: UkuranKonten, namaFile: string, driveFileId: string) => ({
     id, tugasId: kt.id, versi, ukuran, driveFileId, namaFile, tautanDesain: "", fotoDipakai: [],
     teksUtama: `Utama v${versi}`, judul: `Judul v${versi}`, deskripsi: "Desk", cta: "Donasi", dibuat: "2026-12-10T00:00:00.000Z",
+    media: "gambar" as const, sampulFileId: "", narasiFileId: "", kataFileId: "", storyboardId: "", durasi: 0, musik: "", suara: "",
   });
   await d.repos.konten.appendMany([
     baris("knt_0", 1, "1080x1080", "v1-1080x1080-1.png", "f_lama"),
@@ -175,7 +176,7 @@ describe("siapkanIklan", () => {
     await d.repos.konten.appendMany([
       {
         id: "knt_45", tugasId: kontenTugas.id, versi: 2, ukuran: "1080x1350", driveFileId: "f_potret", namaFile: "v2-1080x1350-1.png",
-        tautanDesain: "", fotoDipakai: [], teksUtama: "Utama v2", judul: "Judul v2", deskripsi: "Desk", cta: "Donasi", dibuat: "2026-12-10T00:00:00.000Z",
+        tautanDesain: "", fotoDipakai: [], teksUtama: "Utama v2", judul: "Judul v2", deskripsi: "Desk", cta: "Donasi", media: "gambar" as const, sampulFileId: "", narasiFileId: "", kataFileId: "", storyboardId: "", durasi: 0, musik: "", suara: "", dibuat: "2026-12-10T00:00:00.000Z",
       },
     ]);
     const { t } = await iklanBaru();
@@ -342,7 +343,7 @@ describe("siapkanIklan", () => {
     await d.repos.konten.appendMany([
       {
         id: "knt_9", tugasId: kontenTugas.id, versi: 3, ukuran: "1080x1920", driveFileId: "f_s3", namaFile: "v3-1080x1920-1.png",
-        tautanDesain: "", fotoDipakai: [], teksUtama: "U3", judul: "J3", deskripsi: "", cta: "c", dibuat: "2026-12-11T00:00:00.000Z",
+        tautanDesain: "", fotoDipakai: [], teksUtama: "U3", judul: "J3", deskripsi: "", cta: "c", media: "gambar" as const, sampulFileId: "", narasiFileId: "", kataFileId: "", storyboardId: "", durasi: 0, musik: "", suara: "", dibuat: "2026-12-11T00:00:00.000Z",
       },
     ]);
     const t = await tugasMeta("iklan baru");

@@ -56,6 +56,14 @@ export async function simpanKonten(
         deskripsi: input.teks.deskripsi,
         cta: input.teks.cta,
         dibuat,
+        media: "gambar",
+        sampulFileId: "",
+        narasiFileId: "",
+        kataFileId: "",
+        storyboardId: "",
+        durasi: 0,
+        musik: "",
+        suara: "",
       });
     }
     await d.repos.konten.appendMany(konten);

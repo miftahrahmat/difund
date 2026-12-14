@@ -88,7 +88,7 @@ describe("POST /api/agen/tugas/[id]/konten", () => {
 
 describe("GET /api/agen/tugas/[id]/konten", () => {
   it("terbaru dulu dengan url bertanda", async () => {
-    const dasar = { tugasId: "t1", ukuran: "1080x1080" as const, namaFile: "n.png", tautanDesain: "", fotoDipakai: [], teksUtama: "t", judul: "j", deskripsi: "", cta: "c" };
+    const dasar = { tugasId: "t1", ukuran: "1080x1080" as const, namaFile: "n.png", tautanDesain: "", fotoDipakai: [], teksUtama: "t", judul: "j", deskripsi: "", cta: "c", media: "gambar" as const, sampulFileId: "", narasiFileId: "", kataFileId: "", storyboardId: "", durasi: 0, musik: "", suara: "" };
     await konten.appendMany([
       { ...dasar, id: "knt_1", versi: 1, driveFileId: "f1", dibuat: "2026-12-01T00:00:00.000Z" },
       { ...dasar, id: "knt_2", versi: 2, driveFileId: "f2", dibuat: "2026-12-02T00:00:00.000Z" },
