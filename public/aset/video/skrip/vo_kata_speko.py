@@ -19,6 +19,7 @@ import json, re, sys
 from difflib import SequenceMatcher
 
 MIRIP = 0.5  # kemiripan minimal agar kata yang terdengar beda tetap dipasangkan
+TEPI = 0.2  # dtk: kata Speko boleh mulai sedikit sebelum awal potongan (waktu Speko dibulatkan 0,1 dtk)
 
 
 def normal(w):
@@ -61,8 +62,12 @@ def ke_potongan(t, p):
     return (d0 + s1 - s0) / p["tempo"]
 
 
-def sejajarkan(a, b):
+def sejajarkan(a, b, boleh=lambda i, j: True):
     """Penyejajaran kata a (naskah) dengan b (Speko), keduanya sudah dinormalkan.
+
+    boleh(i, j): kata naskah i boleh dipasangkan dengan kata Speko j (dipakai untuk membatasi
+    pasangan ke rentang waktu potongannya, supaya kata yang terulang di adegan yang tidak dipakai
+    tidak terambil).
 
     Langkah: 1:1 (sama atau mirip), 1:2 dan 2:1 (kata yang ditulis digabung/dipisah, mis.
     "insyaAllah" vs "insya Allah"), atau lewati satu kata. Hasil: {indeks a: (j_awal, j_akhir, ke, dari)}, dengan
@@ -79,9 +84,11 @@ def sejajarkan(a, b):
             langkah = [(1, 0, 1.0), (0, 1, 1.0)]
             if i < n and j < m:
                 r = 1.0 if a[i] == b[j] else SequenceMatcher(None, a[i], b[j]).ratio()
-                if r >= MIRIP: langkah.append((1, 1, 2 * (1 - r)))
-            if i < n and j + 1 < m and a[i] == b[j] + b[j + 1]: langkah.append((1, 2, 0.0))
-            if i + 1 < n and j < m and a[i] + a[i + 1] == b[j]: langkah.append((2, 1, 0.0))
+                if r >= MIRIP and boleh(i, j): langkah.append((1, 1, 2 * (1 - r)))
+            if i < n and j + 1 < m and a[i] == b[j] + b[j + 1] and boleh(i, j) and boleh(i, j + 1):
+                langkah.append((1, 2, 0.0))
+            if i + 1 < n and j < m and a[i] + a[i + 1] == b[j] and boleh(i, j) and boleh(i + 1, j):
+                langkah.append((2, 1, 0.0))
             for di, dj, k in langkah:
                 if i + di <= n and j + dj <= m and c + k < biaya[i + di][j + dj]:
                     biaya[i + di][j + dj] = c + k; asal[i + di][j + dj] = (di, dj)
@@ -100,10 +107,14 @@ def buat_kata(kata_asli, peta, naskah):
     b = [(normal(w["text"]), w["text"], w["start_ms"] / 1000, w["end_ms"] / 1000) for w in words]
     b = [w for w in b if w[0]]
     a = [(k, w) for k in naskah for w in token_naskah(naskah[k])]
-    pasang = sejajarkan([normal(w) for _, w in a], [w[0] for w in b])
-    out, masalah = {}, []
     for k in naskah:
         if k not in peta: sys.exit(f"potongan {k} tidak ada di peta.json")
+    # kata Speko hanya boleh dipasangkan dengan kata naskah dari potongan yang rentangnya memuat awal kata itu
+    rentang = {k: (peta[k]["ruas"][0][0] - TEPI, peta[k]["ruas"][-1][1]) for k in naskah}
+    boleh = lambda i, j: rentang[a[i][0]][0] <= b[j][2] < rentang[a[i][0]][1]
+    pasang = sejajarkan([normal(w) for _, w in a], [w[0] for w in b], boleh)
+    out, masalah = {}, []
+    for k in naskah:
         p = peta[k]
         akhir = ke_potongan(float("inf"), p)
         idx = [i for i, (kk, _) in enumerate(a) if kk == k]
@@ -163,6 +174,23 @@ def uji():
     assert out["B"][2][1:] == [t(0.6), t(0.7)], out["B"][2]  # interpolasi di antara "baru" dan "tiba,"
     assert out["B"][4][1:] == [t(0.8), t(1.0)], out["B"][4]
     assert masalah == ['MASALAH: kata "itu" di B tidak cocok'], masalah
+
+    # Adegan yang tidak dipakai (2–4 dtk) mengulang kata potongan A: kata itu tidak boleh diambil
+    # dari sana, walau sama persis.
+    peta = {"A": {"tempo": 1.06, "ruas": [[0.0, 2.0, 0.0]]}, "C": {"tempo": 1.06, "ruas": [[4.0, 6.0, 0.0]]}}
+    naskah = {"A": "Lihat senyum mereka.", "C": "Ada ayat lagi."}
+    W = lambda x, s, e: {"text": x, "start_ms": s, "end_ms": e}
+    luar = [W("Doakan", 2100, 2600), W("mereka.", 2600, 3300)]
+    akhir_c = [W("Ada", 4100, 4400), W("ayat", 4400, 4800), W("lagi.", 4800, 5200)]
+    asli = {"words": [W("Lihat", 0, 500), W("senyum", 500, 1000), W("mereka.", 1000, 1600)] + luar + akhir_c}
+    out, masalah = buat_kata(asli, peta, naskah)
+    assert out["A"][2] == ["mereka.", t(1.0), t(1.6)], out["A"]
+    assert masalah == [], masalah
+    # "mereka" di A tidak terdengar: yang di adegan lain tidak dipakai, jadi MASALAH + interpolasi
+    asli = {"words": [W("Lihat", 0, 500), W("senyum", 500, 1000)] + luar + akhir_c}
+    out, masalah = buat_kata(asli, peta, naskah)
+    assert out["A"][2] == ["mereka.", t(1.0), t(2.0)], out["A"]
+    assert masalah == ['MASALAH: kata "mereka." di A tidak cocok'], masalah
     print("OK")
 
 
