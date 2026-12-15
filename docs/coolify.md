@@ -54,6 +54,8 @@ Isi di menu **Environment Variables**. Cara membuat rahasia ada di setup.md lang
 | `CRON_SECRET` | hasil `openssl rand -hex 32` |
 | `AGENT_TOKEN` | hasil `openssl rand -hex 32`; kosongkan untuk mematikan API agen |
 | `PIXABAY_API_KEY` | API key gratis dari pixabay.com/api/docs (setelah masuk) untuk pencarian foto stok desainer; kosongkan untuk mematikannya |
+| `ANALISIS_TRIGGER_ID` | bagian `trig_…` dari alamat pemicu API tugas "Analisis sesuai permintaan" (lihat agen-setup.md); kosongkan untuk mematikan tombol Analisis sekarang |
+| `ANALISIS_TRIGGER_TOKEN` | kunci pemicu itu, hanya tampil sekali di claude.ai; isi hanya di sini; kosongkan untuk mematikan tombol Analisis sekarang |
 
 - `DIFUND_DOMAIN` tidak perlu diisi, karena hanya dipakai versi Compose.
 - Untuk variabel rahasia, **matikan** pilihan *Build variable / Available at build time*. Aplikasi tidak membutuhkannya saat build, dan rahasia jadi tidak tersimpan di lapisan image.
