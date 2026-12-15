@@ -20,7 +20,7 @@ function bersihkanId(ids: string[]): string[] {
  * Program yang iklan aktif terbarunya sudah hari ke-4 sampai ke-7 dan belum dianalisis, umur terbesar dulu.
  * Satu panggilan struktur Meta per program aktif yang punya kampanye. Tidak pernah melempar: galat konfigurasi
  * atau daftar laporan memberi `[]`, galat Meta pada satu program hanya menghilangkan pengingat program itu.
- * Pemanggil memakai `hariIniJakarta(now)` untuk "hari ini"; di sini `now` dipakai dengan cara yang sama.
+ * Hari ini dihitung dari `hariIniJakarta(now())` (WIB).
  */
 export async function muatPengingat(d: DepsPengingat): Promise<Pengingat[]> {
   try {

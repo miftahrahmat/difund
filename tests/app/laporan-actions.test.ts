@@ -173,6 +173,24 @@ describe("jalankanAnalisis", () => {
     expect(r).toEqual({ ok: true, sesiUrl: "https://claude.ai/code/session_1" });
     expect(strukturMock).not.toHaveBeenCalled();
   });
+  it("7 hari satu program tanpa kampanye Meta → ditolak sebelum kunci dan pemicu", async () => {
+    config.listKampanye.mockResolvedValue([{ programId: "p1", metaCampaignId: "  ", nama: "K kosong" }]);
+    const galat = { ok: false, error: "Program ini belum punya kampanye Meta" };
+    expect(await jalankanAnalisis({ program: "p1", periode: "7 hari" })).toEqual(galat);
+    // Tidak memakai kunci: panggilan kedua tetap ditolak karena kampanye, bukan karena batas waktu.
+    expect(await jalankanAnalisis({ program: "p1", periode: "7 hari" })).toEqual(galat);
+    expect(picuMock).not.toHaveBeenCalled();
+    config.listKampanye.mockResolvedValue([]);
+    expect(await jalankanAnalisis({ program: "p1", periode: "7 hari" })).toEqual(galat);
+    expect(picuMock).not.toHaveBeenCalled();
+  });
+  it("7 hari satu program dengan kampanye Meta → memicu seperti biasa", async () => {
+    config.listKampanye.mockResolvedValue([{ programId: "p1", metaCampaignId: "c9", nama: "K9" }]);
+    const r = await jalankanAnalisis({ program: "p1", periode: "7 hari" });
+    expect(config.listKampanye).toHaveBeenCalledWith("p1");
+    expect(r).toEqual({ ok: true, sesiUrl: "https://claude.ai/code/session_1" });
+    expect(picuMock).toHaveBeenCalledTimes(1);
+  });
   it("7 hari untuk semua program aktif → program 'semua'", async () => {
     const r = await jalankanAnalisis({ program: "semua", periode: "7 hari" });
     expect(r.ok).toBe(true);

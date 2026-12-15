@@ -7,6 +7,7 @@ import {
   tanggalWib,
   umurHari,
 } from "../../../src/lib/analisis/periode";
+import { addDays } from "../../../src/lib/dates";
 import type { StrukturIklan, StrukturKampanye } from "../../../src/lib/meta/pantau";
 
 function iklan(id: string, status: string, dibuat: string): StrukturIklan {
@@ -122,6 +123,27 @@ describe("hitungRentang", () => {
       ok: false,
       error: "Iklan terbaru sudah lebih dari 93 hari. Pakai 7 hari terakhir",
     });
+  });
+});
+
+describe("hitungRentang: batas 93 hari", () => {
+  const K = "2026-12-14";
+
+  it("dibuat K-92 → ok dengan rentang 93 hari", () => {
+    const dibuat = addDays(K, -92);
+    expect(hitungRentang("sejak tayang", K, dibuat)).toEqual({ ok: true, rentang: { dari: dibuat, sampai: K } });
+    expect(umurHari(dibuat, K)).toBe(93);
+  });
+
+  it("dibuat K-93 → galat lebih dari 93 hari", () => {
+    expect(hitungRentang("sejak tayang", K, addDays(K, -93))).toEqual({
+      ok: false,
+      error: "Iklan terbaru sudah lebih dari 93 hari. Pakai 7 hari terakhir",
+    });
+  });
+
+  it("dibuat = K → ok dengan rentang satu hari", () => {
+    expect(hitungRentang("sejak tayang", K, K)).toEqual({ ok: true, rentang: { dari: K, sampai: K } });
   });
 });
 

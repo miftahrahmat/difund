@@ -76,6 +76,10 @@ export async function jalankanAnalisis(input: { program: string; periode: Period
     } else {
       const dipilih = aktif.find((p) => p.id === program);
       if (!dipilih) return { ok: false, error: "Program tidak ditemukan atau tidak aktif" };
+      if (periode === "7 hari") {
+        const punyaKampanye = (await config.listKampanye(program)).some((k) => k.metaCampaignId.trim() !== "");
+        if (!punyaKampanye) return { ok: false, error: "Program ini belum punya kampanye Meta" };
+      }
     }
 
     const kunci = `${program}|${periode}`;

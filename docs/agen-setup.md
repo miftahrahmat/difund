@@ -66,15 +66,15 @@ Baca panduan di https://indit.amalsholeh.com/api/agen/panduan lalu jalankan bagi
 ```
 
 2. Di claude.ai buka tugas itu, klik Edit, lalu di baris Trigger klik +, pilih API, dan klik Generate token. Kunci hanya tampil sekali, jadi salin alamat dan kuncinya saat itu juga.
-   - `ANALISIS_TRIGGER_ID` adalah bagian `trig_…` dari alamat, misalnya `trig_XXXXXXXX` (contoh, bukan nilai asli).
-   - `ANALISIS_TRIGGER_TOKEN` adalah kuncinya, misalnya `sk-ant-oat01-XXXXXXXX` (contoh, bukan nilai asli).
+   - `ANALISIS_TRIGGER_ID` adalah bagian `trig_…` dari alamat, misalnya `trig_<id-pemicu>` (contoh, bukan nilai asli).
+   - `ANALISIS_TRIGGER_TOKEN` adalah kuncinya, misalnya `<kunci-pemicu>` (contoh, bukan nilai asli).
 3. Di Coolify, buka aplikasi Difund, tab Environment Variables, isi `ANALISIS_TRIGGER_ID` dan `ANALISIS_TRIGGER_TOKEN`, lalu klik Redeploy. Kunci itu hanya boleh ada di environment variable Coolify. Jangan menempelkannya di chat, repo, dokumen, atau log.
-4. Uji: buka halaman Laporan analisis, klik "Analisis sekarang", pilih satu program, tunggu 2-3 menit, lalu muat ulang halaman. Laporan baru muncul di daftar.
+4. Uji: buka halaman Laporan analisis, klik "Analisis sekarang", pilih satu program dengan periode "Sejak iklan tayang", tunggu 2-3 menit, lalu muat ulang halaman. Laporan baru muncul di daftar.
 5. Mematikan: kosongkan `ANALISIS_TRIGGER_TOKEN` di Coolify lalu Redeploy, dan tombol menjadi nonaktif. Bisa juga dengan menghapus pemicu API di claude.ai.
 6. Catatan:
    - Setiap klik memakai kuota langganan Claude.
    - Batasnya 30 pemicu per jam per tugas.
-   - Fitur pemicu API berstatus eksperimental. Bila setelah ada perubahan di sisi Claude galat di halaman menyebut penolakan, baca pesan galat itu dan periksa kembali pemicunya di claude.ai.
+   - Fitur pemicu API berstatus eksperimental. Bila tombol tiba-tiba ditolak padahal kunci benar, baca pesan galat di halaman; fitur ini eksperimental dan bisa berubah di sisi Claude. Periksa kembali pemicunya di claude.ai.
 
 Tugas terjadwal "Analisis mingguan Difund" dan "Pekerja Difund" tidak perlu diubah.
 
