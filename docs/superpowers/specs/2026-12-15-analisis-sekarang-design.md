@@ -30,11 +30,10 @@ Anti-tujuan (dianggap gagal walau jalan): kunci pemicu bocor ke browser atau log
 **Tombol.** Di samping judul halaman Laporan analisis, hanya terlihat oleh pemilik. Klik membuka pilihan kecil:
 - Program: satu program, atau semua program aktif.
 - Periode:
-  - **Sejak iklan tayang** (bawaan);
-  - 7 hari terakhir;
-  - pekan penuh terakhir (sama seperti laporan Senin).
+  - **Sejak iklan tayang** (bawaan; hanya untuk satu program, karena tiap program punya tanggal tayang sendiri);
+  - **7 hari terakhir** (sama dengan periode laporan Senin: tujuh hari sampai kemarin). Koreksi 2026-12-15: sebelumnya tertulis juga "pekan penuh terakhir", padahal laporan mingguan memang 7 hari sampai kemarin, jadi dua pilihan itu sama dan digabung.
 
-Setelah dikirim, halaman menampilkan "Analisis berjalan, sekitar 2–3 menit" beserta tautan ke sesinya. Laporan muncul di daftar setelah halaman dimuat ulang. Tombol nonaktif 10 menit setelah klik.
+Setelah dikirim, halaman menampilkan "Analisis berjalan, sekitar 2–3 menit" beserta tautan ke sesinya. Laporan muncul di daftar setelah halaman dimuat ulang. Tombol dengan pilihan yang sama nonaktif 10 menit setelah klik.
 
 **Pengingat.** Di atas daftar laporan, satu baris per program, misalnya: "Sedekah Rutin Subuh: iklan hari ke-4, belum dianalisis [Analisis sekarang]". Tombol di baris itu mengirim program tersebut dengan periode "sejak iklan tayang".
 
@@ -48,8 +47,8 @@ Setelah dikirim, halaman menampilkan "Analisis berjalan, sekitar 2–3 menit" be
 - **Isi `text` dibuat server**, bukan dari ketikan bebas: `{ program: <id>|"semua", periode, dari, sampai }`. Server memvalidasi pilihan dan menghitung tanggalnya; agen tidak menghitung.
 - **Panduan agen** mendapat bagian "Analisis sesuai permintaan". Teks pemicu dibungkus sebagai data tak tepercaya, jadi instruksi tugas harus menyebut bloknya secara eksplisit, dan agen memakainya hanya sebagai parameter. Agen memeriksa program ada dan aktif serta tanggal masuk akal, lalu menjalankan langkah analisis mingguan dengan periode itu dan aturan isi yang sama.
 - **Periode "sejak iklan tayang":** `dari` = tanggal dibuat iklan aktif paling baru di program itu, `sampai` = kemarin. Pembanding = rentang sama panjang sebelumnya; bila nol, laporan menyebutnya. Bila `dari` setelah `sampai` (iklan dibuat hari ini), permintaan ditolak dengan pesan jelas.
-- **Aturan pengingat:** program aktif punya iklan berstatus aktif dengan umur 4–7 hari (hari ini dikurangi tanggal dibuat, ditambah 1, WIB) dan tidak ada laporan program itu yang `sampai`-nya setelah tanggal dibuat ditambah 2 hari. Lewat hari ke-7 pengingat hilang karena laporan Senin sudah menutupinya. Tanggal dibuat diambil dari Meta (`created_time`), lewat pemuat yang sama dengan halaman Pantau.
-- **Batas klik ganda:** 10 menit, disimpan di memori server (hilang saat redeploy). Cadangannya batas Anthropic, 30 pemicu per jam per tugas.
+- **Aturan pengingat:** program aktif punya iklan berstatus aktif dengan umur 4–7 hari (hari ini dikurangi tanggal dibuat, ditambah 1, WIB) dan tidak ada laporan program itu yang `sampai`-nya sama dengan atau setelah tanggal dibuat ditambah 2 hari (itu kemarin pada hari ke-4). Koreksi 2026-12-15: sebelumnya tertulis "setelah", yang membuat pengingat bertahan sehari lebih lama dari maksud. Lewat hari ke-7 pengingat hilang karena laporan Senin sudah menutupinya. Tanggal dibuat diambil dari Meta (`created_time`), lewat pemuat yang sama dengan halaman Pantau.
+- **Batas klik ganda:** 10 menit per kombinasi program dan periode (program lain tidak ikut terkunci), disimpan di memori server (hilang saat redeploy), dan hanya dicatat bila pemicu berhasil. Cadangannya batas Anthropic, 30 pemicu per jam per tugas.
 
 ## 5. Pendekatan yang dipertimbangkan
 
