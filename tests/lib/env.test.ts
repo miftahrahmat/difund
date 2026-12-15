@@ -35,4 +35,26 @@ describe("parseEnv", () => {
     expect(parseEnv({ ...valid, AGENT_TOKEN: "a".repeat(32) }).AGENT_TOKEN).toBe("a".repeat(32));
     expect(() => parseEnv({ ...valid, AGENT_TOKEN: "pendek" })).toThrow(/AGENT_TOKEN/);
   });
+
+  it("ANALISIS_TRIGGER_ID dan ANALISIS_TRIGGER_TOKEN opsional; kosong dianggap tidak diisi", () => {
+    const kosong = parseEnv({ ...valid, ANALISIS_TRIGGER_ID: "", ANALISIS_TRIGGER_TOKEN: "" });
+    expect(kosong.ANALISIS_TRIGGER_ID).toBeUndefined();
+    expect(kosong.ANALISIS_TRIGGER_TOKEN).toBeUndefined();
+    const tanpa = parseEnv(valid);
+    expect(tanpa.ANALISIS_TRIGGER_ID).toBeUndefined();
+    expect(tanpa.ANALISIS_TRIGGER_TOKEN).toBeUndefined();
+    const isi = parseEnv({
+      ...valid,
+      ANALISIS_TRIGGER_ID: "trig_abc123",
+      ANALISIS_TRIGGER_TOKEN: "kunci-rahasia",
+    });
+    expect(isi.ANALISIS_TRIGGER_ID).toBe("trig_abc123");
+    expect(isi.ANALISIS_TRIGGER_TOKEN).toBe("kunci-rahasia");
+  });
+
+  it("isi ANALISIS_TRIGGER_* yang aneh tidak membuat parseEnv gagal", () => {
+    expect(() =>
+      parseEnv({ ...valid, ANALISIS_TRIGGER_ID: "bukan trig", ANALISIS_TRIGGER_TOKEN: "x y" }),
+    ).not.toThrow();
+  });
 });
