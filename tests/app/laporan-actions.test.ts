@@ -228,6 +228,36 @@ describe("jalankanAnalisis", () => {
     expect(await jalankanAnalisis({ program: "p1", periode: "7 hari" })).toEqual({ ok: false, error: "X" });
     expect((await jalankanAnalisis({ program: "p1", periode: "7 hari" })).ok).toBe(true);
   });
+  it("input palsu (null, undefined, angka) → ok:false tanpa melempar", async () => {
+    for (const input of [null, undefined, 5, "x", {}]) {
+      const r = await jalankanAnalisis(input as unknown as { program: string; periode: "7 hari" });
+      expect(r).toEqual({ ok: false, error: "Periode tidak dikenal" });
+    }
+    expect(picuMock).not.toHaveBeenCalled();
+    expect(config.listKampanye).not.toHaveBeenCalled();
+  });
+  it("program bukan string → tidak ditemukan, tanpa menyentuh repo, kunci, atau pemicu", async () => {
+    for (const program of [{}, 5, null, undefined, ["p1"]]) {
+      const r = await jalankanAnalisis({ program, periode: "7 hari" } as unknown as {
+        program: string;
+        periode: "7 hari";
+      });
+      expect(r).toEqual({ ok: false, error: "Program tidak ditemukan atau tidak aktif" });
+    }
+    const sejak = await jalankanAnalisis({ program: {}, periode: "sejak tayang" } as unknown as {
+      program: string;
+      periode: "7 hari";
+    });
+    expect(sejak).toEqual({ ok: false, error: "Program tidak ditemukan atau tidak aktif" });
+    expect(createLaporanRepo).not.toHaveBeenCalled();
+    expect(strukturMock).not.toHaveBeenCalled();
+    expect(picuMock).not.toHaveBeenCalled();
+  });
+  it("input palsu tanpa login → Belum login tanpa melempar", async () => {
+    authMock.mockResolvedValue(null);
+    const r = await jalankanAnalisis(null as unknown as { program: string; periode: "7 hari" });
+    expect(r).toEqual({ ok: false, error: "Belum login" });
+  });
   it("token tidak ikut dalam hasil", async () => {
     const r = await jalankanAnalisis({ program: "p1", periode: "7 hari" });
     expect(JSON.stringify(r)).not.toContain("kunci");

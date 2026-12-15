@@ -42,12 +42,14 @@ export type HasilAnalisis = { ok: true; sesiUrl: string | null } | { ok: false; 
 
 /** Menjalankan agen analis sekarang. Pilihan dari klien divalidasi penuh di sini. */
 export async function jalankanAnalisis(input: { program: string; periode: PeriodeAnalisis }): Promise<HasilAnalisis> {
-  const env = getEnv();
   const session = await auth();
+  const env = getEnv();
   if (!isOwner(session?.user?.email, env.OWNER_EMAIL)) return { ok: false, error: "Belum login" };
 
-  const { program, periode } = input;
-  if (!PERIODE_ANALISIS.includes(periode)) return { ok: false, error: "Periode tidak dikenal" };
+  // Aksi server bisa dipanggil dengan input apa saja; baca field secara defensif.
+  const periode = input?.periode;
+  const program = typeof input?.program === "string" ? input.program : null;
+  if (!periode || !PERIODE_ANALISIS.includes(periode)) return { ok: false, error: "Periode tidak dikenal" };
 
   const id = env.ANALISIS_TRIGGER_ID;
   const token = env.ANALISIS_TRIGGER_TOKEN;
@@ -60,6 +62,8 @@ export async function jalankanAnalisis(input: { program: string; periode: Period
   if (program === "semua" && periode === "sejak tayang") {
     return { ok: false, error: "Pilih satu program untuk periode sejak iklan tayang" };
   }
+
+  if (program === null) return { ok: false, error: "Program tidak ditemukan atau tidak aktif" };
 
   const sekarang = new Date();
   const kemarin = yesterdayJakarta(sekarang);
