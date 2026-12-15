@@ -29,6 +29,11 @@ const schema = z.object({
     (v) => (v === "" ? undefined : v),
     z.string().min(32).optional(),
   ),
+  // Pemicu API tugas terjadwal "Analisis sesuai permintaan". Kosong dianggap
+  // tidak diisi: tombol Analisis sekarang dinonaktifkan. Isi sengaja tidak
+  // divalidasi di sini; pemicu.ts memeriksa id sebelum dipakai.
+  ANALISIS_TRIGGER_ID: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(1).optional()),
+  ANALISIS_TRIGGER_TOKEN: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(1).optional()),
 });
 
 export type Env = z.infer<typeof schema>;

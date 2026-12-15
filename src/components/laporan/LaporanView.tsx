@@ -29,14 +29,21 @@ export function DaftarLaporanView({
   laporan,
   namaProgram,
   status,
+  aside,
+  pengingat,
 }: {
   laporan: Laporan[];
   namaProgram: Record<string, string>;
   status?: LaporanStatus;
+  /** Isi kanan kepala halaman, mis. tombol Analisis sekarang. */
+  aside?: React.ReactNode;
+  /** Pengingat iklan hari ke-4, ditampilkan di atas filter. */
+  pengingat?: React.ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Laporan analisis" intro="Laporan dari Claude untuk dibahas di rapat." />
+      <PageHeader title="Laporan analisis" intro="Laporan dari Claude untuk dibahas di rapat." aside={aside} />
+      {pengingat}
       <nav aria-label="Filter status" className="flex flex-wrap gap-2">
         {FILTER.map((f) => {
           const aktif = f.status === status;
@@ -57,7 +64,7 @@ export function DaftarLaporanView({
       {laporan.length === 0 ? (
         <div className={`${card} p-6`}>
           <p className="text-sm text-muted">
-            Belum ada laporan. Laporan dibuat Claude setiap Senin pagi setelah penyiapan di docs/agen-setup.md.
+            Belum ada laporan. Laporan dibuat Claude setiap Senin pagi, atau klik Analisis sekarang. Penyiapan ada di docs/agen-setup.md.
           </p>
         </div>
       ) : (
