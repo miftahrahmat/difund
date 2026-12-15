@@ -532,6 +532,17 @@ describe("PANDUAN", () => {
       }
       expect(b()).toContain("`\"semua\"` hanya berlaku untuk periode `\"7 hari\"`");
     });
+    it("membatasi periode paling lama 93 hari inklusif dan berhenti bila lebih", () => {
+      expect(b()).toContain("Periode paling lama 93 hari, dihitung termasuk `dari` dan `sampai`");
+      expect(b()).toContain("jumlah hari dari `dari` sampai `sampai` termasuk keduanya tidak lebih dari 93");
+      expect(b()).toContain("bila lebih, berhenti dengan satu baris galat tanpa menulis apa pun");
+    });
+    it("contoh hitung judul sejak tayang benar: 11 sampai 13 Des 2026 = 3 hari, n = 4", () => {
+      expect(b()).toContain("periode 11 Des 2026 sampai 13 Des 2026 berisi 3 hari, jadi n = 4");
+      const hari = (new Date("2026-12-13").getTime() - new Date("2026-12-11").getTime()) / 86400000 + 1;
+      expect(hari).toBe(3);
+      expect(hari + 1).toBe(4);
+    });
     it("pembanding sama panjang tepat sebelum dari, bahan nol tidak disimpulkan tren", () => {
       expect(b()).toContain("`sampai` pembanding = `dari` dikurangi 1 hari");
       expect(b()).toContain("GET /api/agen/bahan");
