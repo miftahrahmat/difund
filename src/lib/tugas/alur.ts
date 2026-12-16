@@ -1,7 +1,8 @@
 import type { LaporanRepo } from "../laporan/repo";
 import { LaporanTidakBoleh } from "../laporan/repo";
-import type { KeputusanAgenInput, KeputusanPemilikInput, SubTugasAgenInput } from "./schema";
+import type { KeputusanAgenInput, KeputusanPemilikInput, PesanKontenInput, SubTugasAgenInput } from "./schema";
 import { MAKS_SUB_TUGAS } from "./schema";
+import { susunPesanan } from "./pesanan";
 import { bolehAgenUbahHasil, bolehAgenUbahStatus, bolehPemilikUbahStatus, statusAktif } from "./status";
 import type { AksiRepo } from "../aksi/repo";
 import { jenisMeta } from "../aksi/types";
@@ -64,6 +65,58 @@ export async function buatKeputusanPemilik(
   const hasil = await konfirmasiKeputusan(r, usulan.id);
   if (!hasil) throw new AlurTidakBoleh("Keputusan tidak ditemukan");
   return hasil;
+}
+
+/**
+ * Pesanan konten dari pemilik: keputusan terkonfirmasi, satu tugas induk berisi brief, dan sub-tugas konten.
+ * Bila gagal setelah keputusan dibuat, pemilik diarahkan ke keputusan itu; konfirmasi ulang tidak menggandakan tugas.
+ */
+export async function buatPesananKonten(
+  r: Repos,
+  p: PesanKontenInput,
+): Promise<{ keputusan: Keputusan; tugas: Tugas[] }> {
+  const rencana = susunPesanan(p);
+  const usulan = await r.keputusan.create({
+    programId: p.programId,
+    laporanId: "",
+    rapatId: "",
+    rapatJudul: "",
+    teks: rencana.teks,
+    kutipan: "",
+    rencana: [{ jenis: "umum", peran: "strategi", judul: p.judul }],
+    status: "usulan",
+    oleh: "pemilik",
+  });
+  try {
+    await r.riwayat.append([riwayatKeputusan(usulan.id, "", "usulan", "pemilik")]);
+    const [induk] = await r.tugas.createMany([
+      {
+        keputusanId: usulan.id,
+        indukId: "",
+        programId: p.programId,
+        jenis: "umum",
+        peran: "strategi",
+        judul: rencana.induk.judul,
+        isi: rencana.induk.isi,
+      },
+    ]);
+    await r.tugas.createMany(
+      rencana.sub.map((x) => ({
+        keputusanId: usulan.id,
+        indukId: induk.id,
+        programId: p.programId,
+        jenis: x.jenis,
+        peran: x.peran,
+        judul: x.judul,
+        isi: x.isi,
+      })),
+    );
+    const hasil = await konfirmasiKeputusan(r, usulan.id);
+    if (!hasil) throw new Error("Keputusan tidak ditemukan");
+    return hasil;
+  } catch {
+    throw new AlurTidakBoleh(`Pesanan belum lengkap. Periksa keputusan "${rencana.teks}" di halaman Tugas`);
+  }
 }
 
 /** Laporan terkait ditandai sudah dibahas; laporan yang hilang atau tidak boleh diubah diabaikan. */
