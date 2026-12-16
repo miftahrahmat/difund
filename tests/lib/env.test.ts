@@ -57,4 +57,17 @@ describe("parseEnv", () => {
       parseEnv({ ...valid, ANALISIS_TRIGGER_ID: "bukan trig", ANALISIS_TRIGGER_TOKEN: "x y" }),
     ).not.toThrow();
   });
+
+  it("KERJA_TRIGGER_ID dan KERJA_TRIGGER_TOKEN opsional; kosong dianggap tidak diisi; isi aneh diterima", () => {
+    const kosong = parseEnv({ ...valid, KERJA_TRIGGER_ID: "", KERJA_TRIGGER_TOKEN: "" });
+    expect(kosong.KERJA_TRIGGER_ID).toBeUndefined();
+    expect(kosong.KERJA_TRIGGER_TOKEN).toBeUndefined();
+    expect(parseEnv(valid).KERJA_TRIGGER_ID).toBeUndefined();
+    const isi = parseEnv({ ...valid, KERJA_TRIGGER_ID: "trig_abc123", KERJA_TRIGGER_TOKEN: "kunci" });
+    expect(isi.KERJA_TRIGGER_ID).toBe("trig_abc123");
+    expect(isi.KERJA_TRIGGER_TOKEN).toBe("kunci");
+    expect(() =>
+      parseEnv({ ...valid, KERJA_TRIGGER_ID: "bukan trig", KERJA_TRIGGER_TOKEN: "x y" }),
+    ).not.toThrow();
+  });
 });

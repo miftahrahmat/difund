@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   picuAnalisis,
+  picuRutin,
+  pemicuKerjaSiap,
   pemicuSiap,
   type PermintaanAnalisis,
 } from "../../../src/lib/analisis/pemicu";
@@ -119,5 +121,84 @@ describe("picuAnalisis", () => {
       const hasil = await picuAnalisis(permintaan, { id: "trig_abc123", token: TOKEN, fetchImpl: vi.fn<typeof fetch>(k) });
       expect(JSON.stringify(hasil)).not.toContain(TOKEN);
     }
+  });
+});
+
+describe("picuRutin", () => {
+  const nama = { id: "KERJA_TRIGGER_ID", token: "KERJA_TRIGGER_TOKEN" };
+  const teks = '{"keputusanId":"kep_1"}';
+
+  it("mengirim teks apa adanya ke alamat dan header yang sama", async () => {
+    const f = palsu(jawab(200, {}));
+    await picuRutin(teks, { id: "trig_abc123", token: TOKEN, nama, fetchImpl: f });
+    const [url, init] = f.mock.calls[0]!;
+    expect(url).toBe("https://api.anthropic.com/v1/claude_code/routines/trig_abc123/fire");
+    expect(init?.method).toBe("POST");
+    expect(init?.body).toBe(JSON.stringify({ text: teks }));
+    const h = init?.headers as Record<string, string>;
+    expect(h.Authorization).toBe(`Bearer ${TOKEN}`);
+    expect(h["anthropic-version"]).toBe("2023-06-01");
+    expect(h["anthropic-beta"]).toBe("experimental-cc-routine-2026-04-01");
+  });
+
+  it("id tidak valid menyebut nama variabel", async () => {
+    const f = palsu(jawab(200, {}));
+    const r = await picuRutin(teks, { id: "salah", token: TOKEN, nama, fetchImpl: f });
+    expect(r).toEqual({ ok: false, error: "KERJA_TRIGGER_ID tidak valid" });
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it("401 dan 404 menyebut nama variabel; token tidak bocor", async () => {
+    const r401 = await picuRutin(teks, {
+      id: "trig_abc123",
+      token: TOKEN,
+      nama,
+      fetchImpl: palsu(jawab(401, {})),
+    });
+    expect(r401).toEqual({
+      ok: false,
+      error:
+        "Kunci pemicu ditolak. Buat kunci baru di claude.ai lalu perbarui KERJA_TRIGGER_TOKEN di Coolify",
+    });
+    const r404 = await picuRutin(teks, {
+      id: "trig_abc123",
+      token: TOKEN,
+      nama,
+      fetchImpl: palsu(jawab(404, {})),
+    });
+    expect(r404).toEqual({
+      ok: false,
+      error: "Tugas terjadwal tidak ditemukan. Periksa KERJA_TRIGGER_ID",
+    });
+    expect(JSON.stringify(r401)).not.toContain(TOKEN);
+    expect(JSON.stringify(r404)).not.toContain(TOKEN);
+  });
+
+  it("token tidak muncul di hasil sukses maupun galat jaringan", async () => {
+    const ok = await picuRutin(teks, {
+      id: "trig_abc123",
+      token: TOKEN,
+      nama,
+      fetchImpl: palsu(jawab(200, {})),
+    });
+    const gagal = await picuRutin(teks, {
+      id: "trig_abc123",
+      token: TOKEN,
+      nama,
+      fetchImpl: vi.fn<typeof fetch>(async () => {
+        throw new Error(`Bearer ${TOKEN}`);
+      }),
+    });
+    expect(JSON.stringify(ok)).not.toContain(TOKEN);
+    expect(JSON.stringify(gagal)).not.toContain(TOKEN);
+  });
+});
+
+describe("pemicuKerjaSiap", () => {
+  it("siap hanya bila id dan token keduanya terisi", () => {
+    expect(pemicuKerjaSiap({ KERJA_TRIGGER_ID: "trig_a", KERJA_TRIGGER_TOKEN: "t" })).toBe(true);
+    expect(pemicuKerjaSiap({ KERJA_TRIGGER_ID: "trig_a" })).toBe(false);
+    expect(pemicuKerjaSiap({ KERJA_TRIGGER_TOKEN: "t" })).toBe(false);
+    expect(pemicuKerjaSiap({})).toBe(false);
   });
 });
