@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { memuatDataPribadi } from "../laporan/schema";
+import { JENIS_PESANAN } from "./pesanan";
 import { JENIS_TUGAS, PERAN } from "./types";
 
 export const MAKS_SUB_TUGAS = 16;
@@ -69,6 +70,33 @@ const ubahTugasSchema = z
     message: "Minimal satu field harus diisi",
   });
 
+const pesanKontenSchema = z
+  .object({
+    programId: wajib(100, "Program"),
+    jenis: z.enum(JENIS_PESANAN, { error: "Jenis pesanan tidak valid" }),
+    // Divalidasi per jenis di superRefine; untuk "copy saja" diabaikan sepenuhnya.
+    varian: z.unknown(),
+    judul: wajib(120, "Judul pesanan"),
+    brief: z
+      .string({ error: "Brief wajib diisi" })
+      .trim()
+      .min(20, "Brief minimal 20 karakter")
+      .max(2000, "Brief maksimal 2000 karakter"),
+  })
+  .superRefine((d, ctx) => {
+    if (d.jenis === "copy saja") return;
+    const bulat = z.number().int().safeParse(d.varian);
+    if (!bulat.success) {
+      ctx.addIssue({ code: "custom", path: ["varian"], message: "Jumlah varian tidak valid" });
+      return;
+    }
+    const [min, maks, nama] = d.jenis === "konten gambar" ? [1, 4, "konten gambar"] : [1, 2, "video"];
+    if (bulat.data < min || bulat.data > maks) {
+      ctx.addIssue({ code: "custom", path: ["varian"], message: `Jumlah varian ${nama} ${min}–${maks}` });
+    }
+  })
+  .transform((d) => ({ ...d, varian: d.jenis === "copy saja" ? 1 : (d.varian as number) }));
+
 type Hasil<T> = { ok: true; data: T } | { ok: false; error: string };
 
 function olah<T>(
@@ -87,6 +115,13 @@ export type KeputusanPemilikInput = z.infer<typeof keputusanPemilikSchema>;
 export type EditKeputusanInput = z.infer<typeof editKeputusanSchema>;
 export type SubTugasAgenInput = z.infer<typeof subTugasSchema>;
 export type UbahTugasAgenInput = z.infer<typeof ubahTugasSchema>;
+export type PesanKontenInput = {
+  programId: string;
+  jenis: (typeof JENIS_PESANAN)[number];
+  varian: number;
+  judul: string;
+  brief: string;
+};
 
 export function parseKeputusanAgen(raw: unknown): Hasil<KeputusanAgenInput> {
   return olah(keputusanAgenSchema.safeParse(raw), (d) => [
@@ -112,4 +147,9 @@ export function parseSubTugasAgen(raw: unknown): Hasil<SubTugasAgenInput> {
 
 export function parseUbahTugasAgen(raw: unknown): Hasil<UbahTugasAgenInput> {
   return olah(ubahTugasSchema.safeParse(raw), (d) => (d.hasil !== undefined ? [d.hasil] : []));
+}
+
+/** Pesanan konten dari pemilik: judul dan brief ditolak bila memuat email atau nomor telepon. */
+export function parsePesanKonten(raw: unknown): Hasil<PesanKontenInput> {
+  return olah(pesanKontenSchema.safeParse(raw), (d) => [d.judul, d.brief]);
 }
