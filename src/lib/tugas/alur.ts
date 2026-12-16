@@ -3,6 +3,7 @@ import { LaporanTidakBoleh } from "../laporan/repo";
 import type { KeputusanAgenInput, KeputusanPemilikInput, PesanKontenInput, SubTugasAgenInput } from "./schema";
 import { MAKS_SUB_TUGAS } from "./schema";
 import { susunPesanan } from "./pesanan";
+import { copySaudaraDisetujui, storyboardSaudaraDisetujui } from "./siap";
 import { bolehAgenUbahHasil, bolehAgenUbahStatus, bolehPemilikUbahStatus, statusAktif } from "./status";
 import type { AksiRepo } from "../aksi/repo";
 import { jenisMeta } from "../aksi/types";
@@ -226,8 +227,7 @@ async function pastikanKontenSudahDiunggah(r: Repos, t: Pick<Tugas, "id" | "jeni
  */
 export async function pastikanCopyDisetujui(r: Repos, t: Pick<Tugas, "id" | "keputusanId" | "indukId">): Promise<void> {
   const saudara = await r.tugas.list({ keputusanId: t.keputusanId, indukId: t.indukId });
-  const copy = saudara.filter((x) => x.id !== t.id && x.jenis === "copy" && x.status !== "dibatalkan");
-  if (copy.some((x) => x.status !== "disetujui")) {
+  if (!copySaudaraDisetujui(saudara, t)) {
     throw new AlurTidakBoleh("Copy belum disetujui pemilik: kerjakan setelah tugas copy disetujui");
   }
 }
@@ -242,14 +242,13 @@ export async function pastikanStoryboardDisetujui(
   storyboardId?: string,
 ): Promise<void> {
   const saudara = await r.tugas.list({ keputusanId: t.keputusanId, indukId: t.indukId });
-  const storyboard = saudara.filter((x) => x.id !== t.id && x.jenis === "storyboard video");
   if (storyboardId !== undefined) {
-    if (!storyboard.some((x) => x.id === storyboardId && x.status === "disetujui")) {
+    if (!storyboardSaudaraDisetujui(saudara, t, storyboardId)) {
       throw new AlurTidakBoleh("Storyboard tidak ditemukan atau belum disetujui");
     }
     return;
   }
-  if (!storyboard.some((x) => x.status === "disetujui")) {
+  if (!storyboardSaudaraDisetujui(saudara, t)) {
     throw new AlurTidakBoleh("Storyboard belum disetujui pemilik: kerjakan konten video setelah storyboard disetujui");
   }
 }
