@@ -10,6 +10,7 @@ import { safeMessage } from "../../../lib/safeMessage";
 import {
   AlurTidakBoleh,
   buatKeputusanPemilik,
+  buatPesananKonten,
   konfirmasiKeputusan,
   periksaUbahStatusPemilik,
   tolakKeputusan,
@@ -17,7 +18,7 @@ import {
   type Repos,
 } from "../../../lib/tugas/alur";
 import { createKerjaRepo } from "../../../lib/tugas/createRepo";
-import { parseEditKeputusan, parseKeputusanPemilik } from "../../../lib/tugas/schema";
+import { parseEditKeputusan, parseKeputusanPemilik, parsePesanKonten } from "../../../lib/tugas/schema";
 import type { TugasStatus } from "../../../lib/tugas/types";
 
 export type ActionResult<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
@@ -52,6 +53,19 @@ export async function catatKeputusan(input: unknown): Promise<ActionResult<{ id:
   if (!p.ok) return { ok: false, error: p.error };
   return jalankan(async (r) => {
     const { keputusan } = await buatKeputusanPemilik(r, p.data);
+    segarkanKeputusan(keputusan.id);
+    return { ok: true, data: { id: keputusan.id } };
+  });
+}
+
+export async function pesanKonten(input: unknown): Promise<ActionResult<{ id: string }>> {
+  if (!(await pemilik())) return { ok: false, error: "Belum login" };
+  const p = parsePesanKonten(input);
+  if (!p.ok) return { ok: false, error: p.error };
+  return jalankan(async (r) => {
+    const program = (await r.config.listPrograms()).find((x) => x.id === p.data.programId && x.aktif);
+    if (!program) return { ok: false, error: "Program tidak ditemukan atau tidak aktif" };
+    const { keputusan } = await buatPesananKonten(r, p.data);
     segarkanKeputusan(keputusan.id);
     return { ok: true, data: { id: keputusan.id } };
   });
