@@ -11,6 +11,9 @@ import { alasanBelumSiap, tugasSiapDikerjakan } from "../../../lib/tugas/siap";
 
 export type HasilKerja = { ok: true; sesiUrl: string | null } | { ok: false; error: string };
 
+/** Kunci yang sedang memicu: menutup celah klik serentak sebelum `catatPicu` tercatat. */
+const sedangMemicu = new Set<string>();
+
 /** Menyuruh agen mengerjakan tugas konten sebuah keputusan sekarang. Id dari klien divalidasi penuh di sini. */
 export async function kerjakanSekarang(keputusanId: unknown): Promise<HasilKerja> {
   const session = await auth();
@@ -48,14 +51,20 @@ export async function kerjakanSekarang(keputusanId: unknown): Promise<HasilKerja
       return { ok: false, error: `Keputusan ini baru dijalankan. Tunggu ${menit} menit lagi` };
     }
 
-    const hasil = await picuRutin(JSON.stringify({ keputusanId: k.id }), {
-      id,
-      token,
-      nama: { id: "KERJA_TRIGGER_ID", token: "KERJA_TRIGGER_TOKEN" },
-    });
-    if (!hasil.ok) return hasil;
-    catatPicu(kunci, sekarang.getTime());
-    return { ok: true, sesiUrl: hasil.sesiUrl };
+    if (sedangMemicu.has(kunci)) return { ok: false, error: "Keputusan ini sedang dijalankan. Tunggu sebentar" };
+    sedangMemicu.add(kunci);
+    try {
+      const hasil = await picuRutin(JSON.stringify({ keputusanId: k.id }), {
+        id,
+        token,
+        nama: { id: "KERJA_TRIGGER_ID", token: "KERJA_TRIGGER_TOKEN" },
+      });
+      if (!hasil.ok) return hasil;
+      catatPicu(kunci, sekarang.getTime());
+      return { ok: true, sesiUrl: hasil.sesiUrl };
+    } finally {
+      sedangMemicu.delete(kunci);
+    }
   } catch (e) {
     return { ok: false, error: safeMessage(e) };
   }

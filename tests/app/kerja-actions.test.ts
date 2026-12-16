@@ -80,13 +80,18 @@ describe("kerjakanSekarang", () => {
     expect(createKerjaRepo).not.toHaveBeenCalled();
     expect(picuMock).not.toHaveBeenCalled();
   });
-  it("variabel pemicu kosong → pesan Coolify", async () => {
-    process.env.KERJA_TRIGGER_TOKEN = "";
-    resetEnvCacheForTests();
-    expect(await kerjakanSekarang("kpt_aaaaaaaa")).toEqual({
-      ok: false,
-      error: "Tombol belum disiapkan: isi KERJA_TRIGGER_ID dan KERJA_TRIGGER_TOKEN di Coolify",
-    });
+  it("variabel pemicu kosong (id atau token) → pesan Coolify, repo tidak disentuh", async () => {
+    for (const nama of ["KERJA_TRIGGER_ID", "KERJA_TRIGGER_TOKEN"]) {
+      const asli = process.env[nama];
+      process.env[nama] = "";
+      resetEnvCacheForTests();
+      expect(await kerjakanSekarang("kpt_aaaaaaaa")).toEqual({
+        ok: false,
+        error: "Tombol belum disiapkan: isi KERJA_TRIGGER_ID dan KERJA_TRIGGER_TOKEN di Coolify",
+      });
+      process.env[nama] = asli;
+    }
+    expect(createKerjaRepo).not.toHaveBeenCalled();
     expect(picuMock).not.toHaveBeenCalled();
   });
   it("keputusan tidak ada", async () => {
@@ -105,9 +110,7 @@ describe("kerjakanSekarang", () => {
     repo.tugas.list.mockResolvedValue([
       tugas({ id: "tgs_induk001", status: "menunggu persetujuan" }),
     ]);
-    const r = await kerjakanSekarang("kpt_aaaaaaaa");
-    expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.error.length).toBeGreaterThan(0);
+    expect(await kerjakanSekarang("kpt_aaaaaaaa")).toEqual({ ok: false, error: "Menunggu persetujuanmu" });
     expect(repo.tugas.list).toHaveBeenCalledWith({ keputusanId: "kpt_aaaaaaaa" });
     expect(picuMock).not.toHaveBeenCalled();
   });
@@ -151,5 +154,35 @@ describe("kerjakanSekarang", () => {
     const r = await kerjakanSekarang("kpt_aaaaaaaa");
     expect(r.ok).toBe(false);
     expect(JSON.stringify(r)).not.toContain("SECRET123");
+  });
+  it("id dan kunci memakai id dari repo, bukan string mentah klien", async () => {
+    repo.keputusan.get.mockResolvedValue({ id: "kpt_kanonik", status: "dikonfirmasi" });
+    expect((await kerjakanSekarang("kpt_kanonik ")).ok).toBe(true);
+    expect(picuMock.mock.calls[0]![0]).toBe('{"keputusanId":"kpt_kanonik"}');
+    expect(repo.tugas.list).toHaveBeenCalledWith({ keputusanId: "kpt_kanonik" });
+    picuMock.mockClear();
+    expect(await kerjakanSekarang("kpt_kanonik")).toEqual({
+      ok: false,
+      error: "Keputusan ini baru dijalankan. Tunggu 10 menit lagi",
+    });
+    expect(picuMock).not.toHaveBeenCalled();
+  });
+  it("klik serentak → yang kedua ditolak selama pemicu berjalan, lalu kunci bersih", async () => {
+    let selesai!: (v: { ok: true; sesiUrl: string | null }) => void;
+    picuMock.mockReturnValueOnce(new Promise((res) => (selesai = res)));
+    const pertama = kerjakanSekarang("kpt_aaaaaaaa");
+    await vi.waitFor(() => expect(picuMock).toHaveBeenCalledTimes(1));
+    expect(await kerjakanSekarang("kpt_aaaaaaaa")).toEqual({
+      ok: false,
+      error: "Keputusan ini sedang dijalankan. Tunggu sebentar",
+    });
+    expect(picuMock).toHaveBeenCalledTimes(1);
+    expect((await kerjakanSekarang("kpt_bbbbbbbb")).ok).toBe(true);
+    selesai({ ok: true, sesiUrl: null });
+    expect(await pertama).toEqual({ ok: true, sesiUrl: null });
+    vi.advanceTimersByTime(10 * 60_000);
+    picuMock.mockClear();
+    expect((await kerjakanSekarang("kpt_aaaaaaaa")).ok).toBe(true);
+    expect(picuMock).toHaveBeenCalledTimes(1);
   });
 });
