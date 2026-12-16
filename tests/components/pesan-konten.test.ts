@@ -8,6 +8,7 @@ vi.mock("../../src/app/(admin)/tugas/actions", () => ({
   mintaRevisiTugas: vi.fn(),
   setujuiTugas: vi.fn(),
 }));
+vi.mock("../../src/app/(admin)/tugas/kerja-actions", () => ({ kerjakanSekarang: vi.fn() }));
 vi.mock("../../src/app/(admin)/tugas/aksi-actions", () => ({
   setujuiDanJalankan: vi.fn(),
   siapkanDiMeta: vi.fn(),
