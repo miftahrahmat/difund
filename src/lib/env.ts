@@ -34,6 +34,10 @@ const schema = z.object({
   // divalidasi di sini; pemicu.ts memeriksa id sebelum dipakai.
   ANALISIS_TRIGGER_ID: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(1).optional()),
   ANALISIS_TRIGGER_TOKEN: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(1).optional()),
+  // Pemicu API tugas terjadwal "Kerjakan sekarang". Aturannya sama dengan
+  // ANALISIS_TRIGGER_*: kosong dianggap tidak diisi, isi diperiksa di pemicu.ts.
+  KERJA_TRIGGER_ID: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(1).optional()),
+  KERJA_TRIGGER_TOKEN: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(1).optional()),
 });
 
 export type Env = z.infer<typeof schema>;

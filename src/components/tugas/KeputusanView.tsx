@@ -6,6 +6,7 @@ import { labelStatusKeputusan, labelStatusTugas } from "../../lib/tugas/status";
 import { paragraf, waktuLabel } from "../../lib/laporan/tampil";
 import { Chip, PageHeader, btnSecondary, card } from "../ui";
 import { KeputusanForm } from "./KeputusanForm";
+import { KerjakanSekarang } from "./KerjakanSekarang";
 import { Timeline } from "./Timeline";
 
 export const NADA: Record<KeputusanStatus, string> = {
@@ -30,6 +31,7 @@ export function KeputusanDetailView({
   lewat,
   belum,
   putaran,
+  kerja,
 }: {
   keputusan: Keputusan;
   namaProgram: string;
@@ -37,6 +39,7 @@ export function KeputusanDetailView({
   lewat: LangkahTimeline[];
   belum: Tugas[];
   putaran: string;
+  kerja?: { siap: boolean; jumlahSiap: number; alasan: string };
 }) {
   return (
     <article className="flex flex-col gap-6">
@@ -58,6 +61,7 @@ export function KeputusanDetailView({
         </section>
       ) : (
         <>
+          {kerja && k.status === "dikonfirmasi" && <KerjakanSekarang keputusanId={k.id} {...kerja} />}
           {k.kutipan && (
             <blockquote className="max-w-3xl border-l-4 border-line pl-4 text-[15px] text-zinc-700">
               {paragraf(k.kutipan).map((p, i) => (

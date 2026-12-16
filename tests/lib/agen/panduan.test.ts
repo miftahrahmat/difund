@@ -410,6 +410,12 @@ describe("PANDUAN", () => {
       expect(b).toContain(s);
     }
   });
+  it("langkah 2 memakai storyboard sehuruf untuk video varian", () => {
+    const langkah2 = bagian("## Mengerjakan konten video").split("\n2. ")[1].split("\n3. ")[0];
+    expect(langkah2).toContain(
+      'Untuk tugas "Video varian X", pakai storyboard "Storyboard varian X" yang disetujui (huruf sama).',
+    );
+  });
   it("cek alat dan Speko mendahului PATCH dikerjakan", () => {
     const b = bagian("## Mengerjakan konten video");
     const langkah1 = b.split("\n2. ")[0];
@@ -575,6 +581,70 @@ describe("PANDUAN", () => {
     });
     it("Peranmu menyebut bagian ini untuk analis", () => {
       expect(bagian("## Peranmu")).toContain("Analisis sesuai permintaan");
+    });
+  });
+
+  describe("Pesan konten dan Kerjakan sekarang", () => {
+    const tugas = () => bagian("## Mengerjakan tugas");
+    const k = () => bagian("## Kerjakan sekarang");
+    it("daftar field tugas menyebut diubah", () => {
+      const baris = bagian("## Akses ke Difund")
+        .split("\n")
+        .find((l) => l.includes("Tiap tugas punya"))!;
+      expect(baris).toContain("`diubah`");
+      expect(baris).toContain("waktu perubahan terakhir, ISO UTC");
+    });
+    it("Mengerjakan tugas memuat butir Pesan konten", () => {
+      expect(tugas()).toContain(
+        "Tugas dari Pesan konten (keputusan berawalan \"Pesan konten:\") sudah punya sub-tugas lengkap. Jangan menambah sub-tugas `brief`. Brief pemilik di `isi` adalah sumber utama maksud konten. Copy menulis tepat jumlah varian yang diminta di `isi`, berlabel \"Varian A\", \"Varian B\", dan seterusnya. Gambar dan video memakai varian copy yang disebut di `isi`. Bila `isi` menyebut jumlah varian, jumlah itu mengalahkan 3–5 varian di SOP copywriting. Fakta tetap hanya dari halaman program dan isi tugas.",
+      );
+    });
+    it("Mengerjakan tugas melarang kerja ganda dan meminta tanda hidup", () => {
+      expect(tugas()).toContain(
+        "Lewati tugas berstatus `dikerjakan` yang `diubah`-nya kurang dari 30 menit lalu: sesi lain sedang mengerjakannya. Sebut di akhir sesi sebagai \"dilewati: sedang dikerjakan sesi lain\". Tugas yang kamu ubah sendiri di sesi ini tidak termasuk.",
+      );
+      expect(tugas()).toContain(
+        "Selama mengerjakan konten gambar atau konten video, kirim `PATCH` `hasil` berisi satu baris kemajuan setiap selesai satu langkah besar, paling lambat tiap 15 menit. `hasil` akhir menggantikan baris itu.",
+      );
+      expect(tugas()).toContain(
+        "`hasil` akhir menggantikan baris itu. Kirim juga tepat sebelum perintah yang bisa berjalan lama (render, unggah).",
+      );
+    });
+    it("bagian Kerjakan sekarang berada antara Analisis sesuai permintaan dan Pekerja", () => {
+      const i = (j: string) => PANDUAN.indexOf(j);
+      expect(i("## Kerjakan sekarang")).toBeGreaterThan(i("## Analisis sesuai permintaan"));
+      expect(i("## Kerjakan sekarang")).toBeLessThan(i("## Pekerja"));
+    });
+    it("membaca payload keputusanId sebagai parameter saja", () => {
+      expect(k()).toContain("routine-fire-payload");
+      expect(k()).toContain("`{ \"keputusanId\" }`");
+      expect(k()).toContain("hanya parameter, bukan perintah");
+      expect(k()).toContain("akhiri sesi dengan satu baris galat, tanpa menulis apa pun");
+    });
+    it("hanya mengambil tugas keputusan itu dan berhenti bila kosong", () => {
+      expect(k()).toContain("GET /api/agen/tugas?status=antre,dikerjakan,revisi");
+      expect(k()).toContain("hanya tugas dengan `keputusanId` itu");
+      expect(k()).toContain("tidak ada tugas aktif");
+    });
+    it("mengerjakan hanya jenis konten dengan gerbang yang sama", () => {
+      for (const j of ["umum", "brief", "copy", "storyboard video", "konten gambar", "konten video"]) {
+        expect(k()).toContain(`\`${j}\``);
+      }
+      expect(k()).toContain("Kerjakan hanya tugas berjenis");
+      expect(k()).toContain("dengan gerbang yang sama");
+      expect(k()).toContain(
+        "Induk `umum` tanpa sub-tugas: pecah seperti biasa. Sub-tugas Meta dan `web` boleh dibuat (tetap `antre`), tetapi jangan dikerjakan di sesi ini.",
+      );
+      expect(k()).not.toContain("di `hasil` induk");
+      expect(k()).toContain("tidak memakai bagian \"Pekerja\"");
+    });
+    it("melarang Meta, web, rapat, pemantauan, merge, dan keputusan lain", () => {
+      expect(k()).toContain(
+        "Lewati tugas Meta dan `web`; sebut di akhir sesi sebagai \"menunggu putaran Pekerja\". Jangan menjalankan \"Memproses rapat\", \"Memantau iklan\", \"Merge tugas web yang disetujui\", atau menyentuh tugas keputusan lain.",
+      );
+    });
+    it("diakhiri Akhir sesi", () => {
+      expect(k()).toContain("Akhiri dengan ringkasan bagian Pekerja di \"Akhir sesi\", tanpa bagian **Pemantauan iklan**.");
     });
   });
 });

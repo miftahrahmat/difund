@@ -9,12 +9,14 @@ import {
   catatKeputusan,
   konfirmasiKeputusanAction,
   mintaRevisiTugas,
+  pesanKonten,
   setujuiTugas,
   tolakKeputusanAction,
 } from "../../src/app/(admin)/tugas/actions";
 import { auth } from "../../src/auth";
 import { createKerjaRepo } from "../../src/lib/tugas/createRepo";
 import { revalidatePath } from "next/cache";
+import type { Program } from "../../src/lib/config/types";
 import { resetEnvCacheForTests } from "../../src/lib/env";
 import { FakeSheetsGateway } from "../../src/lib/sheets/fakeGateway";
 import { AksiRepo } from "../../src/lib/aksi/repo";
@@ -31,6 +33,28 @@ const rencana = [
 ];
 const baru = { programId: "sudan", laporanId: "", rapatId: "", teks: "Tambah konten", kutipan: "", rencana };
 
+function programContoh(id: string, aktif: boolean): Program {
+  return {
+    id,
+    nama: id,
+    spreadsheetId: "",
+    metaAdAccountId: "",
+    metaResultActionType: "",
+    metabaseCardIds: [1],
+    metabaseProgramParam: "",
+    aktif,
+    namaMitra: "",
+    logoFileId: "",
+    budgetIklan: null,
+    tanggalMulaiIklan: "",
+    folderKontenId: "",
+    metaPageId: "",
+    metaIgUserId: "",
+    urlTujuan: "",
+    agenUbahLangsung: false,
+  } as Program;
+}
+
 let repos: {
   keputusan: KeputusanRepo;
   tugas: TugasRepo;
@@ -38,7 +62,7 @@ let repos: {
   laporan: LaporanRepo;
   konten: KontenRepo;
   aksi: AksiRepo;
-  config: object;
+  config: { listPrograms: () => Promise<Program[]> };
 };
 
 beforeEach(() => {
@@ -65,7 +89,7 @@ beforeEach(() => {
     laporan: new LaporanRepo(gw, CFG),
     konten: new KontenRepo(gw, CFG),
     aksi: new AksiRepo(gw, CFG),
-    config: {},
+    config: { listPrograms: async () => [programContoh("sudan", true), programContoh("lama", false)] },
   };
   authMock.mockResolvedValue({ user: { email: "o@x.id" } });
   createMock.mockResolvedValue(repos);
@@ -402,5 +426,57 @@ describe("tugas Meta: iklan PAUSED diarsipkan dulu saat revisi atau batal", () =
       error: "Tugas Meta disetujui lewat tombol di kartu, bukan tombol Setujui",
     });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("pesanKonten", () => {
+  const pesanan = {
+    programId: "sudan",
+    jenis: "konten gambar",
+    varian: 2,
+    judul: "Konten Ramadan",
+    brief: "Brief konten Ramadan untuk donatur usia 35-54, nada hangat.",
+  };
+
+  it("tanpa login ditolak dan tidak membuat keputusan", async () => {
+    authMock.mockResolvedValue(null);
+    expect(await pesanKonten(pesanan)).toEqual({ ok: false, error: "Belum login" });
+    expect(await repos.keputusan.list()).toHaveLength(0);
+  });
+
+  it("input valid membuat keputusan dan menyegarkan halaman", async () => {
+    const hasil = await pesanKonten(pesanan);
+    expect(hasil.ok).toBe(true);
+    const [k] = await repos.keputusan.list();
+    expect(hasil).toEqual({ ok: true, data: { id: k.id } });
+    expect(revalidatePath).toHaveBeenCalledWith("/tugas");
+    expect(revalidatePath).toHaveBeenCalledWith(`/tugas/keputusan/${k.id}`);
+  });
+
+  it.each(["lama", "xx"])("program %s ditolak", async (programId) => {
+    expect(await pesanKonten({ ...pesanan, programId })).toEqual({
+      ok: false,
+      error: "Program tidak ditemukan atau tidak aktif",
+    });
+    expect(await repos.keputusan.list()).toHaveLength(0);
+  });
+
+  it.each([null, 5, [], { jenis: "poster" }])("input tidak valid %j tidak melempar", async (input) => {
+    const hasil = await pesanKonten(input);
+    expect(hasil.ok).toBe(false);
+  });
+
+  it("gagal di tengah: pesan AlurTidakBoleh diteruskan apa adanya", async () => {
+    const asli = repos.tugas.createMany.bind(repos.tugas);
+    let panggilan = 0;
+    repos.tugas.createMany = async (items) => {
+      panggilan++;
+      if (panggilan === 2) throw new Error("Sheets galat");
+      return asli(items);
+    };
+    expect(await pesanKonten(pesanan)).toEqual({
+      ok: false,
+      error: 'Pesanan belum lengkap. Periksa keputusan "Pesan konten: Konten Ramadan" di halaman Tugas',
+    });
   });
 });

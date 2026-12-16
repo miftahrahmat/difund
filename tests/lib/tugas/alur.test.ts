@@ -7,8 +7,10 @@ import { KeputusanRepo, RiwayatRepo, TugasRepo } from "../../../src/lib/tugas/re
 import {
   AlurTidakBoleh,
   buatKeputusanPemilik,
+  buatPesananKonten,
   buatSubTugas,
   konfirmasiKeputusan,
+  pastikanCopyDisetujui,
   pastikanStoryboardDisetujui,
   tolakKeputusan,
   ubahStatusTugasPemilik,
@@ -563,5 +565,176 @@ describe("konten video: gerbang copy dan storyboard", () => {
       await expect(pastikanStoryboardDisetujui(r, kv, "sb_lain")).rejects.toThrow(pesan);
       await expect(pastikanStoryboardDisetujui(r, kv, kv.id)).rejects.toThrow(pesan);
     });
+
+    describe("video varian memakai storyboard sehuruf", () => {
+      const mkJ = async (
+        jenis: "copy" | "storyboard video" | "konten video",
+        status: "antre" | "revisi" | "disetujui",
+        judul: string,
+      ) => {
+        const [t] = await r.tugas.createMany([
+          { keputusanId: "k", indukId: "ind", programId: "sudan", jenis, peran: "video editor", judul, isi: "", status },
+        ]);
+        return t;
+      };
+      const pesan = "Storyboard tidak ditemukan atau belum disetujui";
+
+      it("video B ditolak bila hanya storyboard A yang disetujui", async () => {
+        await mkJ("copy", "disetujui", "Copy: Ramadan");
+        await mkJ("storyboard video", "disetujui", "Storyboard varian A: Ramadan");
+        await mkJ("storyboard video", "revisi", "Storyboard varian B: Ramadan");
+        const vB = await mkJ("konten video", "antre", "Video varian B: Ramadan");
+        await expect(pastikanStoryboardDisetujui(r, vB)).rejects.toThrow(PESAN_STORYBOARD);
+        await expect(ubahTugasAgen(r, vB.id, { status: "dikerjakan" })).rejects.toThrow(PESAN_STORYBOARD);
+        expect((await r.tugas.get(vB.id))!.status).toBe("antre");
+      });
+      it("video B dengan storyboardId A ditolak walau A disetujui", async () => {
+        const sbA = await mkJ("storyboard video", "disetujui", "Storyboard varian A: Ramadan");
+        await mkJ("storyboard video", "disetujui", "Storyboard varian B: Ramadan");
+        const vB = await mkJ("konten video", "antre", "Video varian B: Ramadan");
+        await expect(pastikanStoryboardDisetujui(r, vB, sbA.id)).rejects.toThrow(pesan);
+      });
+      it("video B diterima bila storyboard B disetujui", async () => {
+        await mkJ("storyboard video", "disetujui", "Storyboard varian A: Ramadan");
+        const sbB = await mkJ("storyboard video", "disetujui", "Storyboard varian B: Ramadan");
+        const vB = await mkJ("konten video", "antre", "Video varian B: Ramadan");
+        await expect(pastikanStoryboardDisetujui(r, vB)).resolves.toBeUndefined();
+        await expect(pastikanStoryboardDisetujui(r, vB, sbB.id)).resolves.toBeUndefined();
+      });
+    });
+  });
+});
+
+describe("pesanan konten", () => {
+  const pesanan = {
+    programId: "sudan",
+    jenis: "konten gambar" as const,
+    varian: 2,
+    judul: "Konten Ramadan",
+    brief: "Brief konten Ramadan untuk donatur usia 35-54, nada hangat.",
+  };
+
+  it("membuat keputusan terkonfirmasi, induk berisi brief, dan sub-tugas", async () => {
+    const { keputusan, tugas } = await buatPesananKonten(r, pesanan);
+    expect(keputusan.status).toBe("dikonfirmasi");
+    expect(keputusan.oleh).toBe("pemilik");
+    expect(keputusan.teks).toBe("Pesan konten: Konten Ramadan");
+    expect(keputusan.rencana).toEqual([{ jenis: "umum", peran: "strategi", judul: "Konten Ramadan" }]);
+    expect(tugas).toHaveLength(4);
+    const induk = tugas.find((t) => t.indukId === "")!;
+    expect(induk.isi).toBe(pesanan.brief);
+    expect(tugas.filter((t) => t.indukId === "")).toHaveLength(1);
+    const subs = tugas.filter((t) => t.indukId !== "");
+    expect(subs).toHaveLength(3);
+    expect(subs.every((t) => t.indukId === induk.id)).toBe(true);
+    expect(tugas.every((t) => t.status === "antre" && t.programId === "sudan" && t.keputusanId === keputusan.id)).toBe(true);
+  });
+
+  it("menulis riwayat keputusan dan satu baris antre per tugas", async () => {
+    const { keputusan, tugas } = await buatPesananKonten(r, pesanan);
+    const rw = await r.riwayat.list();
+    expect(rw.filter((x) => x.objekId === keputusan.id).map((x) => [x.dari, x.ke, x.pelaku])).toEqual([
+      ["", "usulan", "pemilik"],
+      ["usulan", "dikonfirmasi", "pemilik"],
+    ]);
+    const baris = rw.filter((x) => x.objek === "tugas");
+    expect(baris).toHaveLength(4);
+    expect(baris.every((x) => x.dari === "" && x.ke === "antre" && x.pelaku === "pemilik")).toBe(true);
+    expect(baris.map((x) => x.objekId).sort()).toEqual(tugas.map((t) => t.id).sort());
+  });
+
+  it("gerbang copy tetap berlaku untuk sub gambar", async () => {
+    const { tugas } = await buatPesananKonten(r, pesanan);
+    const gambar = tugas.find((t) => t.jenis === "konten gambar")!;
+    await expect(pastikanCopyDisetujui(r, gambar)).rejects.toThrow(PESAN_COPY);
+  });
+
+  it("gagal di tengah: pesan menunjuk keputusan, tidak ada tugas ganda saat dikonfirmasi", async () => {
+    const asli = r.tugas.createMany.bind(r.tugas);
+    let panggilan = 0;
+    r.tugas.createMany = async (items) => {
+      panggilan++;
+      if (panggilan === 2) throw new Error("Sheets galat");
+      return asli(items);
+    };
+    await expect(buatPesananKonten(r, pesanan)).rejects.toThrow(
+      new AlurTidakBoleh('Pesanan belum lengkap. Periksa keputusan "Pesan konten: Konten Ramadan" di halaman Tugas'),
+    );
+    const [k] = await r.keputusan.list();
+    expect(k.status).toBe("usulan");
+    expect(await jmlTugas()).toBe(1);
+    await konfirmasiKeputusan(r, k.id);
+    expect(await jmlTugas()).toBe(1);
+  });
+
+  const PESAN_PERIKSA = 'Pesanan belum lengkap. Periksa keputusan "Pesan konten: Konten Ramadan" di halaman Tugas';
+  const PESAN_TOLAK =
+    'Pesanan belum lengkap. Tolak keputusan "Pesan konten: Konten Ramadan" di halaman Tugas lalu kirim ulang pesanan';
+  const tangkap = async () => {
+    try {
+      await buatPesananKonten(r, pesanan);
+    } catch (e) {
+      return e as AlurTidakBoleh;
+    }
+    throw new Error("buatPesananKonten tidak gagal");
+  };
+  const gagalPada = (ke: number, galat: Error) => {
+    const asli = r.tugas.createMany.bind(r.tugas);
+    let panggilan = 0;
+    r.tugas.createMany = async (items) => {
+      panggilan++;
+      if (panggilan === ke) throw galat;
+      return asli(items);
+    };
+  };
+
+  it("gagal sebelum ada tugas: pemilik diminta menolak lalu kirim ulang, galat asli jadi cause", async () => {
+    const galat = new Error("Sheets galat");
+    gagalPada(1, galat);
+    const e = await tangkap();
+    expect(e).toBeInstanceOf(AlurTidakBoleh);
+    expect(e.message).toBe(PESAN_TOLAK);
+    expect(e.cause).toBe(galat);
+    expect(await jmlTugas()).toBe(0);
+    const [k] = await r.keputusan.list();
+    expect((await tolakKeputusan(r, k.id))!.status).toBe("ditolak");
+  });
+
+  it("gagal saat riwayat ditulis: belum ada tugas, pesan tolak", async () => {
+    const galat = new Error("riwayat galat");
+    r.riwayat.append = async () => {
+      throw galat;
+    };
+    const e = await tangkap();
+    expect(e.message).toBe(PESAN_TOLAK);
+    expect(e.cause).toBe(galat);
+  });
+
+  it("gagal setelah induk dibuat: pesan periksa tetap, galat asli jadi cause", async () => {
+    const galat = new Error("Sheets galat");
+    gagalPada(2, galat);
+    const e = await tangkap();
+    expect(e).toBeInstanceOf(AlurTidakBoleh);
+    expect(e.message).toBe(PESAN_PERIKSA);
+    expect(e.cause).toBe(galat);
+  });
+
+  it("daftar tugas gagal dibaca saat menangani galat: pesan periksa", async () => {
+    const galat = new Error("Sheets galat");
+    gagalPada(1, galat);
+    r.tugas.list = async () => {
+      throw new Error("list galat");
+    };
+    const e = await tangkap();
+    expect(e.message).toBe(PESAN_PERIKSA);
+    expect(e.cause).toBe(galat);
+  });
+
+  it("gagal saat keputusan dibuat: galat asli diteruskan, tidak ada tugas", async () => {
+    r.keputusan.create = async () => {
+      throw new Error("galat asli");
+    };
+    await expect(buatPesananKonten(r, pesanan)).rejects.toThrow("galat asli");
+    expect(await jmlTugas()).toBe(0);
   });
 });

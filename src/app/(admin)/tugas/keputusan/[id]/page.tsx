@@ -1,6 +1,9 @@
 import { createKerjaRepo } from "../../../../../lib/tugas/createRepo";
 import { putaranBerikutnya } from "../../../../../lib/tugas/putaran";
 import { susunTimeline } from "../../../../../lib/tugas/timeline";
+import { getEnv } from "../../../../../lib/env";
+import { pemicuKerjaSiap } from "../../../../../lib/analisis/pemicu";
+import { alasanBelumSiap, tugasSiapDikerjakan } from "../../../../../lib/tugas/siap";
 import { LoadError } from "../../../../../components/loadError";
 import { KeputusanDetailView, KeputusanTidakAdaView } from "../../../../../components/tugas/KeputusanView";
 
@@ -19,6 +22,13 @@ export default async function DetailKeputusan({ params }: { params: Promise<{ id
     const log = await riwayat.list({ objekId: [k.id, ...daftarTugas.map((t) => t.id)] });
     const { lewat, belum } = susunTimeline(k, daftarTugas, log);
     const nama = programs.find((p) => p.id === k.programId)?.nama ?? k.programId;
+    const now = new Date();
+    const siapList = tugasSiapDikerjakan(daftarTugas, now);
+    const kerja = {
+      siap: pemicuKerjaSiap(getEnv()),
+      jumlahSiap: siapList.length,
+      alasan: siapList.length ? "" : alasanBelumSiap(daftarTugas, now),
+    };
     return (
       <KeputusanDetailView
         keputusan={k}
@@ -26,7 +36,8 @@ export default async function DetailKeputusan({ params }: { params: Promise<{ id
         tugas={daftarTugas}
         lewat={lewat}
         belum={belum}
-        putaran={putaranBerikutnya(new Date())}
+        putaran={putaranBerikutnya(now)}
+        kerja={kerja}
       />
     );
   } catch (e) {

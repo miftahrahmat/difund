@@ -3,7 +3,7 @@ import type { Keputusan, Riwayat, Tugas, TugasStatus } from "../../lib/tugas/typ
 import type { KolomPapan } from "../../lib/tugas/papan";
 import { labelStatusKeputusan, labelStatusTugas } from "../../lib/tugas/status";
 import { paragraf, waktuLabel } from "../../lib/laporan/tampil";
-import { Chip, PageHeader, btnPrimary, card } from "../ui";
+import { Chip, PageHeader, btnPrimary, btnSecondary, card } from "../ui";
 import { NADA } from "./KeputusanView";
 import { jenisMeta } from "../../lib/aksi/types";
 import { LABEL_PEMANTAUAN, keputusanDariPemantauan, tugasDariPemantauan } from "../../lib/aksi/usulan";
@@ -62,7 +62,12 @@ export function TugasOverviewView({
       <PageHeader
         title="Tugas & rapat"
         intro="Keputusan rapat dan pekerjaan agen."
-        aside={<Link href="/tugas/keputusan/baru" className={btnPrimary}>Catat keputusan</Link>}
+        aside={
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href="/tugas/pesan" className={btnPrimary}>Pesan konten</Link>
+            <Link href="/tugas/keputusan/baru" className={btnSecondary}>Catat keputusan</Link>
+          </div>
+        }
       />
 
       <section aria-labelledby="h-menunggu" className="flex flex-col gap-3">

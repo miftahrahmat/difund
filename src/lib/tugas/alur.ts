@@ -1,7 +1,9 @@
 import type { LaporanRepo } from "../laporan/repo";
 import { LaporanTidakBoleh } from "../laporan/repo";
-import type { KeputusanAgenInput, KeputusanPemilikInput, SubTugasAgenInput } from "./schema";
+import type { KeputusanAgenInput, KeputusanPemilikInput, PesanKontenInput, SubTugasAgenInput } from "./schema";
 import { MAKS_SUB_TUGAS } from "./schema";
+import { susunPesanan } from "./pesanan";
+import { copySaudaraDisetujui, storyboardSaudaraDisetujui } from "./siap";
 import { bolehAgenUbahHasil, bolehAgenUbahStatus, bolehPemilikUbahStatus, statusAktif } from "./status";
 import type { AksiRepo } from "../aksi/repo";
 import { jenisMeta } from "../aksi/types";
@@ -10,8 +12,8 @@ import type { KeputusanRepo, RiwayatRepo, TugasRepo } from "./repo";
 import type { Keputusan, Peran, RencanaTugas, Riwayat, Tugas, TugasStatus } from "./types";
 
 export class AlurTidakBoleh extends Error {
-  constructor(message: string) {
-    super(message);
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
     this.name = "AlurTidakBoleh";
   }
 }
@@ -64,6 +66,71 @@ export async function buatKeputusanPemilik(
   const hasil = await konfirmasiKeputusan(r, usulan.id);
   if (!hasil) throw new AlurTidakBoleh("Keputusan tidak ditemukan");
   return hasil;
+}
+
+/**
+ * Pesanan konten dari pemilik: keputusan terkonfirmasi, satu tugas induk berisi brief, dan sub-tugas konten.
+ * Bila gagal setelah keputusan dibuat, pemilik diarahkan ke keputusan itu; konfirmasi ulang tidak menggandakan tugas.
+ * Bila belum ada tugas sama sekali, konfirmasi ulang akan membuat induk tanpa brief, jadi pemilik diminta menolak
+ * keputusan itu lalu mengirim ulang pesanan.
+ */
+export async function buatPesananKonten(
+  r: Repos,
+  p: PesanKontenInput,
+): Promise<{ keputusan: Keputusan; tugas: Tugas[] }> {
+  const rencana = susunPesanan(p);
+  const usulan = await r.keputusan.create({
+    programId: p.programId,
+    laporanId: "",
+    rapatId: "",
+    rapatJudul: "",
+    teks: rencana.teks,
+    kutipan: "",
+    rencana: [{ jenis: "umum", peran: "strategi", judul: p.judul }],
+    status: "usulan",
+    oleh: "pemilik",
+  });
+  try {
+    await r.riwayat.append([riwayatKeputusan(usulan.id, "", "usulan", "pemilik")]);
+    const [induk] = await r.tugas.createMany([
+      {
+        keputusanId: usulan.id,
+        indukId: "",
+        programId: p.programId,
+        jenis: "umum",
+        peran: "strategi",
+        judul: rencana.induk.judul,
+        isi: rencana.induk.isi,
+      },
+    ]);
+    await r.tugas.createMany(
+      rencana.sub.map((x) => ({
+        keputusanId: usulan.id,
+        indukId: induk.id,
+        programId: p.programId,
+        jenis: x.jenis,
+        peran: x.peran,
+        judul: x.judul,
+        isi: x.isi,
+      })),
+    );
+    const hasil = await konfirmasiKeputusan(r, usulan.id);
+    if (!hasil) throw new Error("Keputusan tidak ditemukan");
+    return hasil;
+  } catch (err) {
+    let adaTugas = true;
+    try {
+      adaTugas = (await r.tugas.list({ keputusanId: usulan.id })).length > 0;
+    } catch {
+      // daftar tugas tidak terbaca: pakai pesan umum
+    }
+    throw new AlurTidakBoleh(
+      adaTugas
+        ? `Pesanan belum lengkap. Periksa keputusan "${rencana.teks}" di halaman Tugas`
+        : `Pesanan belum lengkap. Tolak keputusan "${rencana.teks}" di halaman Tugas lalu kirim ulang pesanan`,
+      { cause: err },
+    );
+  }
 }
 
 /** Laporan terkait ditandai sudah dibahas; laporan yang hilang atau tidak boleh diubah diabaikan. */
@@ -173,8 +240,7 @@ async function pastikanKontenSudahDiunggah(r: Repos, t: Pick<Tugas, "id" | "jeni
  */
 export async function pastikanCopyDisetujui(r: Repos, t: Pick<Tugas, "id" | "keputusanId" | "indukId">): Promise<void> {
   const saudara = await r.tugas.list({ keputusanId: t.keputusanId, indukId: t.indukId });
-  const copy = saudara.filter((x) => x.id !== t.id && x.jenis === "copy" && x.status !== "dibatalkan");
-  if (copy.some((x) => x.status !== "disetujui")) {
+  if (!copySaudaraDisetujui(saudara, t)) {
     throw new AlurTidakBoleh("Copy belum disetujui pemilik: kerjakan setelah tugas copy disetujui");
   }
 }
@@ -182,21 +248,21 @@ export async function pastikanCopyDisetujui(r: Repos, t: Pick<Tugas, "id" | "kep
 /**
  * Konten video butuh storyboard saudara (keputusan dan induk sama, bukan dirinya) yang sudah \`disetujui\`.
  * Dengan \`storyboardId\`, storyboard itu sendiri yang harus saudara dan \`disetujui\`.
+ * Video berjudul "Video varian X: …" hanya memakai storyboard "Storyboard varian X: …" (huruf sama).
  */
 export async function pastikanStoryboardDisetujui(
   r: Repos,
-  t: Pick<Tugas, "id" | "keputusanId" | "indukId">,
+  t: Pick<Tugas, "id" | "keputusanId" | "indukId" | "judul">,
   storyboardId?: string,
 ): Promise<void> {
   const saudara = await r.tugas.list({ keputusanId: t.keputusanId, indukId: t.indukId });
-  const storyboard = saudara.filter((x) => x.id !== t.id && x.jenis === "storyboard video");
   if (storyboardId !== undefined) {
-    if (!storyboard.some((x) => x.id === storyboardId && x.status === "disetujui")) {
+    if (!storyboardSaudaraDisetujui(saudara, t, storyboardId)) {
       throw new AlurTidakBoleh("Storyboard tidak ditemukan atau belum disetujui");
     }
     return;
   }
-  if (!storyboard.some((x) => x.status === "disetujui")) {
+  if (!storyboardSaudaraDisetujui(saudara, t)) {
     throw new AlurTidakBoleh("Storyboard belum disetujui pemilik: kerjakan konten video setelah storyboard disetujui");
   }
 }
