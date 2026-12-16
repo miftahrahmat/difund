@@ -410,6 +410,12 @@ describe("PANDUAN", () => {
       expect(b).toContain(s);
     }
   });
+  it("langkah 2 memakai storyboard sehuruf untuk video varian", () => {
+    const langkah2 = bagian("## Mengerjakan konten video").split("\n2. ")[1].split("\n3. ")[0];
+    expect(langkah2).toContain(
+      'Untuk tugas "Video varian X", pakai storyboard "Storyboard varian X" yang disetujui (huruf sama).',
+    );
+  });
   it("cek alat dan Speko mendahului PATCH dikerjakan", () => {
     const b = bagian("## Mengerjakan konten video");
     const langkah1 = b.split("\n2. ")[0];
@@ -599,6 +605,9 @@ describe("PANDUAN", () => {
       );
       expect(tugas()).toContain(
         "Selama mengerjakan konten gambar atau konten video, kirim `PATCH` `hasil` berisi satu baris kemajuan setiap selesai satu langkah besar, paling lambat tiap 15 menit. `hasil` akhir menggantikan baris itu.",
+      );
+      expect(tugas()).toContain(
+        "`hasil` akhir menggantikan baris itu. Kirim juga tepat sebelum perintah yang bisa berjalan lama (render, unggah).",
       );
     });
     it("bagian Kerjakan sekarang berada antara Analisis sesuai permintaan dan Pekerja", () => {

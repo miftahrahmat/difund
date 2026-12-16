@@ -75,6 +75,18 @@ describe("PesanKontenForm", () => {
     expect(brief).toMatch(/\srequired/);
   });
 
+  it("label judul memakai nama spek", () => {
+    expect(html).toMatch(/>Judul pesanan<input[^>]*name="judul"/);
+  });
+
+  it("brief memuat petunjuk tanggal dan nominal untuk penjaga data pribadi", () => {
+    const brief = html.match(/<textarea[\s\S]*?<\/label>/)?.[0] ?? "";
+    expect(brief).toContain(
+      "Tulis tanggal seperti &quot;8 Desember&quot; dan nominal seperti &quot;Rp 6,28 miliar&quot;. Deretan angka panjang terbaca sebagai nomor telepon dan ditolak.",
+    );
+    expect(tag(brief, /<span[^>]*>Tulis tanggal/)).toContain("text-muted");
+  });
+
   it("tombol dan teks bantuan", () => {
     expect(html).toContain("Kirim pesanan");
     expect(html).toContain("Copy perlu kamu setujui dulu sebelum gambar atau video dibuat.");

@@ -119,7 +119,7 @@ export function PesanKontenForm({
       )}
 
       <label className={fieldLabel}>
-        Judul
+        Judul pesanan
         <input
           name="judul"
           value={judul}
@@ -145,6 +145,10 @@ export function PesanKontenForm({
           className={`${field} py-2`}
         />
         <span className="text-xs font-normal text-muted">20 sampai 2000 karakter.</span>
+        <span className="text-xs font-normal text-muted">
+          Tulis tanggal seperti &quot;8 Desember&quot; dan nominal seperti &quot;Rp 6,28 miliar&quot;. Deretan angka panjang
+          terbaca sebagai nomor telepon dan ditolak.
+        </span>
       </label>
 
       {error && <ErrorBox>{error}</ErrorBox>}

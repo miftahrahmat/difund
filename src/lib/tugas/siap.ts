@@ -24,13 +24,30 @@ export function copySaudaraDisetujui(saudara: Tugas[], t: Pick<Tugas, "id">): bo
     .every((x) => x.status === "disetujui");
 }
 
-/** Storyboard saudara (bukan dirinya) minimal satu `disetujui`, atau yang bernomor `storyboardId` bila diberikan. */
-export function storyboardSaudaraDisetujui(saudara: Tugas[], t: Pick<Tugas, "id">, storyboardId?: string): boolean {
-  const storyboard = saudara.filter((x) => x.id !== t.id && x.jenis === "storyboard video");
-  if (storyboardId !== undefined) {
-    return storyboard.some((x) => x.id === storyboardId && x.status === "disetujui");
-  }
-  return storyboard.some((x) => x.status === "disetujui");
+/** Huruf varian dari judul "Video varian X: …" buatan Pesan konten; null bila judul tidak berlabel. */
+function hurufVarianVideo(judul: string): string | null {
+  return /^Video varian ([A-D]):/.exec(judul)?.[1] ?? null;
+}
+
+/**
+ * Storyboard saudara (bukan dirinya) minimal satu `disetujui`, atau yang bernomor `storyboardId` bila diberikan.
+ * Video berjudul "Video varian X: …" hanya memakai storyboard berjudul "Storyboard varian X: …" (huruf sama).
+ */
+export function storyboardSaudaraDisetujui(
+  saudara: Tugas[],
+  t: Pick<Tugas, "id" | "judul">,
+  storyboardId?: string,
+): boolean {
+  const huruf = hurufVarianVideo(t.judul);
+  const disetujui = saudara.filter(
+    (x) =>
+      x.id !== t.id &&
+      x.jenis === "storyboard video" &&
+      x.status === "disetujui" &&
+      (huruf === null || x.judul.startsWith(`Storyboard varian ${huruf}:`)),
+  );
+  if (storyboardId !== undefined) return disetujui.some((x) => x.id === storyboardId);
+  return disetujui.length > 0;
 }
 
 const AKTIF_KONTEN = ["antre", "dikerjakan", "revisi"];

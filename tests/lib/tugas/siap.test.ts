@@ -60,6 +60,18 @@ describe("predikat saudara", () => {
     expect(storyboardSaudaraDisetujui([t, a, b], t, a.id)).toBe(true);
     expect(storyboardSaudaraDisetujui([t, a], t, "tidak-ada")).toBe(false);
   });
+  it("storyboardSaudaraDisetujui: video varian hanya memakai storyboard sehuruf", () => {
+    const vB = tugas("konten video", "antre", { judul: "Video varian B: Ramadan" });
+    const sbA = tugas("storyboard video", "disetujui", { judul: "Storyboard varian A: Ramadan" });
+    const sbB = tugas("storyboard video", "revisi", { judul: "Storyboard varian B: Ramadan" });
+    expect(storyboardSaudaraDisetujui([vB, sbA, sbB], vB)).toBe(false);
+    expect(storyboardSaudaraDisetujui([vB, sbA, sbB], vB, sbA.id)).toBe(false);
+    sbB.status = "disetujui";
+    expect(storyboardSaudaraDisetujui([vB, sbA, sbB], vB)).toBe(true);
+    expect(storyboardSaudaraDisetujui([vB, sbA, sbB], vB, sbB.id)).toBe(true);
+    const polos = tugas("konten video", "antre", { judul: "Video Ramadan" });
+    expect(storyboardSaudaraDisetujui([polos, sbA], polos, sbA.id)).toBe(true);
+  });
 });
 
 describe("tugasSiapDikerjakan", () => {
@@ -112,6 +124,27 @@ describe("tugasSiapDikerjakan", () => {
     expect(ids(tugasSiapDikerjakan([copy, sb, v], NOW))).toEqual([v.id]);
     copy.status = "revisi";
     expect(ids(tugasSiapDikerjakan([copy, sb, v], NOW))).toEqual([copy.id]);
+  });
+
+  it("video varian menunggu storyboard sehuruf disetujui", () => {
+    const i = { indukId: "i" };
+    const copy = tugas("copy", "disetujui", i);
+    const sbA = tugas("storyboard video", "disetujui", { ...i, judul: "Storyboard varian A: Ramadan" });
+    const sbB = tugas("storyboard video", "revisi", { ...i, judul: "Storyboard varian B: Ramadan" });
+    const vA = tugas("konten video", "antre", { ...i, judul: "Video varian A: Ramadan" });
+    const vB = tugas("konten video", "antre", { ...i, judul: "Video varian B: Ramadan" });
+    const siap = tugasSiapDikerjakan([copy, sbA, sbB, vA, vB], NOW).map((t) => t.judul);
+    expect(siap).toContain("Video varian A: Ramadan");
+    expect(siap).toContain("Storyboard varian B: Ramadan");
+    expect(siap).not.toContain("Video varian B: Ramadan");
+  });
+
+  it("video tanpa label varian tetap memakai storyboard disetujui mana pun", () => {
+    const i = { indukId: "i" };
+    const copy = tugas("copy", "disetujui", i);
+    const sbA = tugas("storyboard video", "disetujui", { ...i, judul: "Storyboard varian A: Ramadan" });
+    const v = tugas("konten video", "antre", { ...i, judul: "Video Ramadan" });
+    expect(ids(tugasSiapDikerjakan([copy, sbA, v], NOW))).toEqual([v.id]);
   });
 
   describe("umum", () => {

@@ -12,8 +12,8 @@ import type { KeputusanRepo, RiwayatRepo, TugasRepo } from "./repo";
 import type { Keputusan, Peran, RencanaTugas, Riwayat, Tugas, TugasStatus } from "./types";
 
 export class AlurTidakBoleh extends Error {
-  constructor(message: string) {
-    super(message);
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
     this.name = "AlurTidakBoleh";
   }
 }
@@ -71,6 +71,8 @@ export async function buatKeputusanPemilik(
 /**
  * Pesanan konten dari pemilik: keputusan terkonfirmasi, satu tugas induk berisi brief, dan sub-tugas konten.
  * Bila gagal setelah keputusan dibuat, pemilik diarahkan ke keputusan itu; konfirmasi ulang tidak menggandakan tugas.
+ * Bila belum ada tugas sama sekali, konfirmasi ulang akan membuat induk tanpa brief, jadi pemilik diminta menolak
+ * keputusan itu lalu mengirim ulang pesanan.
  */
 export async function buatPesananKonten(
   r: Repos,
@@ -115,8 +117,19 @@ export async function buatPesananKonten(
     const hasil = await konfirmasiKeputusan(r, usulan.id);
     if (!hasil) throw new Error("Keputusan tidak ditemukan");
     return hasil;
-  } catch {
-    throw new AlurTidakBoleh(`Pesanan belum lengkap. Periksa keputusan "${rencana.teks}" di halaman Tugas`);
+  } catch (err) {
+    let adaTugas = true;
+    try {
+      adaTugas = (await r.tugas.list({ keputusanId: usulan.id })).length > 0;
+    } catch {
+      // daftar tugas tidak terbaca: pakai pesan umum
+    }
+    throw new AlurTidakBoleh(
+      adaTugas
+        ? `Pesanan belum lengkap. Periksa keputusan "${rencana.teks}" di halaman Tugas`
+        : `Pesanan belum lengkap. Tolak keputusan "${rencana.teks}" di halaman Tugas lalu kirim ulang pesanan`,
+      { cause: err },
+    );
   }
 }
 
@@ -235,10 +248,11 @@ export async function pastikanCopyDisetujui(r: Repos, t: Pick<Tugas, "id" | "kep
 /**
  * Konten video butuh storyboard saudara (keputusan dan induk sama, bukan dirinya) yang sudah \`disetujui\`.
  * Dengan \`storyboardId\`, storyboard itu sendiri yang harus saudara dan \`disetujui\`.
+ * Video berjudul "Video varian X: …" hanya memakai storyboard "Storyboard varian X: …" (huruf sama).
  */
 export async function pastikanStoryboardDisetujui(
   r: Repos,
-  t: Pick<Tugas, "id" | "keputusanId" | "indukId">,
+  t: Pick<Tugas, "id" | "keputusanId" | "indukId" | "judul">,
   storyboardId?: string,
 ): Promise<void> {
   const saudara = await r.tugas.list({ keputusanId: t.keputusanId, indukId: t.indukId });
