@@ -78,13 +78,15 @@ Baca panduan di https://indit.amalsholeh.com/api/agen/panduan lalu jalankan bagi
    - Batasnya 30 pemicu per jam per tugas.
    - Fitur pemicu API berstatus eksperimental. Bila tombol tiba-tiba ditolak padahal kunci benar, baca pesan galat di halaman; fitur ini eksperimental dan bisa berubah di sisi Claude. Periksa kembali pemicunya di claude.ai.
 
+Tugas terjadwal "Analisis mingguan Difund" dan "Pekerja Difund" tidak perlu diubah.
+
 ## Kerjakan sekarang (tombol di halaman keputusan)
 
 Tombol "Kerjakan sekarang (N tugas siap)" muncul di halaman keputusan yang sudah dikonfirmasi dan menyuruh agen mengerjakan tugas keputusan itu saat itu juga, tanpa menunggu putaran Pekerja. Difund memanggil pemicu API sebuah tugas terjadwal keempat yang tidak punya jadwal, dan hanya mengirim id keputusan sebagai teks JSON. Agen memakainya hanya sebagai data dan hanya mengerjakan tugas konten keputusan itu (copy, storyboard, konten gambar, konten video). Tugas Meta dan web tetap menunggu Pekerja.
 
 1. Buat tugas terjadwal keempat, "Kerjakan keputusan Difund", di environment "Difund agen".
    - Tanpa jadwal.
-   - Konektor **Canva** dan **Speko** (untuk gambar dan video). Konektor ditambahkan lewat halaman pengaturan tugas di claude.ai.
+   - Konektor **Speko** (untuk narasi video). Konektor ditambahkan lewat halaman pengaturan tugas di claude.ai.
    - Prompt:
 
 ```
@@ -103,7 +105,7 @@ Baca panduan di https://indit.amalsholeh.com/api/agen/panduan lalu jalankan bagi
    - Batasnya 30 pemicu per jam per tugas.
    - Fitur pemicu API berstatus eksperimental. Bila tombol tiba-tiba ditolak padahal kunci benar, baca pesan galat di halaman dan periksa kembali pemicunya di claude.ai.
 
-Tugas terjadwal "Analisis mingguan Difund" dan "Pekerja Difund" tidak perlu diubah.
+Tugas terjadwal "Pekerja Difund", "Analisis mingguan Difund", dan "Analisis sesuai permintaan" tidak perlu diubah.
 
 ## 4. Uji coba manual
 
