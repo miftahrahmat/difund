@@ -22,6 +22,13 @@ const barisJson = (judul: string): unknown[] =>
 const bagian = (judul: string) => PANDUAN.split(judul)[1].split("\n## ")[0];
 
 describe("PANDUAN", () => {
+  it("foto Link konten: subfolder ikut dibaca dan agen memakai folder asal", () => {
+    const info = bagian("## Info program");
+    expect(info).toContain("termasuk subfolder langsungnya");
+    expect(info).toContain("`{ id, nama, folder, url, diubah }`");
+    expect(info).toContain("utamakan foto dari folder yang sesuai brief dan copy");
+    expect(info).toContain("tulis juga `folder`-nya");
+  });
   it("memuat bagian wajib", () => {
     for (const judul of [
       "## Peranmu",

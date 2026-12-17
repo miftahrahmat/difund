@@ -23,7 +23,7 @@ Di halaman Pengaturan, untuk tiap program isi:
 - **Nama mitra**;
 - **Budget** iklan;
 - **Tanggal mulai** iklan;
-- **Link konten**: folder Google Drive berisi foto asli program.
+- **Link konten**: folder Google Drive berisi foto asli program. Foto boleh langsung di folder itu atau di subfolder satu tingkat di bawahnya (misalnya per kategori); subfolder yang lebih dalam tidak dibaca. Simpan foto sebagai JPG, PNG, atau WebP (HEIC belum terbaca).
 
 Logo mitra bersifat opsional. Bila diunggah, desain memakai "logo Amal Sholeh × logo mitra". Bila tidak, hanya logo Amal Sholeh.
 

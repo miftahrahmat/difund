@@ -18,7 +18,7 @@ export type Program = {
   /** Total budget iklan program (Rp); null = belum diisi. */
   budgetIklan: number | null;
   tanggalMulaiIklan: ISODate | "";
-  /** ID folder Google Drive berisi foto asli dan konten program. */
+  /** ID folder Google Drive berisi foto asli dan konten program (foto di subfolder langsungnya ikut dibaca). */
   folderKontenId: string;
   /** ID Page Facebook yang dipakai iklan; "" = belum diisi. */
   metaPageId: string;

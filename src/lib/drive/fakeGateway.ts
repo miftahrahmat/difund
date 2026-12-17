@@ -52,6 +52,14 @@ export function createFakeDriveGateway(opsi: { jenisDrive?: Record<string, strin
         },
       });
     },
+    async daftarSubfolder(folderId, maks) {
+      const awalan = `${folderId}/`;
+      return [...folders.entries()]
+        .filter(([k]) => k.startsWith(awalan))
+        .map(([k, id]) => ({ id, nama: k.slice(awalan.length) }))
+        .sort((a, b) => a.nama.localeCompare(b.nama))
+        .slice(0, maks);
+    },
     async daftarGambar(folderId, maks) {
       return [...berkas.values()]
         .filter((b) => b.induk === folderId && (MIME_GAMBAR as readonly string[]).includes(b.meta.mimeType))

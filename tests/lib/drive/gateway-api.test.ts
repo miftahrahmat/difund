@@ -50,6 +50,21 @@ describe("daftarGambar", () => {
   });
 });
 
+describe("daftarSubfolder", () => {
+  it("hanya folder langsung di bawahnya, urut nama, mendukung semua drive", async () => {
+    api.files.list.mockResolvedValue({ data: { files: [{ id: "s1", name: "01. [Pangan]" }, { id: "s2" }] } });
+    const gw = await createGoogleDriveGateway();
+    const hasil = await gw.daftarSubfolder("f1", 20);
+    const a = api.files.list.mock.calls[0][0];
+    expect(a.q).toBe("'f1' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false");
+    expect(a.orderBy).toBe("name");
+    expect(a.pageSize).toBe(20);
+    expect(a.supportsAllDrives).toBe(true);
+    expect(a.includeItemsFromAllDrives).toBe(true);
+    expect(hasil).toEqual([{ id: "s1", nama: "01. [Pangan]" }, { id: "s2", nama: "" }]);
+  });
+});
+
 describe("cariAtauBuatFolder", () => {
   it("hanya mencari folder buatan Difund dan menandai folder baru", async () => {
     const gw = await createGoogleDriveGateway();

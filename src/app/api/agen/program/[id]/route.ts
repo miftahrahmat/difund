@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { agentGuard } from "../../../../../lib/agen/auth";
 import { createSheetsContext } from "../../../../../lib/config/createRepo";
 import { slugProgram, urlHalamanProgram, urlTujuanProgram } from "../../../../../lib/config/slug";
+import { daftarFotoKonten } from "../../../../../lib/drive/fotoKonten";
 import { createGoogleDriveGateway } from "../../../../../lib/drive/gateway";
 import { buatTautanBerkas, buatTautanFotoWeb, tautanLogoAmalsholeh } from "../../../../../lib/drive/tautan";
 import { namaFotoWeb } from "../../../../../lib/program/fotoWeb";
@@ -16,7 +17,7 @@ export const dynamic = "force-dynamic";
 
 const MAKS_FOTO = 60;
 
-type Foto = { id: string; nama: string; url: string; diubah: string };
+type Foto = { id: string; nama: string; folder: string; url: string; diubah: string };
 
 export async function GET(request: Request, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
   const denied = agentGuard(request);
@@ -49,15 +50,22 @@ export async function GET(request: Request, ctx: { params: Promise<{ id: string 
         if (!p.folderKontenId) return { foto: [], fotoGalat: "Link konten belum diisi di Pengaturan" };
         try {
           const drive = await createGoogleDriveGateway();
-          const berkas = await drive.daftarGambar(p.folderKontenId, MAKS_FOTO);
+          const berkas = await daftarFotoKonten(drive, p.folderKontenId, MAKS_FOTO);
           if (berkas.length === 0) {
             return {
               foto: [],
-              fotoGalat: "Folder Link konten tidak berisi foto JPG, PNG, atau WebP (subfolder tidak dibaca).",
+              fotoGalat:
+                "Folder Link konten dan subfolder langsungnya tidak berisi foto JPG, PNG, atau WebP (subfolder yang lebih dalam tidak dibaca).",
             };
           }
           return {
-            foto: berkas.map((b) => ({ id: b.id, nama: b.nama, url: buatTautanBerkas(b.id), diubah: b.diubah })),
+            foto: berkas.map((b) => ({
+              id: b.id,
+              nama: b.nama,
+              folder: b.folder,
+              url: buatTautanBerkas(b.id),
+              diubah: b.diubah,
+            })),
             fotoGalat: "",
           };
         } catch (e) {
