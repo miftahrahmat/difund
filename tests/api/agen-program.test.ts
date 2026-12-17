@@ -32,6 +32,7 @@ const program = {
 let gw: FakeSheetsGateway;
 let repo: { getProgram: ReturnType<typeof vi.fn>; listPrograms: ReturnType<typeof vi.fn>; listKampanye: ReturnType<typeof vi.fn> };
 const daftarGambar = vi.fn();
+const daftarSubfolder = vi.fn();
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -54,7 +55,8 @@ beforeEach(() => {
   };
   vi.mocked(createSheetsContext).mockResolvedValue({ gw, repo } as never);
   daftarGambar.mockResolvedValue([{ id: "f1", nama: "a.jpg", mimeType: "image/jpeg", ukuran: 1, diubah: "2026-12-01T00:00:00Z" }]);
-  vi.mocked(createGoogleDriveGateway).mockResolvedValue({ daftarGambar } as never);
+  daftarSubfolder.mockResolvedValue([]);
+  vi.mocked(createGoogleDriveGateway).mockResolvedValue({ daftarGambar, daftarSubfolder } as never);
   vi.mocked(bacaHalamanProgram).mockResolvedValue({ halaman: { judul: "J" } as never, galat: "" });
 });
 afterEach(() => {
@@ -89,6 +91,7 @@ describe("GET /api/agen/program/[id]", () => {
     expect(j.program.kampanye).toEqual([{ id: "c1", nama: "K1" }]);
     expect(j.budget).toEqual({ total: 1000, terpakai: 300, sisa: 700, sejak: "2026-11-01", sampai: "2026-11-01" });
     expect(j.foto[0].url.startsWith("https://indit.amalsholeh.com/api/berkas/")).toBe(true);
+    expect(j.foto[0].folder).toBe("");
     expect(j.fotoGalat).toBe("");
     expect(j.halaman).toEqual({ judul: "J" });
     expect(j.logo.amalsholeh).toBe("https://indit.amalsholeh.com/aset/logo-amalsholeh.png");
@@ -102,6 +105,18 @@ describe("GET /api/agen/program/[id]", () => {
     expect(JSON.stringify(j)).not.toContain("fold1");
     expect(JSON.stringify(j)).not.toContain("ACC-777");
     expect(daftarGambar).toHaveBeenCalledWith("fold1", 60);
+    expect(daftarSubfolder).toHaveBeenCalledWith("fold1", 20);
+  });
+  it("foto di subfolder Link konten ikut, dengan nama folder asal; id folder tidak bocor", async () => {
+    daftarGambar.mockImplementation(async (id: string) =>
+      id === "sub1" ? [{ id: "f9", nama: "p.jpg", mimeType: "image/jpeg", ukuran: 1, diubah: "2026-12-02T00:00:00Z" }] : [],
+    );
+    daftarSubfolder.mockResolvedValue([{ id: "sub1", nama: "01. [Pangan]" }]);
+    const j = await (await DETAIL(req(), ctx("A"))).json();
+    expect(j.fotoGalat).toBe("");
+    expect(j.foto).toHaveLength(1);
+    expect(j.foto[0]).toMatchObject({ id: "f9", nama: "p.jpg", folder: "01. [Pangan]" });
+    expect(JSON.stringify(j)).not.toContain("sub1");
   });
   it("fotoWeb: foto halaman program jadi tautan bertanda Difund; alamat CDN tidak ikut di halaman", async () => {
     const src = "https://amalsholeh-s3.imgix.net/content/Abc_1.jpg";
@@ -131,7 +146,9 @@ describe("GET /api/agen/program/[id]", () => {
     daftarGambar.mockResolvedValue([]);
     const j = await (await DETAIL(req(), ctx("A"))).json();
     expect(j.foto).toEqual([]);
-    expect(j.fotoGalat).toBe("Folder Link konten tidak berisi foto JPG, PNG, atau WebP (subfolder tidak dibaca).");
+    expect(j.fotoGalat).toBe(
+      "Folder Link konten dan subfolder langsungnya tidak berisi foto JPG, PNG, atau WebP (subfolder yang lebih dalam tidak dibaca).",
+    );
   });
   it("tanpa logo: mitra null", async () => {
     repo.getProgram.mockResolvedValue({ ...program, logoFileId: "" });

@@ -16,6 +16,8 @@ export interface DriveGateway {
   unduh(fileId: string): Promise<{ data: Buffer; mimeType: string; nama: string }>;
   /** Hanya JPEG, PNG, dan WebP, bukan yang di tempat sampah, terbaru dulu. */
   daftarGambar(folderId: string, maks: number): Promise<BerkasDrive[]>;
+  /** Folder langsung di bawah `folderId` (satu tingkat), bukan yang di tempat sampah, urut nama. */
+  daftarSubfolder(folderId: string, maks: number): Promise<{ id: string; nama: string }[]>;
   metaBerkas(fileId: string): Promise<{ nama: string; mimeType: string; ukuran: number }>;
   /** Isi berkas sebagai aliran; `rentang` inklusif di kedua ujung (seperti header Range). */
   aliranBerkas(fileId: string, rentang?: { awal: number; akhir: number }): Promise<ReadableStream<Uint8Array>>;
@@ -86,6 +88,10 @@ export function kueriFolderDifund(nama: string, indukId: string): string {
 export function kueriGambar(folderId: string): string {
   const mime = MIME_GAMBAR.map((m) => `mimeType = '${m}'`).join(" or ");
   return `'${esc(folderId)}' in parents and (${mime}) and trashed = false`;
+}
+
+export function kueriSubfolder(folderId: string): string {
+  return `'${esc(folderId)}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`;
 }
 
 export async function createGoogleDriveGateway(): Promise<DriveGateway> {
@@ -196,6 +202,19 @@ export async function createGoogleDriveGateway(): Promise<DriveGateway> {
         },
       );
       return Readable.toWeb(res.data as unknown as InstanceType<typeof Readable>) as ReadableStream<Uint8Array>;
+    },
+
+    async daftarSubfolder(folderId, maks) {
+      const res = await api.files.list({
+        q: kueriSubfolder(folderId),
+        fields: "files(id,name)",
+        orderBy: "name",
+        pageSize: maks,
+        spaces: "drive",
+        ...SEMUA_DRIVE,
+        includeItemsFromAllDrives: true,
+      });
+      return (res.data.files ?? []).map((f) => ({ id: f.id ?? "", nama: f.name ?? "" }));
     },
 
     async daftarGambar(folderId, maks) {
