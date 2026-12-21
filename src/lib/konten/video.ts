@@ -9,7 +9,7 @@ import { bolehAgenUbahHasil } from "../tugas/status";
 import { adalahWav, bacaMp4 } from "./media";
 import { TREK_MUSIK } from "./musik";
 import { idKonten } from "./repo";
-import { PESAN_PRIBADI, skemaFotoDipakai, skemaTeks, teksMemuatDataPribadi, wajib } from "./schema";
+import { PESAN_PRIBADI, skemaAsetVideo, skemaTeks, teksMemuatDataPribadi, wajib } from "./schema";
 import type { Konten } from "./types";
 import { KontenDitolak } from "./unduh";
 
@@ -36,7 +36,7 @@ const PESAN_DURASI = `Durasi harus ${DURASI_MIN}–${DURASI_MAKS} detik`;
 
 const schema = z.object({
   teks: skemaTeks,
-  fotoDipakai: skemaFotoDipakai,
+  fotoDipakai: skemaAsetVideo,
   musik: z
     .string({ error: "Musik wajib diisi" })
     .trim()

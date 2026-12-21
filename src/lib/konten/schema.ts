@@ -38,11 +38,20 @@ export const skemaTeks = z.object(
   { error: "Teks wajib diisi" },
 );
 
+const skemaItemAset = z
+  .string({ error: "Foto harus berupa teks" })
+  .trim()
+  .max(200, "Nama foto maksimal 200 karakter");
+
 export const skemaFotoDipakai = z
-  .array(z.string({ error: "Foto harus berupa teks" }).trim().max(200, "Nama foto maksimal 200 karakter"), {
-    error: "Foto dipakai harus berupa daftar",
-  })
+  .array(skemaItemAset, { error: "Foto dipakai harus berupa daftar" })
   .max(10, "Foto dipakai maksimal 10 item")
+  .default([]);
+
+/** Foto dan klip yang dipakai paket video: aturan per item sama, batas jumlah lebih longgar. */
+export const skemaAsetVideo = z
+  .array(skemaItemAset, { error: "Foto dipakai harus berupa daftar" })
+  .max(20, "Foto dan klip dipakai maksimal 20 item")
   .default([]);
 
 /** True bila teks iklan atau nama foto memuat email atau nomor telepon. */
