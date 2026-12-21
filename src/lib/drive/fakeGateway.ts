@@ -1,12 +1,13 @@
-import { BerkasTidakDitemukan, MAKS_UNDUH, MIME_GAMBAR, type BerkasDrive, type DriveGateway } from "./gateway";
+import { BerkasTidakDitemukan, MAKS_UNDUH, MIME_GAMBAR, MIME_VIDEO, type BerkasDrive, type DriveGateway } from "./gateway";
 
 type Isi = { meta: BerkasDrive; data: Buffer; induk: string };
 
 /**
  * `jenisDrive` meniru Drive yang mencatat jenis lain dari yang dikirim
  * (mis. WAV tercatat audio/x-wav), untuk menguji rute yang membaca jenis dari Drive.
+ * `durasiVideo` (kunci nama berkas, detik) mengisi durasi klip; bawaannya null.
  */
-export function createFakeDriveGateway(opsi: { jenisDrive?: Record<string, string> } = {}) {
+export function createFakeDriveGateway(opsi: { jenisDrive?: Record<string, string>; durasiVideo?: Record<string, number> } = {}) {
   const folders = new Map<string, string>(); // "induk/nama" -> id
   const berkas = new Map<string, Isi>();
   let n = 0;
@@ -64,6 +65,13 @@ export function createFakeDriveGateway(opsi: { jenisDrive?: Record<string, strin
       return [...berkas.values()]
         .filter((b) => b.induk === folderId && (MIME_GAMBAR as readonly string[]).includes(b.meta.mimeType))
         .map((b) => b.meta)
+        .sort((a, b) => b.diubah.localeCompare(a.diubah))
+        .slice(0, maks);
+    },
+    async daftarVideo(folderId, maks) {
+      return [...berkas.values()]
+        .filter((b) => b.induk === folderId && (MIME_VIDEO as readonly string[]).includes(b.meta.mimeType))
+        .map((b) => ({ ...b.meta, durasi: opsi.durasiVideo?.[b.meta.nama] ?? null }))
         .sort((a, b) => b.diubah.localeCompare(a.diubah))
         .slice(0, maks);
     },

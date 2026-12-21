@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { GoogleNotConnectedError } from "../../../src/lib/google/client";
-import { BerkasTidakDitemukan, IzinDriveKurang, petakanGalatDrive } from "../../../src/lib/drive/gateway";
+import { BerkasTidakDitemukan, IzinDriveKurang, kueriVideo, petakanGalatDrive } from "../../../src/lib/drive/gateway";
 import { createFakeDriveGateway } from "../../../src/lib/drive/fakeGateway";
 
 const galat = (code: number, reason: string) => ({
@@ -51,5 +51,24 @@ describe("fake gateway: metaBerkas dan aliranBerkas", () => {
     const gw = createFakeDriveGateway();
     await expect(gw.metaBerkas("nope")).rejects.toBeInstanceOf(BerkasTidakDitemukan);
     await expect(gw.aliranBerkas("nope")).rejects.toBeInstanceOf(BerkasTidakDitemukan);
+  });
+});
+
+describe("kueriVideo", () => {
+  it("meng-escape kutip pada id folder", () => {
+    expect(kueriVideo("a'b")).toContain("'a\\'b' in parents");
+  });
+});
+
+describe("fake gateway: daftarVideo", () => {
+  it("hanya MP4 dan MOV di folder itu, durasi dari opsi atau null", async () => {
+    const gw = createFakeDriveGateway({ durasiVideo: { "a.mp4": 7.5 } });
+    const d = Buffer.from("x");
+    await gw.unggah({ nama: "a.mp4", mimeType: "video/mp4", data: d, indukId: "f" });
+    await gw.unggah({ nama: "b.mov", mimeType: "video/quicktime", data: d, indukId: "f" });
+    await gw.unggah({ nama: "c.jpg", mimeType: "image/jpeg", data: d, indukId: "f" });
+    await gw.unggah({ nama: "d.mp4", mimeType: "video/mp4", data: d, indukId: "lain" });
+    const hasil = await gw.daftarVideo("f", 30);
+    expect(hasil.map((v) => [v.nama, v.durasi]).sort()).toEqual([["a.mp4", 7.5], ["b.mov", null]]);
   });
 });

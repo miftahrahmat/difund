@@ -65,6 +65,32 @@ describe("daftarSubfolder", () => {
   });
 });
 
+describe("daftarVideo", () => {
+  it("hanya MP4 dan MOV, terbaru dulu, dengan durasi dari metadata video", async () => {
+    api.files.list.mockResolvedValue({
+      data: {
+        files: [
+          { id: "v1", name: "a.mp4", mimeType: "video/mp4", size: "10706629", modifiedTime: "2026-12-21T04:56:00Z", videoMediaMetadata: { durationMillis: "12345" } },
+          { id: "v2", name: "b.mov", mimeType: "video/quicktime", size: "5" },
+        ],
+      },
+    });
+    const gw = await createGoogleDriveGateway();
+    const hasil = await gw.daftarVideo("f1", 30);
+    const a = api.files.list.mock.calls[0][0];
+    expect(a.q).toBe("'f1' in parents and (mimeType = 'video/mp4' or mimeType = 'video/quicktime') and trashed = false");
+    expect(a.fields).toBe("files(id,name,mimeType,size,modifiedTime,videoMediaMetadata(durationMillis))");
+    expect(a.orderBy).toBe("modifiedTime desc");
+    expect(a.pageSize).toBe(30);
+    expect(a.supportsAllDrives).toBe(true);
+    expect(a.includeItemsFromAllDrives).toBe(true);
+    expect(hasil).toEqual([
+      { id: "v1", nama: "a.mp4", mimeType: "video/mp4", ukuran: 10706629, diubah: "2026-12-21T04:56:00Z", durasi: 12.3 },
+      { id: "v2", nama: "b.mov", mimeType: "video/quicktime", ukuran: 5, diubah: "", durasi: null },
+    ]);
+  });
+});
+
 describe("cariAtauBuatFolder", () => {
   it("hanya mencari folder buatan Difund dan menandai folder baru", async () => {
     const gw = await createGoogleDriveGateway();

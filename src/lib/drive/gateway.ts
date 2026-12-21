@@ -9,6 +9,8 @@ export type BerkasDrive = {
   diubah: string;
 };
 
+export type VideoDrive = BerkasDrive & { durasi: number | null };
+
 export interface DriveGateway {
   /** indukId "root" untuk akar Drive. */
   cariAtauBuatFolder(nama: string, indukId: string): Promise<string>;
@@ -16,6 +18,8 @@ export interface DriveGateway {
   unduh(fileId: string): Promise<{ data: Buffer; mimeType: string; nama: string }>;
   /** Hanya JPEG, PNG, dan WebP, bukan yang di tempat sampah, terbaru dulu. */
   daftarGambar(folderId: string, maks: number): Promise<BerkasDrive[]>;
+  /** Hanya MP4 dan MOV, bukan yang di tempat sampah, terbaru dulu. */
+  daftarVideo(folderId: string, maks: number): Promise<VideoDrive[]>;
   /** Folder langsung di bawah `folderId` (satu tingkat), bukan yang di tempat sampah, urut nama. */
   daftarSubfolder(folderId: string, maks: number): Promise<{ id: string; nama: string }[]>;
   metaBerkas(fileId: string): Promise<{ nama: string; mimeType: string; ukuran: number }>;
@@ -67,6 +71,8 @@ export function petakanGalatDrive(err: unknown): unknown {
 const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
 
 export const MIME_GAMBAR = ["image/jpeg", "image/png", "image/webp"] as const;
+export const MIME_VIDEO = ["video/mp4", "video/quicktime"] as const;
+export const MAKS_KLIP = 200 * 1024 * 1024;
 export const MAKS_UNDUH = 10 * 1024 * 1024;
 /** Batas waktu satu panggilan Drive (unduh, meta, awal sesi unggah); di bawah umur kunci aksi Meta (120 detik). */
 export const BATAS_UNDUH_MS = 60_000;
@@ -87,6 +93,11 @@ export function kueriFolderDifund(nama: string, indukId: string): string {
 
 export function kueriGambar(folderId: string): string {
   const mime = MIME_GAMBAR.map((m) => `mimeType = '${m}'`).join(" or ");
+  return `'${esc(folderId)}' in parents and (${mime}) and trashed = false`;
+}
+
+export function kueriVideo(folderId: string): string {
+  const mime = MIME_VIDEO.map((m) => `mimeType = '${m}'`).join(" or ");
   return `'${esc(folderId)}' in parents and (${mime}) and trashed = false`;
 }
 
@@ -234,6 +245,29 @@ export async function createGoogleDriveGateway(): Promise<DriveGateway> {
         ukuran: Number(f.size ?? 0),
         diubah: f.modifiedTime ?? "",
       }));
+    },
+
+    async daftarVideo(folderId, maks) {
+      const res = await api.files.list({
+        q: kueriVideo(folderId),
+        fields: "files(id,name,mimeType,size,modifiedTime,videoMediaMetadata(durationMillis))",
+        orderBy: "modifiedTime desc",
+        pageSize: maks,
+        spaces: "drive",
+        ...SEMUA_DRIVE,
+        includeItemsFromAllDrives: true,
+      });
+      return (res.data.files ?? []).map((f) => {
+        const ms = Number(f.videoMediaMetadata?.durationMillis);
+        return {
+          id: f.id ?? "",
+          nama: f.name ?? "",
+          mimeType: f.mimeType ?? "",
+          ukuran: Number(f.size ?? 0),
+          diubah: f.modifiedTime ?? "",
+          durasi: Number.isFinite(ms) && ms > 0 ? Math.round(ms / 100) / 10 : null,
+        };
+      });
     },
   };
 
