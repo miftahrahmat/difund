@@ -3,8 +3,8 @@ import { agentGuard } from "../../../../../lib/agen/auth";
 import { createSheetsContext } from "../../../../../lib/config/createRepo";
 import { slugProgram, urlHalamanProgram, urlTujuanProgram } from "../../../../../lib/config/slug";
 import { daftarAsetKonten } from "../../../../../lib/drive/asetKonten";
-import { createGoogleDriveGateway } from "../../../../../lib/drive/gateway";
-import { buatTautanBerkas, buatTautanFotoWeb, tautanLogoAmalsholeh } from "../../../../../lib/drive/tautan";
+import { MAKS_KLIP, createGoogleDriveGateway } from "../../../../../lib/drive/gateway";
+import { buatTautanBerkas, buatTautanFotoWeb, buatTautanVideo, tautanLogoAmalsholeh } from "../../../../../lib/drive/tautan";
 import { namaFotoWeb } from "../../../../../lib/program/fotoWeb";
 import { bacaBiayaSejak, hitungBudget, type Budget } from "../../../../../lib/program/budget";
 import { bacaHalamanProgram, type HalamanProgram } from "../../../../../lib/program/halaman";
@@ -16,8 +16,20 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const MAKS_FOTO = 60;
+const MAKS_KLIP_DAFTAR = 30;
+const MB = 1024 * 1024;
 
 type Foto = { id: string; nama: string; folder: string; url: string; diubah: string };
+type Klip = {
+  id: string;
+  nama: string;
+  folder: string;
+  url: string | null;
+  durasi: number | null;
+  ukuran: number;
+  diubah: string;
+  catatan: string;
+};
 
 export async function GET(request: Request, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
   const denied = agentGuard(request);
@@ -46,30 +58,50 @@ export async function GET(request: Request, ctx: { params: Promise<{ id: string 
           return { halaman: null, galat: safeMessage(e) };
         }
       })(),
-      (async (): Promise<{ foto: Foto[]; fotoGalat: string }> => {
-        if (!p.folderKontenId) return { foto: [], fotoGalat: "Link konten belum diisi di Pengaturan" };
+      (async (): Promise<{ foto: Foto[]; fotoGalat: string; klip: Klip[]; klipGalat: string }> => {
+        if (!p.folderKontenId) {
+          const galat = "Link konten belum diisi di Pengaturan";
+          return { foto: [], fotoGalat: galat, klip: [], klipGalat: galat };
+        }
         try {
           const drive = await createGoogleDriveGateway();
-          const berkas = (await daftarAsetKonten(drive, p.folderKontenId, { foto: MAKS_FOTO, klip: 30 })).foto;
-          if (berkas.length === 0) {
+          const aset = await daftarAsetKonten(drive, p.folderKontenId, { foto: MAKS_FOTO, klip: MAKS_KLIP_DAFTAR });
+          const foto: Foto[] = aset.foto.map((b) => ({
+            id: b.id,
+            nama: b.nama,
+            folder: b.folder,
+            url: buatTautanBerkas(b.id),
+            diubah: b.diubah,
+          }));
+          const klip: Klip[] = aset.klip.map((k) => {
+            const terlaluBesar = k.ukuran > MAKS_KLIP;
             return {
-              foto: [],
-              fotoGalat:
-                "Folder Link konten dan subfolder langsungnya tidak berisi foto JPG, PNG, atau WebP (subfolder yang lebih dalam tidak dibaca).",
+              id: k.id,
+              nama: k.nama,
+              folder: k.folder,
+              url: terlaluBesar ? null : buatTautanVideo(k.id),
+              durasi: k.durasi,
+              ukuran: k.ukuran,
+              diubah: k.diubah,
+              catatan: terlaluBesar
+                ? `Terlalu besar (${Math.round(k.ukuran / MB)} MB); kompres di bawah 200 MB lalu unggah ulang ke folder`
+                : "",
             };
-          }
+          });
           return {
-            foto: berkas.map((b) => ({
-              id: b.id,
-              nama: b.nama,
-              folder: b.folder,
-              url: buatTautanBerkas(b.id),
-              diubah: b.diubah,
-            })),
-            fotoGalat: "",
+            foto,
+            fotoGalat:
+              foto.length > 0
+                ? ""
+                : "Folder Link konten dan subfolder langsungnya tidak berisi foto JPG, PNG, atau WebP (subfolder yang lebih dalam tidak dibaca).",
+            klip,
+            klipGalat:
+              klip.length > 0 || aset.klipGalat
+                ? aset.klipGalat
+                : "Folder Link konten dan subfolder langsungnya tidak berisi video MP4 atau MOV (subfolder yang lebih dalam tidak dibaca).",
           };
         } catch (e) {
-          return { foto: [], fotoGalat: safeMessage(e) };
+          return { foto: [], fotoGalat: safeMessage(e), klip: [], klipGalat: safeMessage(e) };
         }
       })(),
     ]);
@@ -121,6 +153,8 @@ export async function GET(request: Request, ctx: { params: Promise<{ id: string 
       foto: ft.foto,
       fotoGalat: ft.fotoGalat,
       fotoWeb,
+      klip: ft.klip,
+      klipGalat: ft.klipGalat,
       iklan,
       web: webProgram(urlTujuanProgram(p)),
     });

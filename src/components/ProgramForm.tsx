@@ -71,7 +71,7 @@ export function ProgramForm({ program }: { program?: Program }) {
           className={input}
         />
         <span className="text-xs font-normal text-muted">
-          Tautan folder Google Drive berisi foto asli dan konten program. Foto di subfolder langsungnya (misalnya per kategori) ikut dibaca.
+          Tautan folder Google Drive berisi foto dan video asli program. Foto (JPG, PNG, WebP) dan video (MP4, MOV) di subfolder langsungnya (misalnya per kategori) ikut dibaca.
         </span>
       </label>
       <label className={`${fieldLabel} col-span-full`}>
