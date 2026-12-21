@@ -18,7 +18,9 @@ skrip/buat_efek.py
 skrip/crop_vertikal.py
 skrip/lembar_cek.sh
 skrip/lembar_foto.py
+skrip/lembar_klip.py
 skrip/peta_musik.py
+skrip/potong_klip.sh
 skrip/selesaikan.sh
 skrip/stt.py
 skrip/vo_ambil.py

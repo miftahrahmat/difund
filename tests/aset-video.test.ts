@@ -109,4 +109,11 @@ describe("kit video agen", () => {
     expect(naskah).toContain("satu panggilan Speko baru, `vo_potong.py --jeda 0.3`, waktu kata dengan `vo_kata_speko.py`");
     expect(naskah.indexOf("Jalur agen Difund: durasi bawaan 30 dtk")).toBeLessThan(naskah.indexOf("durasi total 45–50 dtk"));
   });
+
+  it("skrip klip ada di kit", () => {
+    expect(daftar).toContain("skrip/lembar_klip.py");
+    expect(daftar).toContain("skrip/potong_klip.sh");
+    const sh = readFileSync(join(kit, "skrip/potong_klip.sh"), "utf8");
+    for (const s of ["set -euo pipefail", "1080:1920", "-an"]) expect(sh, s).toContain(s);
+  });
 });
