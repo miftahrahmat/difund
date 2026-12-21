@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { agentGuard } from "../../../../../lib/agen/auth";
 import { createSheetsContext } from "../../../../../lib/config/createRepo";
 import { slugProgram, urlHalamanProgram, urlTujuanProgram } from "../../../../../lib/config/slug";
-import { daftarFotoKonten } from "../../../../../lib/drive/fotoKonten";
+import { daftarAsetKonten } from "../../../../../lib/drive/asetKonten";
 import { createGoogleDriveGateway } from "../../../../../lib/drive/gateway";
 import { buatTautanBerkas, buatTautanFotoWeb, tautanLogoAmalsholeh } from "../../../../../lib/drive/tautan";
 import { namaFotoWeb } from "../../../../../lib/program/fotoWeb";
@@ -50,7 +50,7 @@ export async function GET(request: Request, ctx: { params: Promise<{ id: string 
         if (!p.folderKontenId) return { foto: [], fotoGalat: "Link konten belum diisi di Pengaturan" };
         try {
           const drive = await createGoogleDriveGateway();
-          const berkas = await daftarFotoKonten(drive, p.folderKontenId, MAKS_FOTO);
+          const berkas = (await daftarAsetKonten(drive, p.folderKontenId, { foto: MAKS_FOTO, klip: 30 })).foto;
           if (berkas.length === 0) {
             return {
               foto: [],

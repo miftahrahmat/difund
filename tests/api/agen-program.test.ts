@@ -32,6 +32,7 @@ const program = {
 let gw: FakeSheetsGateway;
 let repo: { getProgram: ReturnType<typeof vi.fn>; listPrograms: ReturnType<typeof vi.fn>; listKampanye: ReturnType<typeof vi.fn> };
 const daftarGambar = vi.fn();
+const daftarVideo = vi.fn();
 const daftarSubfolder = vi.fn();
 
 beforeEach(() => {
@@ -54,9 +55,10 @@ beforeEach(() => {
     listKampanye: vi.fn().mockResolvedValue([{ programId: "A", metaCampaignId: "c1", nama: "K1" }]),
   };
   vi.mocked(createSheetsContext).mockResolvedValue({ gw, repo } as never);
+  daftarVideo.mockResolvedValue([]);
   daftarGambar.mockResolvedValue([{ id: "f1", nama: "a.jpg", mimeType: "image/jpeg", ukuran: 1, diubah: "2026-12-01T00:00:00Z" }]);
   daftarSubfolder.mockResolvedValue([]);
-  vi.mocked(createGoogleDriveGateway).mockResolvedValue({ daftarGambar, daftarSubfolder } as never);
+  vi.mocked(createGoogleDriveGateway).mockResolvedValue({ daftarGambar, daftarVideo, daftarSubfolder } as never);
   vi.mocked(bacaHalamanProgram).mockResolvedValue({ halaman: { judul: "J" } as never, galat: "" });
 });
 afterEach(() => {
