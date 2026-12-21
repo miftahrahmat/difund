@@ -41,7 +41,7 @@ berarti satu putaran revisi terbuang:
 | Logo Amal Sholeh (`$SKILL/assets/logo-amalsholeh.png`) tampil sejak frame pertama sampai akhir. | Wajib dari pengguna; juga membangun ingatan merek. |
 | Narasi AI dibuat **dalam satu panggilan** Speko untuk seluruh naskah, lalu dipotong. | Setiap panggilan menghasilkan warna suara sedikit berbeda; dipanggil per kalimat, suaranya terdengar seperti orang lain-lain. |
 | Render Remotion dengan `--concurrency=1`. | Render paralel pernah menghilangkan teks di beberapa frame (kedip). |
-| Klip video yang suaranya diputar lewat `<Audio>` terpisah harus diberi `muted` di `<Video>`. | Kalau tidak, suaranya terputar dua kali (+3 dB, pernah terjadi). |
+| Klip video yang suaranya diputar lewat `<Audio>` terpisah harus diberi `muted`; klip di template (`OffthreadVideo`) selalu `muted`. | Kalau tidak, suaranya terputar dua kali (+3 dB, pernah terjadi). |
 | Proyek video, aset dan hasil render ada di scratchpad, bukan di repo Difund. | Berkas besar; repo hanya untuk kode dashboard. |
 | Selalu sebutkan di hasil: label AI di Meta, izin foto anak/wali dan izin tokoh untuk iklan berbayar. | Hal ini tidak bisa diputuskan agen, jadi harus diserahkan ke pengguna. |
 | Agen tidak bisa menilai emosi suara: minta pengguna mendengarkan narasinya. | Jujur soal batas kemampuan; jangan mengklaim suaranya "sudah emosional". |
@@ -74,7 +74,7 @@ Semua perintah dijalankan dari `$PRJ`.
 - `$PY $KIT/skrip/lembar_foto.py raw look/foto.jpg` lalu **lihat** lembarnya. Cari:
   foto close-up yang paling menyentak (calon hook), foto masalah, foto orang yang sama setelah
   menerima bantuan (jawaban jujur), foto kebahagiaan, dan foto subjek pembuka untuk penutup (loop).
-- Periksa klip video dengan `$KIT/skrip/stt.py` sebelum memakainya. Klip yang sudah berlogo
+- Lihat klip video dengan `$PY $KIT/skrip/lembar_klip.py klip/* --keluar look/klip`, lalu **lihat** lembarnya dan pilih rentang 2–4 detik (`potong_klip.sh`, `<KlipVO>`; `sop/visual.md`, bagian "Adegan klip"). Periksa ucapan klip dengan `$KIT/skrip/stt.py` sebelum memakainya. Klip yang sudah berlogo
   lembaga lain atau bersubtitle bawaan biasanya tidak cocok.
 
 ### 2. Tulis naskah dan rangka waktu
@@ -144,6 +144,8 @@ Lalu jalankan daftar di `$KIT/sop/cek-kualitas.md`. Semua butir harus lulus.
 |---|---|
 | `lembar_foto.py` | Lembar kontak berlabel nama file untuk satu folder foto |
 | `crop_vertikal.py` | Potong foto ke 9:16 di titik tengah pilihan (memperingatkan foto yang berotasi EXIF) |
+| `lembar_klip.py` | Lembar kontak klip video: frame tiap beberapa detik berlabel detiknya, lapor klip `SAMA` dan durasi |
+| `potong_klip.sh` | Potong rentang klip jadi 1080x1920, 30 fps, tanpa suara (+ WAV suara asli bila ada) untuk `<KlipVO>` |
 | `buat_efek.py` | Buat `grain.png` dan `transisi.wav` (bebas lisensi) |
 | `vo_ambil.py` | Cadangan: ambil audio base64 dari file hasil Speko bila file `mcp-Speko-blob-*.wav` tidak ada |
 | `stt.py` | Transkripsi + waktu per kata (cek narasi, baca ucapan klip) |

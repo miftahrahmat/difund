@@ -8,7 +8,7 @@ Isi kit:
 
 - `proyek/`: proyek Remotion siap pakai. Template `src/Iklan.tsx` (komposisi `Iklan`), huruf
   lokal di `public/font/` (lisensi `OFL.txt`), versi paket dipatok di `package-lock.json`.
-- `skrip/`: alat bantu (potong foto, efek, narasi, lembar cek, master suara).
+- `skrip/`: alat bantu (potong foto dan klip, efek, narasi, lembar cek, master suara).
 - `sop/`: aturan rinci. `naskah.md` (naskah dan rangka waktu), `suara.md` (narasi, backsound,
   mixing), `visual.md` (tata letak, cara mengadaptasi template), `cek-kualitas.md` (daftar cek
   sebelum diserahkan), `contoh-copy-iklan.md` (contoh dokumen copy iklan).
@@ -62,6 +62,8 @@ perintah dijalankan dari `proyek/`, jadi skrip dipanggil sebagai `../skrip/…`.
 
 3. Ikuti storyboard yang sudah disetujui (naskah, adegan, suasana musik). Pilih dan unduh foto,
    lalu lihat dulu (`../skrip/lembar_foto.py`, `../skrip/crop_vertikal.py`).
+   Klip video program (`klip` di detail program) dilihat dengan `../skrip/lembar_klip.py`, lalu rentang 2–4 detik
+   dipotong dengan `../skrip/potong_klip.sh` jadi adegan `<KlipVO>` (`sop/visual.md`, bagian "Adegan klip").
 4. Narasi: satu panggilan Speko untuk seluruh naskah, lalu `audio_transcribe` dengan
    `synthesis_id` dan waktu per kata; tulis hasilnya persis ke `vo/kata-asli.json`. Potong dengan `../skrip/vo_jeda.py` dan `../skrip/vo_potong.py`.
    Waktu kata untuk `src/kata.json` diambil dari transkripsi Speko dengan
