@@ -84,7 +84,7 @@ export async function GET(request: Request, ctx: { params: Promise<{ id: string 
               ukuran: k.ukuran,
               diubah: k.diubah,
               catatan: terlaluBesar
-                ? `Terlalu besar (${Math.round(k.ukuran / MB)} MB); kompres di bawah 200 MB lalu unggah ulang ke folder`
+                ? `Terlalu besar (${Math.ceil(k.ukuran / MB)} MB); kompres di bawah 200 MB lalu unggah ulang ke folder`
                 : "",
             };
           });

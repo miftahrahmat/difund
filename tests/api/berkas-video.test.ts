@@ -108,6 +108,12 @@ describe("GET /api/berkas/video/[fileId]", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("video/mp4");
   });
+  it("MP4 tepat 200 MB: 200", async () => {
+    metaBerkas.mockResolvedValue({ nama: "v.mp4", mimeType: "video/mp4", ukuran: 200 * MB });
+    aliranBerkas.mockResolvedValue(strim(new Uint8Array(4)));
+    const res = await GET(req(), ctx("abc"));
+    expect(res.status).toBe(200);
+  });
   it("MOV 20 MB: 200 dengan Content-Type video/quicktime dan Accept-Ranges bytes", async () => {
     metaBerkas.mockResolvedValue({ nama: "v.mov", mimeType: "video/quicktime", ukuran: 20 * MB });
     aliranBerkas.mockResolvedValue(strim(new Uint8Array(4)));

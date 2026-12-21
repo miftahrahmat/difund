@@ -58,13 +58,14 @@ export async function daftarAsetKonten(
   const folder: Folder[] = [{ id: folderId, nama: "" }, ...sub];
   const nama = folder.map((f) => f.nama);
 
-  const isiFoto = await Promise.all(folder.map((f) => drive.daftarGambar(f.id, maks.foto)));
+  // Foto dan video dibaca bersamaan; galat video ditangkap sendiri supaya foto tidak ikut hilang.
+  const fotoJanji = Promise.all(folder.map((f) => drive.daftarGambar(f.id, maks.foto)));
+  const klipJanji = Promise.all(folder.map((f) => drive.daftarVideo(f.id, maks.klip))).then(
+    (isi) => ({ isi, galat: "" }),
+    (err: unknown) => ({ isi: null, galat: safeMessage(err) }),
+  );
+  const [isiFoto, hasilKlip] = await Promise.all([fotoJanji, klipJanji]);
   const foto = gabung<BerkasDrive>(isiFoto, nama, maks.foto);
-
-  try {
-    const isiKlip = await Promise.all(folder.map((f) => drive.daftarVideo(f.id, maks.klip)));
-    return { foto, klip: gabung<VideoDrive>(isiKlip, nama, maks.klip), klipGalat: "" };
-  } catch (err) {
-    return { foto, klip: [], klipGalat: safeMessage(err) };
-  }
+  if (!hasilKlip.isi) return { foto, klip: [], klipGalat: hasilKlip.galat };
+  return { foto, klip: gabung<VideoDrive>(hasilKlip.isi, nama, maks.klip), klipGalat: "" };
 }

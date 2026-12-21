@@ -169,6 +169,13 @@ describe("GET /api/agen/program/[id]", () => {
     });
     expect(j.klip[0].url).toMatch(/\/api\/berkas\/video\/v1\?exp=\d+&sig=[0-9a-f]{64}$/);
   });
+  it("catatan ukuran dibulatkan ke atas: 200 MB + 1 byte", async () => {
+    daftarVideo.mockResolvedValue([
+      { id: "v3", nama: "pas.mov", mimeType: "video/quicktime", ukuran: 200 * MB + 1, diubah: "2026-12-03T00:00:00Z", durasi: null },
+    ]);
+    const j = await (await DETAIL(req(), ctx("A"))).json();
+    expect(j.klip[0].catatan.startsWith("Terlalu besar (201 MB)")).toBe(true);
+  });
   it("klip di atas 200 MB: tanpa tautan, dengan catatan", async () => {
     daftarVideo.mockResolvedValue([
       { id: "v2", nama: "besar.mov", mimeType: "video/quicktime", ukuran: 250 * MB, diubah: "2026-12-03T00:00:00Z", durasi: null },

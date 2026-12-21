@@ -139,4 +139,15 @@ describe("daftarAsetKonten", () => {
     expect(hasil.klip).toEqual([]);
     expect(hasil.klipGalat).toBe("kuota");
   });
+
+  it("foto dan video dibaca bersamaan", async () => {
+    const { drive, akar } = await siapkan();
+    let lepas: (v: never[]) => void = () => {};
+    const daftarGambar = vi.fn(() => new Promise<never[]>((r) => { lepas = r; }));
+    const daftarVideo = vi.fn().mockResolvedValue([]);
+    const janji = daftarAsetKonten({ ...drive, daftarGambar, daftarVideo }, akar, { foto: 60, klip: 30 });
+    await vi.waitFor(() => expect(daftarVideo).toHaveBeenCalled());
+    lepas([]);
+    await janji;
+  });
 });
