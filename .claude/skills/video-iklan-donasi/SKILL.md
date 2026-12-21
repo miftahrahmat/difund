@@ -74,7 +74,7 @@ Semua perintah dijalankan dari `$PRJ`.
 - `$PY $KIT/skrip/lembar_foto.py raw look/foto.jpg` lalu **lihat** lembarnya. Cari:
   foto close-up yang paling menyentak (calon hook), foto masalah, foto orang yang sama setelah
   menerima bantuan (jawaban jujur), foto kebahagiaan, dan foto subjek pembuka untuk penutup (loop).
-- Lihat klip video dengan `$PY $KIT/skrip/lembar_klip.py klip/* --keluar look/klip`, lalu **lihat** lembarnya dan pilih rentang 2–4 detik (`potong_klip.sh`, `<KlipVO>`; `sop/visual.md`, bagian "Adegan klip"). Periksa ucapan klip dengan `$KIT/skrip/stt.py` sebelum memakainya. Klip yang sudah berlogo
+- Lihat klip video dengan `$PY $KIT/skrip/lembar_klip.py klip/* --keluar look/klip`, lalu **lihat** lembarnya dan pilih rentang yang bagus, lalu potong setelah `ADEGAN` final dengan `durasi-detik` ≥ `d` adegan (`potong_klip.sh`, `<KlipVO>`; `sop/visual.md`, bagian "Adegan klip"). Periksa ucapan klip dengan `$KIT/skrip/stt.py` sebelum memakainya. Klip yang sudah berlogo
   lembaga lain atau bersubtitle bawaan biasanya tidak cocok.
 
 ### 2. Tulis naskah dan rangka waktu

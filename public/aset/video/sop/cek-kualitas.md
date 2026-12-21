@@ -6,6 +6,7 @@ Semua butir harus lulus. Kalau ada yang gagal, perbaiki, render ulang, cek ulang
 
 - [ ] Lembar kontak (`lembar_cek.sh`) dilihat di: frame 0,05 dtk, tengah caption masalah,
       cliffhanger, jawaban, jeda rasa, ajakan + tombol, kalimat penutup, penutup.
+- [ ] Tiap klip lapangan berdurasi ≥ `d` adegannya (baris sukses `potong_klip.sh`); tidak ada ekor membeku.
 - [ ] Frame pertama sudah berteks hook dan berlogo (tidak ada frame kosong/hitam di awal).
 - [ ] Semua teks dan tombol di dalam y 270–1500, tidak saling bertabrakan, tidak menutupi wajah.
 - [ ] Logo putih terlihat di kiri atas dari awal sampai akhir; tidak ada logo lain.

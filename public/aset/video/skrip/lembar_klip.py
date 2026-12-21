@@ -31,7 +31,7 @@ def baca(f):
     try:
         j = json.loads(subprocess.check_output(
             ["ffprobe", "-v", "error", "-show_entries",
-             "format=duration:stream=codec_type,width,height:stream_tags=rotate:stream_side_data=rotation",
+             "format=duration:stream=codec_type,width,height,duration:stream_tags=rotate:stream_side_data=rotation",
              "-of", "json", f], stderr=subprocess.DEVNULL))
         v = next(s for s in j["streams"] if s.get("codec_type") == "video")
         w, h = int(v["width"]), int(v["height"])
@@ -41,7 +41,11 @@ def baca(f):
                 rot = float(sd["rotation"])
         if round(abs(rot)) % 180 == 90:
             w, h = h, w
-        return float(j["format"]["duration"]), w, h, any(s.get("codec_type") == "audio" for s in j["streams"])
+        try:  # panjang gambar, bukan suara; format.duration hanya bila stream tidak melapor
+            dur = float(v["duration"])
+        except (KeyError, ValueError, TypeError):
+            dur = float(j["format"]["duration"])
+        return dur, w, h, any(s.get("codec_type") == "audio" for s in j["streams"])
     except (subprocess.CalledProcessError, StopIteration, KeyError, ValueError, TypeError, OSError):
         return None
 
@@ -77,7 +81,7 @@ for f in a.klip:
     # drawtext memakai nomor frame n dikali jarak, jadi satu kali jalan cukup untuk semua label
     label = f"drawtext=text='%{{eif\\:trunc(n*{tiap})\\:d}}s':x=4:y=4:fontsize=18:fontcolor=yellow:box=1:boxcolor=black"
     r = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", f, "-an", "-vf",
-        f"fps=1/{tiap},scale={W}:{H},{label},tile={kol}x{baris}:padding=2:color=black",
+        f"fps=1/{tiap}:round=up,scale={W}:{H},{label},tile={kol}x{baris}:padding=2:color=black",
         "-frames:v", "1", "-q:v", "3", out])
     if r.returncode != 0 or not os.path.isfile(out):
         print(f"MASALAH: {nama} gagal dibuat lembarnya"); masalah = True
