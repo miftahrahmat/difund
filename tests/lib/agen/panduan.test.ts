@@ -40,7 +40,16 @@ describe("PANDUAN", () => {
     expect(PANDUAN).toContain(
       "Klip asli lapangan diperlakukan seperti foto asli: tidak dipakai bila memperlihatkan logo, spanduk, atau kaos lembaga lain.",
     );
-    expect(PANDUAN).toContain("stok hanya bila `foto`, `fotoWeb`, dan `klip` tidak ada yang cocok");
+    expect(PANDUAN).toContain("stok hanya bila `foto` dan `fotoWeb` tidak ada yang cocok.");
+    expect(PANDUAN).not.toContain("stok hanya bila `foto`, `fotoWeb`, dan `klip`");
+    expect(info).toContain("(untuk konten video, juga `klip`)");
+    expect(PANDUAN).toContain("Setelah `ADEGAN` final, potong (atau potong ulang) tiap klip dengan `durasi-detik` ≥ `d` adegannya");
+    expect(PANDUAN).toContain("Klip belum dipotong di sini");
+    expect(PANDUAN).not.toContain("2–4 detik per adegan");
+    expect(PANDUAN).not.toContain("stt.py");
+    expect(PANDUAN).toContain("ucapan di klip tidak dicek otomatis");
+    expect(PANDUAN).toContain("`command -v`");
+    expect(PANDUAN).toContain("Jangan pilih klip yang memperlihatkan logo, spanduk, atau kaos lembaga lain");
   });
   it("memuat bagian wajib", () => {
     for (const judul of [
