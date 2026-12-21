@@ -34,12 +34,15 @@ trap 'rm -f "$tmp" "$tmpwav"' EXIT
 vf="scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920:x='max(0,min(iw-1080,iw*${fokus}/100-540))':y='(ih-1920)/2',fps=30,setsar=1"
 ffmpeg -hide_banner -loglevel error -y -ss "$mulai" -t "$dur" -i "$src" -an -vf "$vf" \
   -c:v libx264 -crf 18 -pix_fmt yuv420p -movflags +faststart -f mp4 "$tmp"
-mv "$tmp" "$out"
-
 if [ -n "$ada_suara" ]; then
   ffmpeg -hide_banner -loglevel error -y -ss "$mulai" -t "$dur" -i "$src" -vn -ac 2 -ar 48000 -c:a pcm_s16le -f wav "$tmpwav"
-  mv "$tmpwav" "$wav"
+fi
+
+# Semua berkas sementara sudah jadi; baru dipindah bersamaan (WAV lama yang basi dibuang bila klip tanpa suara).
+if [ -n "$ada_suara" ]; then
+  mv "$tmpwav" "$wav"; mv "$tmp" "$out"
   echo "$out + $wav"
 else
+  rm -f "$wav"; mv "$tmp" "$out"
   echo "$out (tanpa suara)"
 fi
