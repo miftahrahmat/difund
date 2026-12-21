@@ -1,4 +1,4 @@
-import { BerkasTidakDitemukan, createGoogleDriveGateway } from "../../../../../lib/drive/gateway";
+import { BerkasTidakDitemukan, MAKS_KLIP, createGoogleDriveGateway } from "../../../../../lib/drive/gateway";
 import { GoogleNotConnectedError } from "../../../../../lib/google/client";
 import { bacaRentang } from "../../../../../lib/drive/rentang";
 import { periksaTandaVideo } from "../../../../../lib/drive/tautan";
@@ -9,8 +9,10 @@ export const dynamic = "force-dynamic";
 
 const MB = 1024 * 1024;
 // Jenis yang boleh disajikan dan batas ukurannya; selain itu 404.
+// Klip video (MP4 dan MOV) dibatasi MAKS_KLIP (200 MB); WAV dan JSON tetap 10 MB.
 const BATAS: Record<string, number> = {
-  "video/mp4": 60 * MB,
+  "video/mp4": MAKS_KLIP,
+  "video/quicktime": MAKS_KLIP,
   "audio/wav": 10 * MB,
   // Nama lain WAV yang bisa tercatat di Drive (berkas lama atau unggahan tanpa mimeType di metadata).
   "audio/x-wav": 10 * MB,
