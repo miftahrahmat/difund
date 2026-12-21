@@ -116,6 +116,6 @@ bagian tenang untuk masalah dan bagian yang naik untuk jawaban/ajakan.
 | Musik sedih (bagian tenang lagu) | 0 | dasar 1.0, turun ke 0.55 saat narasi (`tekanMusik`); hilang di cliffhanger (0,9–2,1 dtk adegan cliff) |
 | Efek transisi | 1,2 dtk sebelum adegan jawaban | 0.55 |
 | Musik harapan (`trimBefore` awal swell) | adegan jawaban | dasar 0.42, turun ke 0.2 saat narasi, ×1.45 di jeda rasa, ×1.35 di penutup, memudar 1,4 dtk terakhir |
-| Suara asli klip video (bila dipakai) | adegan klip | 1.0; `<Video muted>` + `<Audio>` terpisah; musik turun ke 0.08 |
+| Suara asli klip video (bila dipakai) | adegan klip | 1.0; WAV hasil `potong_klip.sh` (`public/v2/<nama>.wav`) diputar dengan `<Audio>` di `Sequence` adegan klip, videonya tetap `muted`; musik turun ke 0.08. Bawaan: tanpa suara asli |
 
 Setelah render, `selesaikan.sh` menormalkan master ke -14 LUFS, puncak ≤ -1,5 dBFS (loudnorm memakai -2 untuk ruang encode AAC).

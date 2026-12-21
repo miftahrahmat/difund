@@ -23,7 +23,7 @@ Di halaman Pengaturan, untuk tiap program isi:
 - **Nama mitra**;
 - **Budget** iklan;
 - **Tanggal mulai** iklan;
-- **Link konten**: folder Google Drive berisi foto asli program. Foto boleh langsung di folder itu atau di subfolder satu tingkat di bawahnya (misalnya per kategori); subfolder yang lebih dalam tidak dibaca. Simpan foto sebagai JPG, PNG, atau WebP (HEIC belum terbaca).
+- **Link konten**: folder Google Drive berisi foto dan video asli program. Foto dan video boleh langsung di folder itu atau di subfolder satu tingkat di bawahnya (misalnya per kategori); subfolder yang lebih dalam tidak dibaca. Simpan foto sebagai JPG, PNG, atau WebP (HEIC belum terbaca). Video berformat MP4 atau MOV, ukuran sampai 200 MB per berkas; video yang lebih besar perlu dikompres dulu.
 
 Logo mitra bersifat opsional. Bila diunggah, desain memakai "logo Amal Sholeh × logo mitra". Bila tidak, hanya logo Amal Sholeh.
 

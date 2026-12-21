@@ -15,6 +15,7 @@ import { resetEnvCacheForTests } from "../../src/lib/env";
 import { bacaHalamanProgram } from "../../src/lib/program/halaman";
 import { FakeSheetsGateway } from "../../src/lib/sheets/fakeGateway";
 
+const MB = 1024 * 1024;
 const TOKEN = "t".repeat(40);
 const req = (t: string | null = TOKEN) =>
   new Request("http://x/api/agen/program/A", { headers: t ? { authorization: `Bearer ${t}` } : {} });
@@ -32,6 +33,7 @@ const program = {
 let gw: FakeSheetsGateway;
 let repo: { getProgram: ReturnType<typeof vi.fn>; listPrograms: ReturnType<typeof vi.fn>; listKampanye: ReturnType<typeof vi.fn> };
 const daftarGambar = vi.fn();
+const daftarVideo = vi.fn();
 const daftarSubfolder = vi.fn();
 
 beforeEach(() => {
@@ -54,9 +56,10 @@ beforeEach(() => {
     listKampanye: vi.fn().mockResolvedValue([{ programId: "A", metaCampaignId: "c1", nama: "K1" }]),
   };
   vi.mocked(createSheetsContext).mockResolvedValue({ gw, repo } as never);
+  daftarVideo.mockResolvedValue([]);
   daftarGambar.mockResolvedValue([{ id: "f1", nama: "a.jpg", mimeType: "image/jpeg", ukuran: 1, diubah: "2026-12-01T00:00:00Z" }]);
   daftarSubfolder.mockResolvedValue([]);
-  vi.mocked(createGoogleDriveGateway).mockResolvedValue({ daftarGambar, daftarSubfolder } as never);
+  vi.mocked(createGoogleDriveGateway).mockResolvedValue({ daftarGambar, daftarVideo, daftarSubfolder } as never);
   vi.mocked(bacaHalamanProgram).mockResolvedValue({ halaman: { judul: "J" } as never, galat: "" });
 });
 afterEach(() => {
@@ -131,6 +134,8 @@ describe("GET /api/agen/program/[id]", () => {
     daftarGambar.mockRejectedValue(new IzinDriveKurang());
     const j = await (await DETAIL(req(), ctx("A"))).json();
     expect(j.foto).toEqual([]);
+    expect(j.klip).toEqual([]);
+    expect(j.klipGalat).toBe(j.fotoGalat);
     expect(j.fotoGalat).toContain("izin Google Drive");
     expect(j.logo.mitra).toContain("/api/berkas/logo1?");
   });
@@ -141,6 +146,8 @@ describe("GET /api/agen/program/[id]", () => {
     const j = await res.json();
     expect(j.foto).toEqual([]);
     expect(j.fotoGalat).not.toBe("");
+    expect(j.klip).toEqual([]);
+    expect(j.klipGalat).not.toBe("");
   });
   it("folder tanpa gambar: fotoGalat menjelaskan", async () => {
     daftarGambar.mockResolvedValue([]);
@@ -149,6 +156,59 @@ describe("GET /api/agen/program/[id]", () => {
     expect(j.fotoGalat).toBe(
       "Folder Link konten dan subfolder langsungnya tidak berisi foto JPG, PNG, atau WebP (subfolder yang lebih dalam tidak dibaca).",
     );
+  });
+  it("klip Link konten: tautan aliran bertanda, folder, durasi", async () => {
+    daftarVideo.mockResolvedValue([
+      { id: "v1", nama: "k.mp4", mimeType: "video/mp4", ukuran: 10 * MB, diubah: "2026-12-03T00:00:00Z", durasi: 12.3 },
+    ]);
+    const j = await (await DETAIL(req(), ctx("A"))).json();
+    expect(j.klipGalat).toBe("");
+    expect(j.klip).toHaveLength(1);
+    expect(j.klip[0]).toMatchObject({
+      id: "v1", nama: "k.mp4", folder: "", durasi: 12.3, ukuran: 10 * MB, diubah: "2026-12-03T00:00:00Z", catatan: "",
+    });
+    expect(j.klip[0].url).toMatch(/\/api\/berkas\/video\/v1\?exp=\d+&sig=[0-9a-f]{64}$/);
+  });
+  it("catatan ukuran dibulatkan ke atas: 200 MB + 1 byte", async () => {
+    daftarVideo.mockResolvedValue([
+      { id: "v3", nama: "pas.mov", mimeType: "video/quicktime", ukuran: 200 * MB + 1, diubah: "2026-12-03T00:00:00Z", durasi: null },
+    ]);
+    const j = await (await DETAIL(req(), ctx("A"))).json();
+    expect(j.klip[0].catatan.startsWith("Terlalu besar (201 MB)")).toBe(true);
+  });
+  it("klip di atas 200 MB: tanpa tautan, dengan catatan", async () => {
+    daftarVideo.mockResolvedValue([
+      { id: "v2", nama: "besar.mov", mimeType: "video/quicktime", ukuran: 250 * MB, diubah: "2026-12-03T00:00:00Z", durasi: null },
+    ]);
+    const j = await (await DETAIL(req(), ctx("A"))).json();
+    expect(j.klip[0].url).toBeNull();
+    expect(j.klip[0].catatan.startsWith("Terlalu besar (250 MB)")).toBe(true);
+    expect(j.klip[0].durasi).toBeNull();
+  });
+  it("folder hanya berisi video: foto kosong, klip terisi", async () => {
+    daftarGambar.mockResolvedValue([]);
+    daftarVideo.mockResolvedValue([
+      { id: "v1", nama: "k.mp4", mimeType: "video/mp4", ukuran: MB, diubah: "2026-12-03T00:00:00Z", durasi: 5 },
+    ]);
+    const j = await (await DETAIL(req(), ctx("A"))).json();
+    expect(j.foto).toEqual([]);
+    expect(j.fotoGalat).not.toBe("");
+    expect(j.klip).toHaveLength(1);
+    expect(j.klipGalat).toBe("");
+  });
+  it("tanpa video: klipGalat menjelaskan", async () => {
+    const j = await (await DETAIL(req(), ctx("A"))).json();
+    expect(j.klip).toEqual([]);
+    expect(j.klipGalat).toBe(
+      "Folder Link konten dan subfolder langsungnya tidak berisi video MP4 atau MOV (subfolder yang lebih dalam tidak dibaca).",
+    );
+  });
+  it("galat daftar video saja: foto tetap, klipGalat terisi", async () => {
+    daftarVideo.mockRejectedValue(new Error("video mati"));
+    const j = await (await DETAIL(req(), ctx("A"))).json();
+    expect(j.foto).toHaveLength(1);
+    expect(j.klip).toEqual([]);
+    expect(j.klipGalat).not.toBe("");
   });
   it("tanpa logo: mitra null", async () => {
     repo.getProgram.mockResolvedValue({ ...program, logoFileId: "" });
@@ -159,6 +219,8 @@ describe("GET /api/agen/program/[id]", () => {
     const j = await (await DETAIL(req(), ctx("A"))).json();
     expect(j.foto).toEqual([]);
     expect(j.fotoGalat).toBe("Link konten belum diisi di Pengaturan");
+    expect(j.klip).toEqual([]);
+    expect(j.klipGalat).toBe("Link konten belum diisi di Pengaturan");
     expect(createGoogleDriveGateway).not.toHaveBeenCalled();
   });
   it("halaman gagal", async () => {

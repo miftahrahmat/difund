@@ -29,6 +29,28 @@ describe("PANDUAN", () => {
     expect(info).toContain("utamakan foto dari folder yang sesuai brief dan copy");
     expect(info).toContain("tulis juga `folder`-nya");
   });
+  it("klip Link konten: agen melihat, memotong, dan mencatat klip", () => {
+    const info = bagian("## Info program");
+    expect(info).toContain("`{ id, nama, folder, url, durasi, ukuran, diubah, catatan }`");
+    expect(info).toContain("Klip dengan `ukuran` sama biasanya duplikat");
+    expect(info).toContain("`klipGalat`");
+    for (const k of ["lembar_klip.py", "potong_klip.sh", "KlipVO", "klip: <folder> / <nama>, detik a–b", "maks 20"]) {
+      expect(PANDUAN).toContain(k);
+    }
+    expect(PANDUAN).toContain(
+      "Klip asli lapangan diperlakukan seperti foto asli: tidak dipakai bila memperlihatkan logo, spanduk, atau kaos lembaga lain.",
+    );
+    expect(PANDUAN).toContain("stok hanya bila `foto` dan `fotoWeb` tidak ada yang cocok.");
+    expect(PANDUAN).not.toContain("stok hanya bila `foto`, `fotoWeb`, dan `klip`");
+    expect(info).toContain("(untuk konten video, juga `klip`)");
+    expect(PANDUAN).toContain("Setelah `ADEGAN` final, potong (atau potong ulang) tiap klip dengan `durasi-detik` ≥ `d` adegannya");
+    expect(PANDUAN).toContain("Klip belum dipotong di sini");
+    expect(PANDUAN).not.toContain("2–4 detik per adegan");
+    expect(PANDUAN).not.toContain("stt.py");
+    expect(PANDUAN).toContain("ucapan di klip tidak dicek otomatis");
+    expect(PANDUAN).toContain("`command -v`");
+    expect(PANDUAN).toContain("Jangan pilih klip yang memperlihatkan logo, spanduk, atau kaos lembaga lain");
+  });
   it("memuat bagian wajib", () => {
     for (const judul of [
       "## Peranmu",

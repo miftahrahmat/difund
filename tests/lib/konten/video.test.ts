@@ -103,6 +103,10 @@ describe("parseDataVideo", () => {
     const h = parseDataVideo(raw);
     return h.ok ? "" : h.error;
   };
+  it("fotoDipakai video sampai 20 item", () => {
+    expect(parseDataVideo({ ...sah(), fotoDipakai: Array(20).fill("a.mp4") }).ok).toBe(true);
+    expect(galat({ ...sah(), fotoDipakai: Array(21).fill("a.mp4") })).toBe("Foto dan klip dipakai maksimal 20 item");
+  });
   it("data sah dirapikan", () => {
     const h = parseDataVideo(sah());
     expect(h).toEqual({

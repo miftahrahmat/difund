@@ -4,10 +4,12 @@
 // Aset yang dipakai (taruh di public/v2/): hook.jpg, rapuh.jpg, baca_lusuh.jpg, pegang_lusuh.jpg, sepi.jpg,
 // tiba.jpg, senyum.jpg, bahagia.jpg, menunggu.jpg, baca_baru.jpg, angkat.jpg, akhir.jpg,
 // A.wav … J.wav (potongan narasi), bgm.mp3, transisi.wav, grain.png, logo.png.
+// Adegan klip (Klip, KlipVO): klip hasil ../skrip/potong_klip.sh di public/v2/ (mis. klip_tawaf.mp4),
+// selalu tanpa suara asli; suaranya, bila dipakai, lewat <Audio> terpisah (sop/suara.md).
 // Huruf dimuat dari public/font/ (ikut di kit), bukan dari Google Fonts.
 import React from "react";
 import {
-  AbsoluteFill, Easing, Img, Sequence, interpolate, random, staticFile,
+  AbsoluteFill, Easing, Img, OffthreadVideo, Sequence, interpolate, random, staticFile,
   useCurrentFrame,
 } from "remotion";
 import { Audio } from "@remotion/media";
@@ -128,6 +130,30 @@ const Foto: React.FC<{
   );
 };
 
+// Seperti Foto, tetapi isinya klip 1080x1920 dari potong_klip.sh. Suara asli klip selalu mati.
+export const Klip: React.FC<{
+  src: string; dur: number; grade: Grade;
+  dari?: number; ke?: number; asal?: string; masuk?: "gelap" | "putih" | "potong";
+}> = ({ src, dur, grade, dari = 1.0, ke = 1.04, asal = "50% 50%", masuk = "gelap" }) => {
+  const fr = useCurrentFrame();
+  return (
+    <AbsoluteFill style={{ backgroundColor: "black", overflow: "hidden" }}>
+      <OffthreadVideo
+        src={v2(src)}
+        muted
+        style={{
+          width: "100%", height: "100%", objectFit: "cover", filter: FILTER[grade],
+          transformOrigin: asal,
+          scale: interpolate(fr, [0, f(dur)], [dari, ke], { ...clamp, easing: Easing.bezier(0.33, 0, 0.67, 1) }),
+          opacity: masuk === "gelap" ? interpolate(fr, [0, 7], [0, 1], clamp) : 1,
+        }}
+      />
+      <AbsoluteFill style={{ backgroundColor: TINT[grade], mixBlendMode: grade === "hangat" ? "soft-light" : "multiply" }} />
+      {masuk === "putih" ? <AbsoluteFill style={{ backgroundColor: "white", opacity: interpolate(fr, [0, 2, 12], [1, 0.9, 0], clamp) }} /> : null}
+    </AbsoluteFill>
+  );
+};
+
 // Gradasi bawah untuk keterbacaan teks + vinyet + grain film.
 const Finishing: React.FC = () => {
   const fr = useCurrentFrame();
@@ -209,6 +235,18 @@ const FotoVO: React.FC<{ id: Id; src: string; grade: Grade; dari?: number; ke?: 
   return (
     <AbsoluteFill>
       <Foto src={src} dur={a.d} grade={grade} dari={dari} ke={ke} asal={asal} masuk={masuk} />
+      <Finishing />
+      {a.vo ? <Teks kata={K[a.vo]} mulai={a.voAt} gaya={gaya} top={top} /> : null}
+    </AbsoluteFill>
+  );
+};
+
+// Pasangan FotoVO untuk adegan klip: props sama, isinya Klip.
+export const KlipVO: React.FC<{ id: Id; src: string; grade: Grade; dari?: number; ke?: number; asal?: string; masuk?: "gelap" | "putih" | "potong"; gaya?: "caption" | "besar"; top?: number }> = ({ id, src, grade, dari, ke, asal, masuk, gaya = "caption", top = CAP_TOP }) => {
+  const a = ADEGAN.find((x) => x.id === id)!;
+  return (
+    <AbsoluteFill>
+      <Klip src={src} dur={a.d} grade={grade} dari={dari} ke={ke} asal={asal} masuk={masuk} />
       <Finishing />
       {a.vo ? <Teks kata={K[a.vo]} mulai={a.voAt} gaya={gaya} top={top} /> : null}
     </AbsoluteFill>

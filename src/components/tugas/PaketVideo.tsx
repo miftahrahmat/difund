@@ -47,7 +47,7 @@ function IsiVersi({ v }: { v: VersiVideo }) {
           </div>
         ))}
         <div className="flex flex-col gap-0.5">
-          <dt className="text-xs font-medium text-muted">Foto asli dipakai</dt>
+          <dt className="text-xs font-medium text-muted">Foto dan klip asli dipakai</dt>
           <dd>
             {v.fotoDipakai.length === 0 ? (
               <span className="text-muted">Tidak ada</span>

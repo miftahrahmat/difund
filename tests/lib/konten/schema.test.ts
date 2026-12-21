@@ -33,6 +33,10 @@ describe("parseKontenAgen", () => {
     mut(b);
     expect(parseKontenAgen(b).ok).toBe(false);
   });
+  it("konten gambar dengan 11 foto tetap memakai pesan lama", () => {
+    const b = { ...ok(), fotoDipakai: Array(11).fill("a") };
+    expect(parseKontenAgen(b)).toEqual({ ok: false, error: "Foto dipakai maksimal 10 item" });
+  });
   it("menolak email atau telepon di teks", () => {
     const b = ok();
     b.teks.utama = "hubungi a@b.com";

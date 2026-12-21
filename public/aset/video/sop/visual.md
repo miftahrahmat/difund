@@ -101,9 +101,28 @@ Foto subjek pembuka diburamkan + lapisan hijau gelap, dalil Arab (emas) + terjem
 satu kalimat ajakan serif besar, tombol "Donasi Sekarang". Cek dalil dan terjemahannya dengan
 sumber dari dokumen program; jangan mengarang hadits atau ayat.
 
+## Adegan klip
+
+Rekaman asli lapangan (klip di Link konten program, `klip` pada detail program) lebih kuat
+daripada foto stok untuk suasana dan kegiatan: orang bergerak, tempat terasa hidup. Pakai
+sebagai pelengkap foto, bukan pengganti seluruh adegan.
+
+- Klip dipotong **setelah** durasi `d` tiap adegan di `ADEGAN` final, dengan `durasi-detik` ≥ `d` adegan itu.
+  `<OffthreadVideo>` menahan frame terakhir bila klip lebih pendek dari adegannya (gambar membeku di ujung).
+  Rentang bagus di klip biasanya beberapa detik; bila lebih pendek dari adegan, pecah adegan jadi klip lalu foto
+  (dua `Sequence`, seperti pola `Ayat`). Klip panjang tidak diputar utuh.
+- Alur: unduh klip dari tautan `klip[].url` → `python3 ../skrip/lembar_klip.py raw/*.mp4 raw/*.mov --keluar look/klip`
+  lalu **lihat** lembarnya → pilih detik awal yang bagus → setelah `ADEGAN` final, `bash ../skrip/potong_klip.sh raw/tawaf.mp4 <mulai> <durasi> public/v2/klip_tawaf.mp4 [fokus-x-persen]`
+  (hasil 1080x1920, 30 fps, tanpa suara; baris sukses menyebut durasi video hasilnya, cocokkan dengan `d`; klip mendatar dipotong di sekitar `fokus-x-persen`) →
+  `<KlipVO id="..." src="klip_tawaf.mp4" grade="hangat" />` menggantikan `<FotoVO>` di adegan itu.
+- `lembar_klip.py` yang melapor `SAMA: a = b` berarti dua berkas identik: pakai satu saja, sekali.
+- Jangan pakai klip berlogo atau berspanduk lembaga lain, klip yang goyang atau buram, atau
+  klip yang rentangnya `MASALAH` di `potong_klip.sh`.
+- Suara asli klip mati. Bila ucapannya perlu terdengar, ikuti `sop/suara.md` (WAV dari `potong_klip.sh`).
+
 ## Jebakan kode yang pernah terjadi
 
-- `<Video>` yang suaranya juga diputar lewat `<Audio>` wajib `muted` (suara ganda).
+- `<OffthreadVideo>` (komponen klip di template, selalu `muted`) atau `<Video>` yang suaranya juga diputar lewat `<Audio>` wajib `muted` (suara ganda).
 - Spasi antar kata hilang di flex container: bungkus kata dengan `span` `inline-block` + `marginRight`.
 - `kata.json` diimpor sebagai `unknown as Record<string, [string, number, number][]>`.
 - Jangan pakai `useVideoConfig` bila tidak dipakai (tsc `noUnusedLocals` gagal).

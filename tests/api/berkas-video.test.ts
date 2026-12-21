@@ -101,8 +101,31 @@ describe("GET /api/berkas/video/[fileId]", () => {
     expect(res.status).toBe(404);
     expect(aliranBerkas).not.toHaveBeenCalled();
   });
-  it("MP4 70 MB: 404; WAV dan JSON di atas 10 MB: 404", async () => {
-    metaBerkas.mockResolvedValue({ nama: "v.mp4", mimeType: "video/mp4", ukuran: 70 * MB });
+  it("MP4 150 MB: 200", async () => {
+    metaBerkas.mockResolvedValue({ nama: "v.mp4", mimeType: "video/mp4", ukuran: 150 * MB });
+    aliranBerkas.mockResolvedValue(strim(new Uint8Array(4)));
+    const res = await GET(req(), ctx("abc"));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("video/mp4");
+  });
+  it("MP4 tepat 200 MB: 200", async () => {
+    metaBerkas.mockResolvedValue({ nama: "v.mp4", mimeType: "video/mp4", ukuran: 200 * MB });
+    aliranBerkas.mockResolvedValue(strim(new Uint8Array(4)));
+    const res = await GET(req(), ctx("abc"));
+    expect(res.status).toBe(200);
+  });
+  it("MOV 20 MB: 200 dengan Content-Type video/quicktime dan Accept-Ranges bytes", async () => {
+    metaBerkas.mockResolvedValue({ nama: "v.mov", mimeType: "video/quicktime", ukuran: 20 * MB });
+    aliranBerkas.mockResolvedValue(strim(new Uint8Array(4)));
+    const res = await GET(req(), ctx("abc"));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("video/quicktime");
+    expect(res.headers.get("accept-ranges")).toBe("bytes");
+  });
+  it("MP4 dan MOV di atas 200 MB: 404; WAV dan JSON di atas 10 MB: 404", async () => {
+    metaBerkas.mockResolvedValue({ nama: "v.mp4", mimeType: "video/mp4", ukuran: 200 * MB + 1 });
+    expect((await GET(req(), ctx("abc"))).status).toBe(404);
+    metaBerkas.mockResolvedValue({ nama: "v.mov", mimeType: "video/quicktime", ukuran: 200 * MB + 1 });
     expect((await GET(req(), ctx("abc"))).status).toBe(404);
     metaBerkas.mockResolvedValue({ nama: "n.wav", mimeType: "audio/wav", ukuran: 11 * MB });
     expect((await GET(req(), ctx("abc"))).status).toBe(404);
