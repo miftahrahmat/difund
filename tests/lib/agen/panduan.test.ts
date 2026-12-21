@@ -29,6 +29,19 @@ describe("PANDUAN", () => {
     expect(info).toContain("utamakan foto dari folder yang sesuai brief dan copy");
     expect(info).toContain("tulis juga `folder`-nya");
   });
+  it("klip Link konten: agen melihat, memotong, dan mencatat klip", () => {
+    const info = bagian("## Info program");
+    expect(info).toContain("`{ id, nama, folder, url, durasi, ukuran, diubah, catatan }`");
+    expect(info).toContain("Klip dengan `ukuran` sama biasanya duplikat");
+    expect(info).toContain("`klipGalat`");
+    for (const k of ["lembar_klip.py", "potong_klip.sh", "KlipVO", "klip: <folder> / <nama>, detik a–b", "maks 20"]) {
+      expect(PANDUAN).toContain(k);
+    }
+    expect(PANDUAN).toContain(
+      "Klip asli lapangan diperlakukan seperti foto asli: tidak dipakai bila memperlihatkan logo, spanduk, atau kaos lembaga lain.",
+    );
+    expect(PANDUAN).toContain("stok hanya bila `foto`, `fotoWeb`, dan `klip` tidak ada yang cocok");
+  });
   it("memuat bagian wajib", () => {
     for (const judul of [
       "## Peranmu",
